@@ -5,7 +5,9 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { distDir, startWorker } from './harness.js';
 
-const IMMUTABLE = 'public, max-age=31536000, immutable';
+const IMMUTABLE = 'public, max-age=31536000, immutable, no-transform';
+const REVALIDATE = 'no-cache, no-transform';
+const NO_STORE = 'no-store, no-transform';
 const TEXT = 'text/plain; charset=utf-8';
 const DEB_KEY = 'apt/pool/trawl-cli_0.9.5_amd64.deb';
 const DEB = randomBytes(1000);
@@ -13,11 +15,11 @@ const PLUS_KEY = 'apt/pool/trawl-cli_0.9.5+deb12_arm64.deb';
 
 const classes = [
   { key: DEB_KEY, body: DEB, uploadType: 'text/html', type: 'application/vnd.debian.binary-package', cache: IMMUTABLE },
-  { key: 'apt/dists/stable/InRelease', uploadType: 'application/octet-stream', type: TEXT, cache: 'no-cache' },
-  { key: 'apt/dists/stable/Release', uploadType: 'text/html', type: TEXT, cache: 'no-cache' },
-  { key: 'apt/dists/stable/Release.gpg', uploadType: 'text/plain', type: 'application/pgp-signature', cache: 'no-cache' },
-  { key: 'apt/dists/stable/main/binary-amd64/Packages', uploadType: 'application/json', type: TEXT, cache: 'no-cache' },
-  { key: 'apt/dists/stable/main/binary-arm64/Packages.gz', uploadType: 'text/plain', uploadEncoding: 'gzip', type: 'application/gzip', cache: 'no-cache' },
+  { key: 'apt/dists/stable/InRelease', uploadType: 'application/octet-stream', type: TEXT, cache: REVALIDATE },
+  { key: 'apt/dists/stable/Release', uploadType: 'text/html', type: TEXT, cache: REVALIDATE },
+  { key: 'apt/dists/stable/Release.gpg', uploadType: 'text/plain', type: 'application/pgp-signature', cache: REVALIDATE },
+  { key: 'apt/dists/stable/main/binary-amd64/Packages', uploadType: 'application/json', type: TEXT, cache: REVALIDATE },
+  { key: 'apt/dists/stable/main/binary-arm64/Packages.gz', uploadType: 'text/plain', uploadEncoding: 'gzip', type: 'application/gzip', cache: REVALIDATE },
   { key: `apt/dists/stable/main/binary-amd64/by-hash/SHA256/${'ab'.repeat(32)}`, uploadType: 'text/html', type: 'application/octet-stream', cache: IMMUTABLE },
   { key: 'symbols/trawld/4C4C2B1E9A0B3F7D0000000000000000/trawld.sym', uploadType: 'application/octet-stream', type: TEXT, cache: IMMUTABLE },
   { key: 'symbols/libduckdb.so/0A1B2C3D4E5F60718293A4B5C6D7E8F90/libduckdb.so.sym', uploadType: 'text/html', type: TEXT, cache: IMMUTABLE },
@@ -60,6 +62,15 @@ function obsoleteDate(imfFixdate, form) {
     return `${day}, ${dd}-${month}-${yy} ${time} GMT`;
   }
   return `${day.slice(0, 3)} ${month} ${String(date.getUTCDate()).padStart(2, ' ')} ${time} ${date.getUTCFullYear()}`;
+}
+
+function rfc850AroundFiftyYears(days) {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(date.getUTCFullYear() + 50);
+  date.setUTCDate(date.getUTCDate() + days);
+  if (days > 0) date.setUTCFullYear(date.getUTCFullYear() - 100);
+  return obsoleteDate(date.toUTCString(), 'rfc850');
 }
 
 let worker;
@@ -119,6 +130,29 @@ describe('content type and cache control come from the key, not the upload', () 
         assert.equal(response.headers['content-length'], String(entry.body.length), method);
         if (method === 'GET') assert.deepEqual(response.body, entry.body);
       }
+    });
+  }
+});
+
+describe('Accept-Encoding: gzip', () => {
+  for (const entry of classes) {
+    test(`${entry.key} carries no-transform when the client accepts gzip`, async () => {
+      const response = await worker.get(`/${entry.key}`, { headers: { 'accept-encoding': 'gzip, br' } });
+      assert.equal(response.status, 200);
+      assert.match(response.headers['cache-control'], /, no-transform$/);
+    });
+  }
+
+  for (const entry of classes.filter(({ type }) => type !== TEXT)) {
+    test(`${entry.key} keeps Content-Length, its strong ETag and identity bytes`, async () => {
+      const plainResponse = await worker.get(`/${entry.key}`);
+      const response = await worker.get(`/${entry.key}`, { headers: { 'accept-encoding': 'gzip, br' } });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers['content-encoding'], undefined);
+      assert.equal(response.headers['content-length'], String(entry.body.length));
+      assert.match(response.headers.etag, /^"[^"]+"$/);
+      assert.equal(response.headers.etag, plainResponse.headers.etag);
+      assert.deepEqual(response.body, entry.body);
     });
   }
 });
@@ -202,6 +236,32 @@ describe('conditional requests', () => {
       assert.equal(response.status, 200);
     });
   }
+
+  for (const [form, right, wrong] of [
+    ['IMF-fixdate', 'Sat, 01 Jan 2000 00:00:00 GMT', 'Thu, 01 Jan 2000 00:00:00 GMT'],
+    ['RFC 850', 'Saturday, 01-Jan-00 00:00:00 GMT', 'Thursday, 01-Jan-00 00:00:00 GMT'],
+    ['asctime', 'Sat Jan  1 00:00:00 2000', 'Thu Jan  1 00:00:00 2000'],
+  ]) {
+    test(`412 on an ${form} If-Unmodified-Since whose weekday matches its date`, async () => {
+      const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-unmodified-since': right } });
+      assert.equal(response.status, 412);
+    });
+
+    test(`an ${form} If-Unmodified-Since whose weekday is wrong is ignored`, async () => {
+      const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-unmodified-since': wrong } });
+      assert.equal(response.status, 200);
+    });
+  }
+
+  test('an RFC 850 date just over 50 years ahead means the previous century', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-unmodified-since': rfc850AroundFiftyYears(2) } });
+    assert.equal(response.status, 412);
+  });
+
+  test('an RFC 850 date just under 50 years ahead stays in the future', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-unmodified-since': rfc850AroundFiftyYears(-2) } });
+    assert.equal(response.status, 200);
+  });
 
   test('412 on a mismatched If-Match', async () => {
     const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-match': '"other"' } });
@@ -332,6 +392,7 @@ describe('methods', () => {
         const response = await worker.get(target, { method });
         assert.equal(response.status, 405, target);
         assert.equal(response.headers.allow, 'GET, HEAD');
+        assert.equal(response.headers['cache-control'], NO_STORE);
       }
     });
   }
@@ -360,11 +421,11 @@ describe('plain-text 404 with no-store', () => {
       const response = await worker.get(target);
       assert.equal(response.status, 404);
       assert.equal(response.headers['content-type'], TEXT);
-      assert.equal(response.headers['cache-control'], 'no-store');
+      assert.equal(response.headers['cache-control'], NO_STORE);
       assert.equal(response.body.toString(), 'Not found\n');
       const head = await worker.get(target, { method: 'HEAD' });
       assert.equal(head.status, 404);
-      assert.equal(head.headers['cache-control'], 'no-store');
+      assert.equal(head.headers['cache-control'], NO_STORE);
       assert.equal(head.body.length, 0);
     });
   }

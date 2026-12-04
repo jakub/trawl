@@ -1,13 +1,9 @@
+import { httpDate } from './http-date.js';
+
 const BUCKET_PREFIXES = new Set(['apt', 'symbols']);
-const IMMUTABLE = 'public, max-age=31536000, immutable';
-const REVALIDATE = 'no-cache';
+const IMMUTABLE = 'public, max-age=31536000, immutable, no-transform';
+const REVALIDATE = 'no-cache, no-transform';
 const MAX_KEY_BYTES = 1024;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTH = `(${MONTHS.join('|')})`;
-const TIME = '(\\d{2}):(\\d{2}):(\\d{2})';
-const IMF_FIXDATE = new RegExp(`^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\\d{2}) ${MONTH} (\\d{4}) ${TIME} GMT$`);
-const RFC850_DATE = new RegExp(`^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\\d{2})-${MONTH}-(\\d{2}) ${TIME} GMT$`);
-const ASCTIME_DATE = new RegExp(`^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) ${MONTH} ( \\d|\\d{2}) ${TIME} (\\d{4})$`);
 
 export default {
   async fetch(request, env) {
@@ -135,36 +131,6 @@ function entityTagList(value) {
   return tags.length === 0 ? null : tags;
 }
 
-function httpDate(value) {
-  let parts;
-  let match;
-  if ((match = IMF_FIXDATE.exec(value)) !== null) {
-    const [, day, month, year, ...clock] = match;
-    parts = { year: Number(year), month, day, clock };
-  } else if ((match = RFC850_DATE.exec(value)) !== null) {
-    const [, day, month, twoDigitYear, ...clock] = match;
-    const now = new Date().getUTCFullYear();
-    let year = now - (now % 100) + Number(twoDigitYear);
-    if (year > now + 50) year -= 100;
-    parts = { year, month, day, clock };
-  } else if ((match = ASCTIME_DATE.exec(value)) !== null) {
-    const [, month, day, hour, minute, second, year] = match;
-    parts = { year: Number(year), month, day, clock: [hour, minute, second] };
-  } else {
-    return null;
-  }
-  const month = MONTHS.indexOf(parts.month);
-  const day = Number(parts.day);
-  const [hour, minute, second] = parts.clock.map(Number);
-  if (hour > 23 || minute > 59 || second > 60) return null;
-  const time = Date.UTC(parts.year, month, day, hour, minute, second);
-  const date = new Date(time);
-  if (date.getUTCFullYear() !== parts.year || date.getUTCMonth() !== month || date.getUTCDate() !== day) {
-    return null;
-  }
-  return time;
-}
-
 function evaluatePreconditions(headers, meta) {
   const modified = lastModified(meta);
   const ifMatch = headers.get('if-match');
@@ -230,7 +196,7 @@ function plain(status, body, request, extra = {}) {
     status,
     headers: {
       'content-type': 'text/plain; charset=utf-8',
-      'cache-control': 'no-store',
+      'cache-control': 'no-store, no-transform',
       ...extra,
     },
   });
