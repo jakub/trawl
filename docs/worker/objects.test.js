@@ -137,6 +137,32 @@ describe('conditional requests', () => {
     assert.equal(response.status, 304);
   });
 
+  test('304 on an If-None-Match list with OWS, empty elements and a comma inside a tag', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-none-match': `"a,b" ,, \t${etag}\t,` } });
+    assert.equal(response.status, 304);
+  });
+
+  for (const [name, value] of [
+    ['a lowercase weak prefix', () => `w/${etag}`],
+    ['text around the tag', () => `garbage${etag}garbage`],
+    ['a malformed member after a match', () => `${etag}, garbage`],
+    ['an unquoted tag', () => etag.slice(1, -1)],
+    ['a star inside a list', () => `"other", *`],
+  ]) {
+    test(`a malformed If-None-Match with ${name} is ignored`, async () => {
+      const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-none-match': value() } });
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body, DEB);
+    });
+  }
+
+  test('a malformed If-None-Match is ignored, so If-Modified-Since still applies', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, {
+      headers: { 'if-none-match': `w/${etag}`, 'if-modified-since': lastModified },
+    });
+    assert.equal(response.status, 304);
+  });
+
   test('200 on a different If-None-Match, which also overrides If-Modified-Since', async () => {
     const response = await worker.get(`/${DEB_KEY}`, {
       headers: { 'if-none-match': '"other"', 'if-modified-since': lastModified },
@@ -180,6 +206,37 @@ describe('conditional requests', () => {
   test('412 on a mismatched If-Match', async () => {
     const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-match': '"other"' } });
     assert.equal(response.status, 412);
+  });
+
+  for (const [name, value] of [
+    ['a lowercase weak prefix', () => `w/${etag}`],
+    ['an uppercase weak prefix, which never matches strongly', () => `W/${etag}`],
+    ['text around the tag', () => `garbage${etag}garbage`],
+    ['a malformed member beside a match', () => `${etag}, garbage`],
+    ['an unquoted tag', () => etag.slice(1, -1)],
+    ['a star inside a list', () => `${etag}, *`],
+    ['only commas', () => ' , ,'],
+  ]) {
+    test(`412 on an If-Match with ${name}`, async () => {
+      const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-match': value() } });
+      assert.equal(response.status, 412);
+    });
+  }
+
+  test('200 on an If-Match list holding the ETag', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-match': `"other", ${etag}` } });
+    assert.equal(response.status, 200);
+  });
+
+  test('200 on If-Match *', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-match': '*' } });
+    assert.equal(response.status, 200);
+  });
+
+  test('a lowercase weak If-Range is not a strong match, so the answer is a full 200', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, { headers: { range: 'bytes=0-9', 'if-range': `w/${etag}` } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, DEB);
   });
 
   test('200 on a matching If-Match', async () => {

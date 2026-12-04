@@ -121,6 +121,30 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
         working-directory: docs
         run: npm run test:worker
+      - name: Check the build carries the Worker asset rules
+        if: ${{ !inputs.release-tag }}
+        working-directory: docs
+        run: |
+          for file in .assetsignore _headers gpg.key 404.html; do
+            if [ ! -f "dist/$file" ]; then
+              echo "docs/dist is missing $file" >&2
+              exit 1
+            fi
+          done
+      - name: Prove a Worker upload excludes CNAME and .nojekyll
+        if: ${{ !inputs.release-tag }}
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        working-directory: docs
+        run: |
+          log="$RUNNER_TEMP/wrangler-dry-run.log"
+          if ! WRANGLER_LOG=debug npx wrangler deploy --dry-run > "$log" 2>&1; then
+            cat "$log"
+            exit 1
+          fi
+          grep -E 'Read [0-9]+ files|^Ignoring asset: |^Total Upload' "$log"
+          grep -Fx 'Ignoring asset: CNAME' "$log" > /dev/null
+          grep -Fx 'Ignoring asset: .nojekyll' "$log" > /dev/null
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: documentation-site
@@ -128,35 +152,6 @@ jobs:
           include-hidden-files: true
           # Development previews expire quickly; release evidence keeps the repository default.
           retention-days: ${{ inputs.release-tag == '' && 7 || 0 }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: documentation-site
-          path: ${{ runner.temp }}/documentation-site
-      - name: Check the artifact carries the Worker asset rules
-        env:
-          SITE: ${{ runner.temp }}/documentation-site
-        run: |
-          for file in .assetsignore _headers gpg.key 404.html; do
-            if [ ! -f "$SITE/$file" ]; then
-              echo "documentation-site artifact is missing $file" >&2
-              exit 1
-            fi
-          done
-      - name: Prove a Worker upload of the artifact excludes CNAME and .nojekyll
-        if: ${{ !inputs.release-tag }}
-        env:
-          SITE: ${{ runner.temp }}/documentation-site
-          WRANGLER_SEND_METRICS: "false"
-        working-directory: docs
-        run: |
-          log="$RUNNER_TEMP/wrangler-dry-run.log"
-          if ! WRANGLER_LOG=debug npx wrangler deploy --dry-run --assets "$SITE" > "$log" 2>&1; then
-            cat "$log"
-            exit 1
-          fi
-          grep -E 'Read [0-9]+ files|^Ignoring asset: |^Total Upload' "$log"
-          grep -Fx 'Ignoring asset: CNAME' "$log" > /dev/null
-          grep -Fx 'Ignoring asset: .nojekyll' "$log" > /dev/null
 
   # Skipped for a release so that a Docker Hub outage cannot block its docs.
   nginx-recipe:

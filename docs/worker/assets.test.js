@@ -137,11 +137,10 @@ describe('asset headers', () => {
 
   test('HTML, /release.json and /pagefind/* keep the default revalidation', async () => {
     const pagefind = readdirSync(path.join(distDir, 'pagefind')).find((name) => name.endsWith('.js'));
-    for (const target of ['/', '/release.json', `/pagefind/${pagefind}`]) {
+    for (const target of ['/', '/reference/api/', '/release.json', `/pagefind/${pagefind}`]) {
       const response = await worker.get(target);
       assert.equal(response.status, 200, target);
-      assert.doesNotMatch(response.headers['cache-control'] ?? '', /immutable/, target);
-      assert.doesNotMatch(response.headers['cache-control'] ?? '', /max-age=[1-9]/, target);
+      assert.equal(response.headers['cache-control'], 'public, max-age=0, must-revalidate', target);
     }
   });
 

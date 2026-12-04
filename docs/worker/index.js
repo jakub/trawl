@@ -120,8 +120,19 @@ function lastModified(meta) {
   return Math.floor(meta.uploaded.getTime() / 1000) * 1000;
 }
 
-function entityTags(value) {
-  return value.match(/(?:W\/)?"[^"]*"/g) ?? [];
+const LIST_MEMBER = /^[ \t]*((?:W\/)?"[\x21\x23-\x7E\x80-\xFF]*")?[ \t]*(?:,|$)/;
+
+function entityTagList(value) {
+  if (value.trim() === '*') return '*';
+  const tags = [];
+  let rest = value;
+  while (rest !== '') {
+    const match = LIST_MEMBER.exec(rest);
+    if (match === null || match[0] === '') return null;
+    if (match[1] !== undefined) tags.push(match[1]);
+    rest = rest.slice(match[0].length);
+  }
+  return tags.length === 0 ? null : tags;
 }
 
 function httpDate(value) {
@@ -158,18 +169,18 @@ function evaluatePreconditions(headers, meta) {
   const modified = lastModified(meta);
   const ifMatch = headers.get('if-match');
   if (ifMatch !== null) {
-    const strong = ifMatch.trim() === '*' || entityTags(ifMatch).includes(meta.httpEtag);
-    if (!strong) return 412;
+    const tags = entityTagList(ifMatch);
+    if (tags !== '*' && !(tags?.includes(meta.httpEtag) ?? false)) return 412;
   } else {
     const since = httpDate(headers.get('if-unmodified-since') ?? '');
     if (since !== null && modified > since) return 412;
   }
 
   const ifNoneMatch = headers.get('if-none-match');
-  if (ifNoneMatch !== null) {
+  const noneMatchTags = ifNoneMatch === null ? null : entityTagList(ifNoneMatch);
+  if (noneMatchTags !== null) {
     const weak = meta.httpEtag.replace(/^W\//, '');
-    const matches = ifNoneMatch.trim() === '*'
-      || entityTags(ifNoneMatch).some((tag) => tag.replace(/^W\//, '') === weak);
+    const matches = noneMatchTags === '*' || noneMatchTags.some((tag) => tag.replace(/^W\//, '') === weak);
     return matches ? 304 : null;
   }
   const since = httpDate(headers.get('if-modified-since') ?? '');
