@@ -241,7 +241,7 @@ class SignatureTests(unittest.TestCase):
 
     def test_every_entry_point_defaults_to_the_production_pin(self):
         with mock.patch.object(apt_repo, "gpgv") as gpgv:
-            apt_repo.verify_inline(b"inrelease", b"key")
+            apt_repo.verify_inline(KEY.sign(self.RELEASE)[1], b"key")
             apt_repo.verify_detached(b"release", b"signature", b"key")
         self.assertEqual([call.args[1] for call in gpgv.call_args_list],
                          [apt_repo.PRODUCTION_FINGERPRINT] * 2)
@@ -265,8 +265,49 @@ class SignatureTests(unittest.TestCase):
         apt_repo.verify_detached(self.RELEASE, signature, KEY.public, KEY.fingerprint)
         signed = self.RELEASE.rstrip(b"\n")
         self.assertEqual(apt_repo.verify_inline(inrelease, KEY.public, KEY.fingerprint).rstrip(b"\n"), signed)
-        smuggled = b"Suite: unsigned\n\n" + inrelease + b"\nSuite: trailing\n"
-        self.assertEqual(apt_repo.verify_inline(smuggled, KEY.public, KEY.fingerprint).rstrip(b"\n"), signed)
+        self.assertEqual(
+            apt_repo.verify_inline(inrelease.rstrip(b"\n"), KEY.public, KEY.fingerprint).rstrip(b"\n"), signed)
+
+    def test_inrelease_framing_apt_would_reject_is_refused(self):
+        inrelease = KEY.sign(self.RELEASE)[1]
+        begin, end = b"-----BEGIN PGP SIGNATURE-----\n", b"-----END PGP SIGNATURE-----\n"
+        self.assertTrue(inrelease.startswith(b"-----BEGIN PGP SIGNED MESSAGE-----\nHash: "))
+        self.assertTrue(inrelease.endswith(end))
+        cases = {
+            "leading text": (b"Suite: unsigned\n\n" + inrelease, "does not start with a signed message block"),
+            "leading blank line": (b"\n" + inrelease, "does not start with a signed message block"),
+            "trailing text": (inrelease + b"Suite: unsigned\n", "contains unsigned lines"),
+            "trailing blank line": (inrelease + b"\n", "contains unsigned lines"),
+            "two signed messages": (inrelease + inrelease, "contains unsigned lines"),
+            "unsigned file": (self.RELEASE, None),
+            "no signature": (inrelease.partition(begin)[0], "does not contain all expected parts"),
+            "open signature": (inrelease.replace(end, b""), "signature is not closed"),
+            "dash line in the message": (inrelease.replace(b"Suite: stable\n", b"Suite: stable\n-----x\n"),
+                                         "dash in the message"),
+            "dash line in the armor": (inrelease.replace(b"Hash: ", b"-Hash: "), "dash in the armor"),
+            "dash line in the signature": (inrelease.replace(end, b"-x\n" + end), "dash in the signature"),
+        }
+        for name, (data, problem) in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(
+                    RepoError, f"apt would reject this InRelease: .*{problem or ''}"):
+                apt_repo.verify_inline(data, KEY.public, KEY.fingerprint)
+        with self.subTest("gpgv alone accepts the first three"):
+            for name in ("leading text", "trailing text"):
+                plaintext = apt_repo.gpgv(KEY.public, KEY.fingerprint, "inline", [cases[name][0]])
+                self.assertTrue(apt_repo.same_signed_text(plaintext, self.RELEASE), name)
+
+    def test_inrelease_framing_apt_accepts_is_accepted(self):
+        inrelease = KEY.sign(self.RELEASE)[1]
+        for name, data in {
+            "as signed": inrelease,
+            "no final newline": inrelease.rstrip(b"\n"),
+            "CRLF and trailing blanks": inrelease.replace(b"\n", b" \t\r\n"),
+            "two signature blocks": inrelease + inrelease[inrelease.index(b"-----BEGIN PGP SIGNATURE-----"):],
+            "dash-escaped line": b"-----BEGIN PGP SIGNED MESSAGE-----\n\n- -x\n-----BEGIN PGP SIGNATURE-----\n"
+                                 b"\nAAAA\n-----END PGP SIGNATURE-----\n",
+        }.items():
+            with self.subTest(name):
+                apt_repo.check_clearsign_framing(data)
 
     def test_tampered_or_foreign_signatures_are_refused(self):
         signature, inrelease = KEY.sign(self.RELEASE)
@@ -280,8 +321,6 @@ class SignatureTests(unittest.TestCase):
             apt_repo.verify_detached(self.RELEASE + b"x", signature, KEY.public, KEY.fingerprint)
         with self.assertRaisesRegex(RepoError, message):
             apt_repo.verify_detached(self.RELEASE, foreign_signature, KEY.public, KEY.fingerprint)
-        with self.assertRaisesRegex(RepoError, message):
-            apt_repo.verify_inline(self.RELEASE, KEY.public, KEY.fingerprint)
 
     def test_public_key_file_must_hold_only_the_pinned_key(self):
         for public in (OTHER.public, KEY.public + OTHER.public):

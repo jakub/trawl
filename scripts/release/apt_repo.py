@@ -250,8 +250,51 @@ def gpgv(public_key, pin, arguments, files):
         return output.read_bytes() if arguments == "inline" else None
 
 
+def check_clearsign_framing(inrelease):
+    """Refuse a clearsigned file that apt's own splitter would refuse.
+
+    gpgv extracts the signed text from a file with unsigned text around it, but apt rejects
+    that file, so a verified InRelease is not yet one a client can use. This follows
+    SplitClearSignedFile in apt 3.0.3 (apt-pkg/contrib/gpgv.cc) rule for rule.
+    """
+    lines = inrelease.split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()
+    lines = iter([line.rstrip(b"\r\n").rstrip(b" \t") for line in lines])
+    problem = None
+    if next(lines, None) != b"-----BEGIN PGP SIGNED MESSAGE-----":
+        problem = "it does not start with a signed message block"
+    for part, end in (("armor", b""), ("message", b"-----BEGIN PGP SIGNATURE-----")):
+        while problem is None:
+            line = next(lines, None)
+            if line is None:
+                problem = "it does not contain all expected parts"
+            elif line == end:
+                break
+            elif line.startswith(b"-") and not (part == "message" and line.startswith(b"- ")):
+                problem = f"unexpected line starting with a dash in the {part}"
+    open_signature = True
+    for line in lines:
+        if problem is not None:
+            break
+        if open_signature:
+            if line == b"-----END PGP SIGNATURE-----":
+                open_signature = False
+            elif line.startswith(b"-"):
+                problem = "unexpected line starting with a dash in the signature"
+        elif line == b"-----BEGIN PGP SIGNATURE-----":
+            open_signature = True
+        else:
+            problem = "it contains unsigned lines"
+    if problem is None and open_signature:
+        problem = "its signature is not closed"
+    if problem is not None:
+        raise RepoError(f"apt would reject this InRelease: {problem}")
+
+
 def verify_inline(inrelease, public_key, pin=PRODUCTION_FINGERPRINT):
-    """Return the signed plaintext of InRelease; text outside the signature is dropped."""
+    """Return the signed plaintext of an InRelease that apt can also read."""
+    check_clearsign_framing(inrelease)
     return gpgv(public_key, pin, "inline", [inrelease])
 
 

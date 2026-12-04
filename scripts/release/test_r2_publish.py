@@ -37,6 +37,13 @@ GENERATION = ["by-hash"] * 4 + ["index"] * 4 + SIGNED
 UPLOADS = ["pool"] * 6 + ["symbols"] * 2
 
 
+FRAMINGS = {
+    "leading text": lambda inrelease: b"Suite: unsigned\n\n" + inrelease,
+    "trailing text": lambda inrelease: inrelease + b"Suite: unsigned\n",
+    "two signed messages": lambda inrelease: inrelease + inrelease,
+}
+
+
 class Interrupted(Exception):
     pass
 
@@ -91,7 +98,7 @@ def symbol_store(directory, tag):
 class GhPages:
     """A gh-pages commit shaped like the live branch, signed in today's legacy Release format."""
 
-    def __init__(self, root, key, stale_release=False):
+    def __init__(self, root, key, stale_release=False, frame=None):
         tree = root / "tree"
         build_release_set(tree / "apt/pool", "0.9.0-1")
         build_release_set(root / "indexed", SEEDED)
@@ -107,6 +114,8 @@ class GhPages:
             indexes[f"main/binary-{arch}/Packages.gz"] = gzip.compress(packages, compresslevel=1, mtime=0)
         release = legacy_release(indexes)
         release_gpg, inrelease = key.sign(release)
+        if frame:
+            inrelease = frame(inrelease)
         if stale_release:
             release = release.replace(b"16:34:57", b"16:34:50")
             release_gpg = key.sign(release)[0]
@@ -279,6 +288,16 @@ class SeedTests(BucketCase):
             self.seed(pages=pages, on_put=recorder)
         self.assertEqual(recorder.keys, [])
         self.assertEqual(self.snapshot(), {})
+
+    def test_seed_refuses_an_inrelease_framing_apt_would_reject(self):
+        for name, frame in FRAMINGS.items():
+            with self.subTest(name):
+                pages = GhPages(self.work / name.replace(" ", "-"), KEY, frame=frame)
+                recorder = Recorder()
+                with self.assertRaisesRegex(RepoError, "apt would reject this InRelease"):
+                    self.seed(pages=pages, on_put=recorder)
+                self.assertEqual(recorder.keys, [])
+                self.assertEqual(self.snapshot(), {})
 
     def test_seed_inventory_check_fails_on_an_object_the_source_does_not_have(self):
         def plant(key):
@@ -482,6 +501,15 @@ class PublishTests(BucketCase):
         pages = GhPages(self.work / "foreign-pages", OTHER)
         self.seed(pages=pages, key=OTHER)
         self.assert_refused_before_any_write("does not verify against the pinned signing key")
+
+    def test_refuses_a_bucket_inrelease_framing_apt_would_reject(self):
+        for state, prepare in {"seeded": self.seed, "by-hash": self.repository}.items():
+            for name, frame in FRAMINGS.items():
+                with self.subTest(state=state, framing=name):
+                    self.bucket = new_bucket()
+                    prepare()
+                    self.bucket.put(INRELEASE, frame(self.bucket.get(INRELEASE)))
+                    self.assert_refused_before_any_write("apt would reject this InRelease")
 
     def test_refuses_seeded_packages_that_do_not_match_the_inrelease_digest(self):
         self.seed()
