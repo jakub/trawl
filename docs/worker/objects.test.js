@@ -32,11 +32,35 @@ const TRAP_KEYS = [
   'apt/pool/./trawl-cli_0.9.5_amd64.deb',
 ];
 
+const LONGEST_KEY = `apt/pool/x${'\u00e9'.repeat(505)}.deb`;
+const TOO_LONG_KEY = `apt/pool/xx${'\u00e9'.repeat(505)}.deb`;
+
 const objects = [
   ...classes,
+  { key: LONGEST_KEY, body: Buffer.from('longest\n'), uploadType: 'text/plain' },
   { key: PLUS_KEY, body: Buffer.from('plus\n'), uploadType: 'text/html' },
   ...TRAP_KEYS.map((key) => ({ key, body: Buffer.from('trap\n'), uploadType: 'text/plain' })),
 ];
+
+function encodedPath(key) {
+  return `/${key.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function obsoleteDate(imfFixdate, form) {
+  const date = new Date(Date.parse(imfFixdate));
+  const time = date.toISOString().slice(11, 19);
+  const day = DAYS[date.getUTCDay()];
+  const month = MONTHS[date.getUTCMonth()];
+  if (form === 'rfc850') {
+    const dd = String(date.getUTCDate()).padStart(2, '0');
+    const yy = String(date.getUTCFullYear() % 100).padStart(2, '0');
+    return `${day}, ${dd}-${month}-${yy} ${time} GMT`;
+  }
+  return `${day.slice(0, 3)} ${month} ${String(date.getUTCDate()).padStart(2, ' ')} ${time} ${date.getUTCFullYear()}`;
+}
 
 let worker;
 let etag;
@@ -132,6 +156,27 @@ describe('conditional requests', () => {
     assert.equal(response.status, 200);
   });
 
+  for (const form of ['rfc850', 'asctime']) {
+    test(`304 on If-Modified-Since equal to Last-Modified in ${form} form`, async () => {
+      const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-modified-since': obsoleteDate(lastModified, form) } });
+      assert.equal(response.status, 304);
+    });
+  }
+
+  for (const value of ['2099', '2099-01-01', 'Fri, 01 Jan 2100 00:00:00 UTC', 'Fri, 1 Jan 2100 00:00:00 GMT', 'Fri, 31 Feb 2100 00:00:00 GMT']) {
+    test(`If-Modified-Since ${value} is not an HTTP-date and is ignored`, async () => {
+      const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-modified-since': value } });
+      assert.equal(response.status, 200);
+    });
+  }
+
+  for (const value of ['2000', '2000-01-01T00:00:00Z']) {
+    test(`If-Unmodified-Since ${value} is not an HTTP-date and is ignored`, async () => {
+      const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-unmodified-since': value } });
+      assert.equal(response.status, 200);
+    });
+  }
+
   test('412 on a mismatched If-Match', async () => {
     const response = await worker.get(`/${DEB_KEY}`, { headers: { 'if-match': '"other"' } });
     assert.equal(response.status, 412);
@@ -157,6 +202,8 @@ describe('ranges', () => {
     { range: 'bytes=-100', start: 900, end: 999 },
     { range: 'bytes=995-5000', start: 995, end: 999 },
     { range: 'bytes=0-0', start: 0, end: 0 },
+    { range: 'Bytes=0-0', start: 0, end: 0 },
+    { range: 'BYTES=-10', start: 990, end: 999 },
   ];
   for (const { range, start, end } of cases) {
     test(`206 with an exact Content-Range for ${range}`, async () => {
@@ -187,6 +234,11 @@ describe('ranges', () => {
     assert.equal(response.status, 206);
   });
 
+  test('206 when If-Range equals Last-Modified in asctime form', async () => {
+    const response = await worker.get(`/${DEB_KEY}`, { headers: { range: 'bytes=0-9', 'if-range': obsoleteDate(lastModified, 'asctime') } });
+    assert.equal(response.status, 206);
+  });
+
   test('206 when If-Range equals Last-Modified', async () => {
     const response = await worker.get(`/${DEB_KEY}`, { headers: { range: 'bytes=0-9', 'if-range': lastModified } });
     assert.equal(response.status, 206);
@@ -197,6 +249,8 @@ describe('ranges', () => {
     ['a weak ETag', () => `W/${etag}`],
     ['a stale date', () => new Date(Date.parse(lastModified) - 1000).toUTCString()],
     ['an unparseable value', () => 'yesterday'],
+    ['an ISO date', () => '2025-01-01'],
+    ['an ISO form of Last-Modified', () => new Date(Date.parse(lastModified)).toISOString()],
   ];
   for (const [name, value] of stale) {
     test(`full 200 when If-Range carries ${name}`, async () => {
@@ -242,9 +296,10 @@ describe('plain-text 404 with no-store', () => {
     ['an encoded dot-dot joined to an encoded slash', '/apt/%2e%2e%2Fapt/pool/trawl-cli_0.9.5_amd64.deb'],
     ['an encoded dot joined to an encoded slash', '/apt/pool/%2e%2Ftrawl-cli_0.9.5_amd64.deb'],
     ['an invalid percent escape', '/apt/pool/%zz.deb'],
+    ['a key of 1025 UTF-8 bytes', encodedPath(TOO_LONG_KEY)],
   ];
   for (const [name, target] of cases) {
-    test(`${name}: ${target}`, async () => {
+    test(`${name}: ${target.length > 80 ? `${target.slice(0, 80)}...` : target}`, async () => {
       const response = await worker.get(target);
       assert.equal(response.status, 404);
       assert.equal(response.headers['content-type'], TEXT);
@@ -256,6 +311,14 @@ describe('plain-text 404 with no-store', () => {
       assert.equal(head.body.length, 0);
     });
   }
+
+  test('a key of exactly 1024 UTF-8 bytes is served', async () => {
+    assert.equal(Buffer.byteLength(LONGEST_KEY), 1024);
+    assert.equal(Buffer.byteLength(TOO_LONG_KEY), 1025);
+    const response = await worker.get(encodedPath(LONGEST_KEY));
+    assert.equal(response.status, 200);
+    assert.equal(response.body.toString(), 'longest\n');
+  });
 
   test('raw and %2e dot segments are normalized by the runtime before the Worker sees the path', async () => {
     for (const target of ['/apt/../apt/pool/trawl-cli_0.9.5_amd64.deb', '/apt/%2e%2e/apt/pool/trawl-cli_0.9.5_amd64.deb', '/apt/./pool/trawl-cli_0.9.5_amd64.deb']) {

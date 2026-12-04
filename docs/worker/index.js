@@ -1,6 +1,13 @@
 const BUCKET_PREFIXES = new Set(['apt', 'symbols']);
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'no-cache';
+const MAX_KEY_BYTES = 1024;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH = `(${MONTHS.join('|')})`;
+const TIME = '(\\d{2}):(\\d{2}):(\\d{2})';
+const IMF_FIXDATE = new RegExp(`^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\\d{2}) ${MONTH} (\\d{4}) ${TIME} GMT$`);
+const RFC850_DATE = new RegExp(`^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\\d{2})-${MONTH}-(\\d{2}) ${TIME} GMT$`);
+const ASCTIME_DATE = new RegExp(`^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) ${MONTH} ( \\d|\\d{2}) ${TIME} (\\d{4})$`);
 
 export default {
   async fetch(request, env) {
@@ -33,7 +40,8 @@ function objectKey(pathname) {
   if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
     return null;
   }
-  return segments.join('/');
+  const key = segments.join('/');
+  return new TextEncoder().encode(key).length > MAX_KEY_BYTES ? null : key;
 }
 
 function contentType(key) {
@@ -117,8 +125,33 @@ function entityTags(value) {
 }
 
 function httpDate(value) {
-  const time = Date.parse(value);
-  return Number.isNaN(time) ? null : time;
+  let parts;
+  let match;
+  if ((match = IMF_FIXDATE.exec(value)) !== null) {
+    const [, day, month, year, ...clock] = match;
+    parts = { year: Number(year), month, day, clock };
+  } else if ((match = RFC850_DATE.exec(value)) !== null) {
+    const [, day, month, twoDigitYear, ...clock] = match;
+    const now = new Date().getUTCFullYear();
+    let year = now - (now % 100) + Number(twoDigitYear);
+    if (year > now + 50) year -= 100;
+    parts = { year, month, day, clock };
+  } else if ((match = ASCTIME_DATE.exec(value)) !== null) {
+    const [, month, day, hour, minute, second, year] = match;
+    parts = { year: Number(year), month, day, clock: [hour, minute, second] };
+  } else {
+    return null;
+  }
+  const month = MONTHS.indexOf(parts.month);
+  const day = Number(parts.day);
+  const [hour, minute, second] = parts.clock.map(Number);
+  if (hour > 23 || minute > 59 || second > 60) return null;
+  const time = Date.UTC(parts.year, month, day, hour, minute, second);
+  const date = new Date(time);
+  if (date.getUTCFullYear() !== parts.year || date.getUTCMonth() !== month || date.getUTCDate() !== day) {
+    return null;
+  }
+  return time;
 }
 
 function evaluatePreconditions(headers, meta) {
@@ -159,7 +192,7 @@ function selectRange(headers, meta) {
   const ifRange = headers.get('if-range');
   if (ifRange !== null && !ifRangeHolds(ifRange, meta)) return null;
 
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
   if (match === null) return null;
   const [, first, last] = match;
   const size = meta.size;
