@@ -51,7 +51,7 @@ class Bucket:
         self._secret_key = secret_key
         self._region = region
 
-    def _request(self, method, key="", query=None, body=b"", headers=None):
+    def _request(self, method, key="", query=None, body=None, headers=None):
         path = f"/{self._bucket}" + (f"/{quote(key, safe='/-_.~')}" if key else "")
         canonical_query = "&".join(
             f"{quote(name, safe='-_.~')}={quote(value, safe='-_.~')}"
@@ -60,7 +60,7 @@ class Bucket:
         now = datetime.now(timezone.utc)
         stamp = now.strftime("%Y%m%dT%H%M%SZ")
         day = now.strftime("%Y%m%d")
-        signed = {"host": self._host, "x-amz-content-sha256": sha256(body), "x-amz-date": stamp}
+        signed = {"host": self._host, "x-amz-content-sha256": sha256(body or b""), "x-amz-date": stamp}
         names = ";".join(sorted(signed))
         canonical = "\n".join([
             method, path, canonical_query,
@@ -83,7 +83,7 @@ class Bucket:
             )
             response = connection.getresponse()
             return response.status, response.read()
-        except OSError as error:
+        except (OSError, http.client.HTTPException) as error:
             raise S3Error(f"{method} {key or 'bucket'}: {type(error).__name__}") from None
         finally:
             connection.close()
@@ -138,7 +138,7 @@ class Bucket:
             token = page["NextContinuationToken"]
 
     def create(self):
-        status, data = self._request("PUT")
+        status, data = self._request("PUT", body=b"")
         if status != 200:
             raise self._failure("CREATE", "", status, data)
 
@@ -185,33 +185,53 @@ def fetch_published(bucket, public_key, pin):
     indexes = {}
     for path in INDEX_PATHS:
         digest = release.sha256[path][0]
-        data = bucket.get(f"{DISTS}{path.rpartition('/')[0]}/by-hash/SHA256/{digest}")
-        if data is None and not release.by_hash:
-            data = bucket.get(DISTS + path)
+        data = bucket.get(f"{DISTS}{path.rpartition('/')[0]}/by-hash/SHA256/{digest}"
+                          if release.by_hash else DISTS + path)
         if data is None:
             raise RepoError(f"the bucket has no {path} for the signed Release")
         indexes[path] = apt_repo.check_index(release, path, data)
-    return indexes
+    return release.by_hash, indexes
 
 
 def collect_symbols(directory):
+    directory = Path(directory)
+    if not directory.is_dir():
+        raise RepoError(f"the symbols path is not a directory: {directory}")
     symbols = {}
-    for path in sorted(Path(directory).rglob("*")):
+    for path in sorted(directory.rglob("*")):
         if not path.is_file():
             continue
         relative = path.relative_to(directory).as_posix()
         if not SYMBOL_PATH.fullmatch(relative):
             raise RepoError(f"unexpected symbol file: {relative}")
         symbols[f"symbols/{relative}"] = path
+    if not symbols:
+        raise RepoError(f"the symbols directory holds no .sym file: {directory}")
     return symbols
+
+
+def signed_generation(sign, indexes, now, public_key, pin):
+    release = apt_repo.build_release(indexes, now)
+    release_gpg, inrelease = sign(release)
+    apt_repo.verify_detached(release, release_gpg, public_key, pin)
+    # A cleartext signature does not cover the last line ending, and the live
+    # InRelease shows gpgv returning the text without it.
+    if apt_repo.verify_inline(inrelease, public_key, pin).rstrip(b"\n") != release.rstrip(b"\n"):
+        raise RepoError("the new InRelease does not carry the generated Release")
+    return {"Release": release, "Release.gpg": release_gpg, "InRelease": inrelease}
 
 
 def publish(bucket, incoming, symbols, public_key, private_key, pin=PRODUCTION_FINGERPRINT,
             on_put=None, now=None):
-    """Add one release to a seeded repository; `on_put(key)` sees each write before it is sent."""
+    """Add one release to a seeded repository; `on_put(key)` sees each write before it is sent.
+
+    A repository whose InRelease does not advertise by-hash is first re-signed, with by-hash,
+    over the indexes it already has. Clients of the seeded InRelease read the canonical
+    indexes, so those must not change until an InRelease that names by-hash copies is live.
+    """
     apt_repo.check_public_key(public_key, pin)
     with apt_repo.signer(private_key, pin) as sign:
-        previous = fetch_published(bucket, public_key, pin)
+        by_hash, previous = fetch_published(bucket, public_key, pin)
         debs = apt_repo.inspect_incoming(incoming)
         stanzas = apt_repo.scan(debs)
         symbol_files = collect_symbols(symbols)
@@ -227,31 +247,23 @@ def publish(bucket, incoming, symbols, public_key, private_key, pin=PRODUCTION_F
             # them can differ across zlib builds and would fork the generation.
             indexes[path + ".gz"] = (previous[path + ".gz"] if indexes[path] == previous[path]
                                      else apt_repo.compress(indexes[path]))
-        release = apt_repo.build_release(indexes, now)
-        release_gpg, inrelease = sign(release)
-    apt_repo.verify_detached(release, release_gpg, public_key, pin)
-    # A cleartext signature does not cover the last line ending, and the live
-    # InRelease shows gpgv returning the text without it.
-    if apt_repo.verify_inline(inrelease, public_key, pin).rstrip(b"\n") != release.rstrip(b"\n"):
-        raise RepoError("the new InRelease does not carry the generated Release")
+        generations = [(indexes, signed_generation(sign, indexes, now, public_key, pin))]
+        if not by_hash:
+            generations.insert(0, (previous, signed_generation(sign, previous, now, public_key, pin)))
 
     writer = Writer(bucket, on_put)
     for deb in debs:
         writer.create(f"apt/pool/{deb.path.name}", deb.path.read_bytes())
     for key, path in symbol_files.items():
         writer.create(key, path.read_bytes())
-    # The previous generation's copies go first: once the canonical indexes
-    # are replaced, they are the only objects the still-signed InRelease names.
-    for generation in (previous, indexes):
+    for generation, signed in generations:
         for path in INDEX_PATHS:
-            key = by_hash_key(path, generation[path])
-            if key not in writer.created + writer.present:
-                writer.create(key, generation[path])
-    for path in INDEX_PATHS:
-        writer.replace(DISTS + path, indexes[path])
-    writer.replace(DISTS + "Release", release)
-    writer.replace(DISTS + "Release.gpg", release_gpg)
-    writer.replace(DISTS + "InRelease", inrelease)
+            writer.create(by_hash_key(path, generation[path]), generation[path])
+        if generation is not previous:
+            for path in INDEX_PATHS:
+                writer.replace(DISTS + path, generation[path])
+        for name in ("Release", "Release.gpg", "InRelease"):
+            writer.replace(DISTS + name, signed[name])
     return writer
 
 

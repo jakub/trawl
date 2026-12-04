@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -29,8 +30,10 @@ ENDPOINT = os.environ.get("TRAWL_TEST_S3_ENDPOINT")
 APT_IMAGE = os.environ.get("TRAWL_TEST_APT_IMAGE")
 SEEDED = "1.0.0-1"
 INRELEASE = DISTS + "InRelease"
-STAGES = ["pool"] * 6 + ["symbols"] * 2 + ["by-hash"] * 8 + ["index"] * 4 + [
-    "Release", "Release.gpg", "InRelease"]
+SIGNED = ["Release", "Release.gpg", "InRelease"]
+BOOTSTRAP = ["by-hash"] * 4 + SIGNED
+GENERATION = ["by-hash"] * 4 + ["index"] * 4 + SIGNED
+UPLOADS = ["pool"] * 6 + ["symbols"] * 2
 
 
 class Interrupted(Exception):
@@ -38,13 +41,16 @@ class Interrupted(Exception):
 
 
 class Recorder:
-    def __init__(self, stop_at=None):
+    def __init__(self, stop_at=None, occurrence=1):
         self.keys = []
         self.stop_at = stop_at
+        self.remaining = occurrence
 
     def __call__(self, key):
         if key == self.stop_at:
-            raise Interrupted(key)
+            self.remaining -= 1
+            if self.remaining == 0:
+                raise Interrupted(key)
         self.keys.append(key)
 
 
@@ -159,9 +165,9 @@ class BucketCase(unittest.TestCase):
             symbol_store(self.work / f"symbols-{version}-{payload}", version.replace(".", "")[:3])
         return incoming, self.work / f"symbols-{version}-{payload}"
 
-    def publish(self, version, payload="", private=None, on_put=None):
-        incoming, symbols = self.release(version, payload)
-        return r2_publish.publish(self.bucket, incoming, symbols, KEY.public,
+    def publish(self, version, payload="", private=None, on_put=None, symbols=None):
+        incoming, built_symbols = self.release(version, payload)
+        return r2_publish.publish(self.bucket, incoming, symbols or built_symbols, KEY.public,
                                   private or KEY.private, KEY.fingerprint, on_put=on_put)
 
     def snapshot(self, prefix=""):
@@ -177,6 +183,16 @@ class BucketCase(unittest.TestCase):
             data = self.bucket.get(f"{DISTS}{path.rpartition('/')[0]}/by-hash/SHA256/{digest}")
             self.assertIsNotNone(data, f"no by-hash object for {path}")
             apt_repo.check_index(release, path, data)
+
+    def assert_live_inrelease_resolves(self):
+        """Every index the live InRelease names is where its clients will ask for it."""
+        release = self.signed_release()
+        if release.by_hash:
+            self.assert_indexes_fetchable_by_hash(release)
+        else:
+            for path in INDEX_PATHS:
+                apt_repo.check_index(release, path, self.bucket.get(DISTS + path))
+        return release
 
     def versions(self, arch="amd64"):
         packages = self.bucket.get(f"{DISTS}main/binary-{arch}/Packages")
@@ -247,47 +263,76 @@ class PublishTests(BucketCase):
     def test_publish_writes_in_order_and_ends_with_inrelease(self):
         self.seed()
         seeded = {path: self.bucket.get(DISTS + path) for path in INDEX_PATHS}
-        recorder = Recorder()
-        self.publish("1.1.0-1", on_put=recorder)
+        first = Recorder()
+        self.publish("1.1.0-1", on_put=first)
 
-        self.assertEqual([stage(key) for key in recorder.keys], STAGES)
-        self.assertEqual(recorder.keys[-1], INRELEASE)
-        self.assertEqual(len(set(recorder.keys)), len(recorder.keys))
+        self.assertEqual([stage(key) for key in first.keys], UPLOADS + BOOTSTRAP + GENERATION)
+        self.assertEqual(first.keys[-1], INRELEASE)
         published = {path: self.bucket.get(DISTS + path) for path in INDEX_PATHS}
-        self.assertEqual(
-            recorder.keys[8:16],
-            [r2_publish.by_hash_key(path, generation[path])
-             for generation in (seeded, published) for path in INDEX_PATHS])
+        self.assertEqual([key for key in first.keys if stage(key) == "by-hash"],
+                         [r2_publish.by_hash_key(path, generation[path])
+                          for generation in (seeded, published) for path in INDEX_PATHS])
         release = self.signed_release()
         self.assertTrue(release.by_hash)
         self.assert_indexes_fetchable_by_hash(release)
         apt_repo.verify_detached(self.bucket.get(DISTS + "Release"), self.bucket.get(DISTS + "Release.gpg"),
                                  KEY.public, KEY.fingerprint)
         self.assertEqual(set(self.versions().values()), {"1.1.0-1"})
-        self.assertEqual(self.snapshot().keys() - set(recorder.keys), PAGES.expected.keys() - set(recorder.keys))
+        self.assertEqual(self.snapshot().keys() - set(first.keys), PAGES.expected.keys() - set(first.keys))
 
-    def test_interrupted_publish_leaves_the_previous_inrelease_resolvable(self):
-        for generation, (first, second) in {"seeded": (None, "1.1.0-1"),
-                                           "by-hash": ("1.1.0-1", "1.2.0-1")}.items():
-            with self.subTest(previous=generation):
+        second = Recorder()
+        self.publish("1.2.0-1", on_put=second)
+        self.assertEqual([stage(key) for key in second.keys], UPLOADS + GENERATION)
+        self.assertEqual(second.keys[-1], INRELEASE)
+
+    def test_bootstrap_resigns_the_seeded_indexes_with_by_hash_before_any_index_changes(self):
+        self.seed()
+        seeded = {path: self.bucket.get(DISTS + path) for path in INDEX_PATHS}
+        seeded_inrelease = self.bucket.get(INRELEASE)
+        recorder = Recorder(stop_at=DISTS + INDEX_PATHS[0])
+        with self.assertRaises(Interrupted):
+            self.publish("1.1.0-1", on_put=recorder)
+
+        self.assertEqual([stage(key) for key in recorder.keys], UPLOADS + BOOTSTRAP + ["by-hash"] * 4)
+        self.assertNotEqual(self.bucket.get(INRELEASE), seeded_inrelease)
+        self.assertEqual({path: self.bucket.get(DISTS + path) for path in INDEX_PATHS}, seeded)
+        release = self.signed_release()
+        self.assertTrue(release.by_hash)
+        for path in INDEX_PATHS:
+            apt_repo.check_index(release, path, seeded[path])
+        self.assert_indexes_fetchable_by_hash(release)
+        apt_repo.verify_detached(self.bucket.get(DISTS + "Release"), self.bucket.get(DISTS + "Release.gpg"),
+                                 KEY.public, KEY.fingerprint)
+
+    def test_interrupted_publish_leaves_the_live_inrelease_resolvable(self):
+        cases = {
+            "bootstrap, before its Release": (None, "1.1.0-1", DISTS + "Release", 1),
+            "bootstrap, before its InRelease": (None, "1.1.0-1", INRELEASE, 1),
+            "first publish, after the canonical indexes": (None, "1.1.0-1", DISTS + "Release", 2),
+            "later publish, after the canonical indexes": ("1.1.0-1", "1.2.0-1", DISTS + "Release", 1),
+        }
+        for name, (first, second, stop_at, occurrence) in cases.items():
+            with self.subTest(name):
                 self.bucket = new_bucket()
                 self.seed()
                 if first:
                     self.publish(first)
                 inrelease = self.bucket.get(INRELEASE)
                 canonical = self.bucket.get(DISTS + INDEX_PATHS[0])
-                recorder = Recorder(stop_at=DISTS + "Release")
+                recorder = Recorder(stop_at, occurrence)
                 with self.assertRaises(Interrupted):
                     self.publish(second, on_put=recorder)
 
-                self.assertEqual(stage(recorder.keys[-1]), "index")
-                self.assertNotEqual(self.bucket.get(DISTS + INDEX_PATHS[0]), canonical)
-                self.assertEqual(self.bucket.get(INRELEASE), inrelease)
-                self.assert_indexes_fetchable_by_hash(self.signed_release())
+                changed = self.bucket.get(DISTS + INDEX_PATHS[0]) != canonical
+                self.assertEqual(changed, "after the canonical indexes" in name)
+                if "bootstrap" in name or first:
+                    self.assertEqual(self.bucket.get(INRELEASE), inrelease)
+                release = self.assert_live_inrelease_resolves()
+                self.assertEqual(release.by_hash, "bootstrap" not in name)
 
                 self.publish(second)
-                release = self.signed_release()
-                self.assert_indexes_fetchable_by_hash(release)
+                release = self.assert_live_inrelease_resolves()
+                self.assertTrue(release.by_hash)
                 apt_repo.check_index(release, INDEX_PATHS[0], self.bucket.get(DISTS + INDEX_PATHS[0]))
                 self.assertEqual(set(self.versions().values()), {second})
 
@@ -374,6 +419,85 @@ class PublishTests(BucketCase):
         (symbols / "trawld" / "notes.txt").write_text("not a symbol file\n")
         self.assert_refused_before_any_write("unexpected symbol file: trawld/notes.txt")
 
+    def test_refuses_a_missing_symbols_path(self):
+        self.seed()
+        self.assert_refused_before_any_write("symbols path is not a directory",
+                                             symbols=self.work / "no-such-artifact")
+
+    def test_refuses_a_symbols_path_that_is_a_file(self):
+        self.seed()
+        (self.work / "trawld.sym").write_text("MODULE Linux x86_64 A0 trawld\n")
+        self.assert_refused_before_any_write("symbols path is not a directory",
+                                             symbols=self.work / "trawld.sym")
+
+    def test_refuses_a_symbols_directory_without_a_sym_file(self):
+        self.seed()
+        (self.work / "empty-symbols/trawld/A0").mkdir(parents=True)
+        self.assert_refused_before_any_write("symbols directory holds no .sym file",
+                                             symbols=self.work / "empty-symbols")
+
+
+class RawServer:
+    """One-shot TCP server that records a request and answers with fixed bytes."""
+
+    def __init__(self, answer):
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.endpoint = f"http://127.0.0.1:{self.listener.getsockname()[1]}"
+        self.answer = answer
+        self.request = b""
+        self.thread = threading.Thread(target=self.serve, daemon=True)
+        self.thread.start()
+
+    def serve(self):
+        connection, _ = self.listener.accept()
+        with connection:
+            while b"\r\n\r\n" not in self.request:
+                self.request += connection.recv(65536)
+            connection.sendall(self.answer)
+
+    def close(self):
+        self.thread.join(5)
+        self.listener.close()
+
+
+class TransportTests(unittest.TestCase):
+    SECRET = "transport-test-secret"
+
+    def bucket(self, answer):
+        server = RawServer(answer)
+        self.addCleanup(server.close)
+        return server, r2_publish.Bucket(server.endpoint, "bucket", "transport-test-access", self.SECRET)
+
+    def test_get_and_list_send_no_body_and_sign_the_empty_payload(self):
+        listing = b"<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>"
+        answers = {
+            "get": (b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", lambda bucket: bucket.get("apt/x")),
+            "list": (b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s" % (len(listing), listing),
+                     lambda bucket: bucket.list()),
+        }
+        for name, (answer, call) in answers.items():
+            with self.subTest(name):
+                server, bucket = self.bucket(answer)
+                call(bucket)
+                server.thread.join(5)
+                head = server.request.decode().lower()
+                self.assertNotIn("content-length", head)
+                self.assertNotIn("transfer-encoding", head)
+                self.assertIn(f"x-amz-content-sha256: {sha256(b'')}", head)
+
+    def test_a_broken_response_is_an_s3_error_that_names_no_request_detail(self):
+        answers = {
+            "IncompleteRead": b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort",
+            "BadStatusLine": b"not http at all\r\n\r\n",
+        }
+        for name, answer in answers.items():
+            with self.subTest(name):
+                _, bucket = self.bucket(answer)
+                with self.assertRaises(r2_publish.S3Error) as raised:
+                    bucket.get("apt/pool/x.deb")
+                self.assertEqual(str(raised.exception), f"GET apt/pool/x.deb: {name}")
+                self.assertIsNone(raised.exception.__cause__)
+
 
 class BucketHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -404,22 +528,14 @@ ls /var/cache/apt/archives/*.deb
 
 @unittest.skipUnless(APT_IMAGE, "TRAWL_TEST_APT_IMAGE is not set")
 class AptClientTests(BucketCase):
-    def apt(self, phase):
-        self.server.requests.clear()
-        result = subprocess.run(
-            ["docker", "run", "--rm", "--network", "host",
-             "-e", f"PORT={self.server.server_address[1]}",
-             "-v", f"{self.key_file}:/fixture/trawl.asc:ro", APT_IMAGE, "sh", "-c", APT_SCRIPT],
-            capture_output=True, text=True, timeout=300)
-        with self.log.open("a") as log:
-            log.write(f"===== {phase}: exit {result.returncode} =====\n{result.stdout}{result.stderr}\n")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return result.stdout + result.stderr, list(self.server.requests)
+    @classmethod
+    def setUpClass(cls):
+        cls.log = Path(os.environ.get("TRAWL_TEST_APT_LOG") or ROOT / "apt.log")
+        cls.log.parent.mkdir(parents=True, exist_ok=True)
+        cls.log.write_text("")
 
-    def test_stock_apt_client_across_a_seed_and_two_publishes(self):
-        self.log = Path(os.environ.get("TRAWL_TEST_APT_LOG") or self.work / "apt.log")
-        self.log.parent.mkdir(parents=True, exist_ok=True)
-        self.log.write_text("")
+    def setUp(self):
+        super().setUp()
         self.key_file = self.work / "trawl.asc"
         self.key_file.write_bytes(KEY.public)
         self.key_file.chmod(0o644)
@@ -430,23 +546,57 @@ class AptClientTests(BucketCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-        self.seed()
-        output, requests = self.apt("seed")
-        self.assertRegex(output, rf"archives/trawl-cli_{re.escape(SEEDED)}_a(md|rm)64\.deb")
-        self.assertRegex(output, rf"archives/trawl-runtime_{re.escape(SEEDED)}_a(md|rm)64\.deb")
-        self.assertFalse([path for path, _ in requests if "by-hash" in path])
-
-        for phase, version in [("first publish", "1.1.0-1"), ("second publish", "1.2.0-1")]:
-            self.publish(version)
-            output, requests = self.apt(phase)
-            self.assertRegex(output, rf"archives/trawl-cli_{re.escape(version)}_a(md|rm)64\.deb")
-            self.assertRegex(output, rf"archives/trawl-runtime_{re.escape(version)}_a(md|rm)64\.deb")
+    def apt(self, phase, version, by_hash):
+        """Run a fresh stock client; it must download `version`, reading indexes one way only."""
+        self.server.requests.clear()
+        result = subprocess.run(
+            ["docker", "run", "--rm", "--network", "host",
+             "-e", f"PORT={self.server.server_address[1]}",
+             "-v", f"{self.key_file}:/fixture/trawl.asc:ro", APT_IMAGE, "sh", "-c", APT_SCRIPT],
+            capture_output=True, text=True, timeout=300)
+        output = result.stdout + result.stderr
+        with self.log.open("a") as log:
+            log.write(f"===== {self._testMethodName}: {phase}: exit {result.returncode} =====\n{output}\n")
+        self.assertEqual(result.returncode, 0, output)
+        for package in ("trawl-cli", "trawl-runtime"):
+            self.assertRegex(output, rf"archives/{package}_{re.escape(version)}_a(md|rm)64\.deb")
+        indexes = [(path, status) for path, status in self.server.requests if "/main/binary-" in path]
+        self.assertTrue(indexes)
+        for path, status in indexes:
+            self.assertEqual(status, 200, path)
+            self.assertEqual(bool(re.search(r"/by-hash/SHA256/[0-9a-f]{64}$", path)), by_hash, path)
+        if by_hash:
             self.assertRegex(output, r"GET /apt/dists/stable/main/binary-\w+/by-hash/SHA256/[0-9a-f]{64}")
-            indexes = [(path, status) for path, status in requests if "/main/binary-" in path]
-            self.assertTrue(indexes)
-            for path, status in indexes:
-                self.assertRegex(path, r"/by-hash/SHA256/[0-9a-f]{64}$")
-                self.assertEqual(status, 200)
+
+    def interrupt(self, version, stop_at, occurrence):
+        with self.assertRaises(Interrupted):
+            self.publish(version, on_put=Recorder(stop_at, occurrence))
+
+    def test_stock_apt_client_across_a_seed_and_two_publishes(self):
+        self.seed()
+        self.apt("seed", SEEDED, by_hash=False)
+        self.publish("1.1.0-1")
+        self.apt("first publish", "1.1.0-1", by_hash=True)
+        self.publish("1.2.0-1")
+        self.apt("second publish", "1.2.0-1", by_hash=True)
+
+    def test_stock_apt_reads_the_old_version_when_the_first_publish_stops_before_inrelease(self):
+        self.seed()
+        self.interrupt("1.1.0-1", DISTS + "Release", occurrence=2)
+        self.assertEqual(set(self.versions().values()), {"1.1.0-1"})
+        self.apt("stopped after the canonical indexes", SEEDED, by_hash=True)
+        self.publish("1.1.0-1")
+        self.apt("rerun to completion", "1.1.0-1", by_hash=True)
+
+    def test_stock_apt_reads_the_old_version_when_the_bootstrap_stops_midway(self):
+        for stop_at in (DISTS + "Release", DISTS + "Release.gpg", INRELEASE):
+            with self.subTest(stop_at=stop_at):
+                self.bucket = self.server.bucket = new_bucket()
+                self.seed()
+                self.interrupt("1.1.0-1", stop_at, occurrence=1)
+                self.apt(f"bootstrap stopped before {stop_at}", SEEDED, by_hash=False)
+                self.publish("1.1.0-1")
+                self.apt(f"rerun after a stop before {stop_at}", "1.1.0-1", by_hash=True)
 
 
 if __name__ == "__main__":
