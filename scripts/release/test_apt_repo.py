@@ -2,15 +2,19 @@
 
 from datetime import datetime, timedelta, timezone
 import gzip
+import inspect
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import apt_repo
 from apt_repo import ARCHITECTURES, INDEX_PATHS, PACKAGES, RepoError
+import r2_publish
 
 
 def build_deb(directory, name, arch, version, payload=""):
@@ -124,7 +128,7 @@ class IndexTests(unittest.TestCase):
         indexes = indexes_for(self.scan("1.0.0-1"))
         del indexes["main/binary-arm64/Packages.gz"]
         with self.assertRaises(RepoError):
-            apt_repo.build_release(indexes)
+            apt_repo.build_release(indexes, datetime.now(timezone.utc))
 
     def test_packages_gz_is_deterministic(self):
         packages = indexes_for(self.scan("1.0.0-1"))["main/binary-amd64/Packages"]
@@ -138,9 +142,44 @@ class IndexTests(unittest.TestCase):
         indexes = indexes_for(self.scan("1.0.0-1"))
         parsed = apt_repo.parse_release(legacy_release(indexes))
         self.assertFalse(parsed.by_hash)
+        self.assertEqual(parsed.date, datetime(2026, 11, 13, 16, 34, 57, tzinfo=timezone.utc))
         self.assertEqual(set(parsed.sha256), {"Release", *INDEX_PATHS})
         with self.assertRaisesRegex(RepoError, "does not match the digest"):
             apt_repo.check_index(parsed, INDEX_PATHS[0], indexes[INDEX_PATHS[0]] + b"\n")
+
+    def test_release_date_is_the_latest_date_line_and_is_parsed_strictly(self):
+        release = apt_repo.build_release(indexes_for(self.scan("1.0.0-1")),
+                                         datetime(2026, 12, 4, 14, 5, 7, tzinfo=timezone.utc))
+        first = b"Date: Fri, 04 Dec 2026 14:05:07 +0000\n"
+        self.assertIn(first, release)
+        for second, expected in [(b"Date: Fri, 04 Dec 2026 14:05:09 +0000\n", 9),
+                                 (b"Date: Fri, 04 Dec 2026 14:05:03 UTC\n", 7)]:
+            parsed = apt_repo.parse_release(release.replace(first, first + second))
+            self.assertEqual(parsed.date, datetime(2026, 12, 4, 14, 5, expected, tzinfo=timezone.utc))
+        malformed = [b"", b"Date: 2026-12-04T14:05:07Z\n", b"Date: Fri, 04 Dec 2026 14:05:07 -0000\n",
+                     b"Date: Fri, 04 Dec 2026 14:05:07 +0100\n", b"Date: Thu, 04 Dec 2026 14:05:07 +0000\n",
+                     b"Date: Fri, 31 Feb 2026 14:05:07 +0000\n", b"Date: Fri, 4 Dec 2026 14:05:07 +0000\n",
+                     b"Date: Fri, 04 Dec 2026 14:05:07 +0000 trailing\n"]
+        for line in malformed:
+            with self.subTest(line=line), self.assertRaisesRegex(RepoError, "Date"):
+                apt_repo.parse_release(release.replace(first, line))
+        with self.assertRaisesRegex(RepoError, "malformed Date"):
+            apt_repo.parse_release(release.replace(first, first + malformed[1]))
+
+    def test_generation_date_is_strictly_after_the_previous_one(self):
+        previous = datetime(2026, 11, 13, 16, 34, 57, tzinfo=timezone.utc)
+        second = timedelta(seconds=1)
+        for now, expected in [
+            (previous - timedelta(days=30), previous + second),
+            (previous, previous + second),
+            (previous + timedelta(microseconds=999999), previous + second),
+            (previous + timedelta(seconds=1, microseconds=5), previous + second),
+            (datetime(2026, 12, 4, 9, 5, 7, 250, tzinfo=timezone(timedelta(hours=-5))),
+             datetime(2026, 12, 4, 14, 5, 7, tzinfo=timezone.utc)),
+        ]:
+            with self.subTest(now=now):
+                self.assertEqual(apt_repo.generation_date(previous, now), expected)
+        self.assertGreater(apt_repo.generation_date(previous), previous)
 
     def test_higher_version_replaces_its_stanza_and_keeps_the_rest_byte_for_byte(self):
         old = self.scan("1.0.0-1")
@@ -199,6 +238,27 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(apt_repo.PRODUCTION_FINGERPRINT, "B0A59AF73CB2A1880E9974FA8D808761AF51151E")
         with self.assertRaisesRegex(RepoError, "public key file is not exactly the pinned"):
             apt_repo.verify_inline(KEY.sign(self.RELEASE)[1], KEY.public)
+
+    def test_every_entry_point_defaults_to_the_production_pin(self):
+        with mock.patch.object(apt_repo, "gpgv") as gpgv:
+            apt_repo.verify_inline(b"inrelease", b"key")
+            apt_repo.verify_detached(b"release", b"signature", b"key")
+        self.assertEqual([call.args[1] for call in gpgv.call_args_list],
+                         [apt_repo.PRODUCTION_FINGERPRINT] * 2)
+        with mock.patch.object(apt_repo, "primary_fingerprints",
+                               return_value=[apt_repo.PRODUCTION_FINGERPRINT]):
+            with apt_repo.signer(KEY.private):
+                pass
+        for function in (r2_publish.publish, r2_publish.bootstrap, r2_publish.seed):
+            self.assertEqual(inspect.signature(function).parameters["pin"].default,
+                             apt_repo.PRODUCTION_FINGERPRINT, function.__name__)
+        with mock.patch.object(r2_publish, "seed") as seed, mock.patch.dict(os.environ, {
+                "TRAWL_S3_ENDPOINT": "http://127.0.0.1:9", "TRAWL_S3_BUCKET": "bucket",
+                "AWS_ACCESS_KEY_ID": "fixture", "AWS_SECRET_ACCESS_KEY": "fixture"}), \
+                tempfile.NamedTemporaryFile() as key_file:
+            self.assertEqual(r2_publish.main(["--public-key", key_file.name, "seed", "--git-dir", ".",
+                                              "--commit", "0" * 40]), 0)
+        self.assertEqual(seed.call_args.args[-1], apt_repo.PRODUCTION_FINGERPRINT)
 
     def test_signed_files_verify_and_inrelease_yields_only_the_signed_text(self):
         signature, inrelease = KEY.sign(self.RELEASE)

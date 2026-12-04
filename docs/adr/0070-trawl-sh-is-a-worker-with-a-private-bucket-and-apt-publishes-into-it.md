@@ -32,6 +32,15 @@ last, so a client reading during a release sees one whole generation.
 `Release` carries no `Valid-Until`, because the repository is signed
 only at release time.
 
+**The seeded repository is bootstrapped before any release.** The seed
+keeps the `gh-pages` `InRelease` byte for byte, so its signature stays
+valid, and that file does not advertise `Acquire-By-Hash`. A stock
+client holding it fetches the canonical index paths. A separate
+bootstrap step re-signs the unchanged indexes with `Acquire-By-Hash`,
+and a release refuses a repository that has not had it. Canonical
+indexes change only once a by-hash `InRelease` is live, so the bootstrap
+runs well before the first release that changes an index.
+
 **History is not migrated.** Only the packages the index names move to
 the bucket; older packages remain release assets on GitHub. Only
 `trawld` links the crash-dump capture, so a dump can name only `trawld`

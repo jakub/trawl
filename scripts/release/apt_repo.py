@@ -2,7 +2,7 @@
 
 from collections import namedtuple
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 import gzip
 import hashlib
@@ -21,9 +21,13 @@ INDEX_PATHS = tuple(
     f"main/binary-{arch}/{name}" for arch in ARCHITECTURES for name in ("Packages", "Packages.gz")
 )
 DEB_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._~-]*\.deb")
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+RELEASE_DATE = re.compile(
+    rf"({'|'.join(DAYS)}), (\d{{2}}) ({'|'.join(MONTHS)}) (\d{{4}}) (\d{{2}}):(\d{{2}}):(\d{{2}}) (?:\+0000|UTC)")
 
 Deb = namedtuple("Deb", "path package arch version")
-Release = namedtuple("Release", "by_hash sha256")
+Release = namedtuple("Release", "by_hash sha256 date")
 
 
 class RepoError(ValueError):
@@ -118,11 +122,34 @@ def compress(packages):
     return gzip.compress(packages, compresslevel=9, mtime=0)
 
 
-def build_release(indexes, now=None):
+def parse_date(value):
+    match = RELEASE_DATE.fullmatch(value)
+    try:
+        day, month, year, hour, minute, second = match.groups()[1:]
+        date = datetime(int(year), MONTHS.index(month) + 1, int(day), int(hour), int(minute),
+                        int(second), tzinfo=timezone.utc)
+    except (AttributeError, ValueError):
+        raise RepoError(f"malformed Date in Release: {value!r}") from None
+    if DAYS[date.weekday()] != match.group(1):
+        raise RepoError(f"malformed Date in Release: {value!r}")
+    return date
+
+
+def generation_date(previous, now=None):
+    """The Date for a generation replacing one dated `previous`: always strictly later.
+
+    apt treats an InRelease older than the one it holds as a rollback and rejects it, so a
+    runner whose clock is behind must not sign an earlier Date.
+    """
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(microsecond=0)
+    return max(now, previous + timedelta(seconds=1))
+
+
+def build_release(indexes, date):
     """Render Release for `indexes`, a map of the four INDEX_PATHS to their bytes."""
     if set(indexes) != set(INDEX_PATHS):
         raise RepoError("Release must describe exactly the four index files")
-    date = format_datetime((now or datetime.now(timezone.utc)).astimezone(timezone.utc))
+    date = format_datetime(date.astimezone(timezone.utc))
     lines = [
         "Origin: Trawl",
         "Label: Trawl",
@@ -139,8 +166,12 @@ def build_release(indexes, now=None):
 
 
 def parse_release(data):
-    """Read the SHA256 section and Acquire-By-Hash, ignoring what a legacy Release adds."""
+    """Read the SHA256 section, Acquire-By-Hash and the latest Date.
+
+    A legacy Release adds other digest sections, a self entry and a second Date line.
+    """
     by_hash = False
+    dates = []
     entries = {}
     section = None
     for line in data.decode().splitlines():
@@ -158,10 +189,14 @@ def parse_release(data):
         section = name
         if name == "Acquire-By-Hash":
             by_hash = value.strip() == "yes"
+        elif name == "Date":
+            dates.append(parse_date(value.strip()))
     missing = [path for path in INDEX_PATHS if path not in entries]
     if missing:
         raise RepoError(f"Release has no SHA256 entry for {missing}")
-    return Release(by_hash, entries)
+    if not dates:
+        raise RepoError("Release has no Date")
+    return Release(by_hash, entries, max(dates))
 
 
 def check_index(release, path, data):
@@ -169,6 +204,12 @@ def check_index(release, path, data):
     if len(data) != size or sha256(data) != digest:
         raise RepoError(f"{path} does not match the digest the signed Release names")
     return data
+
+
+def same_signed_text(plaintext, release):
+    # A cleartext signature does not cover the last line ending, and the live
+    # InRelease shows gpgv returning the text without it.
+    return plaintext.rstrip(b"\n") == release.rstrip(b"\n")
 
 
 def primary_fingerprints(colons):

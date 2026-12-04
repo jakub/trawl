@@ -153,9 +153,8 @@ jobs:
             crates/fleet-ui/vendor/paper-shaders.js
 
   apt-publisher:
-    # The trawl.sh bucket publisher against a real S3 server, then a stock
-    # Debian apt client reading what it wrote. Every credential here is a
-    # fixture for the throwaway gateway; the signing key is generated per run.
+    # Every credential here is a fixture for the throwaway gateway; the
+    # signing key is generated per run.
     name: APT publisher
     runs-on: ubuntu-24.04
     timeout-minutes: 15

@@ -190,7 +190,7 @@ def fetch_published(bucket, public_key, pin):
         if data is None:
             raise RepoError(f"the bucket has no {path} for the signed Release")
         indexes[path] = apt_repo.check_index(release, path, data)
-    return release.by_hash, indexes
+    return release, indexes
 
 
 def collect_symbols(directory):
@@ -210,28 +210,46 @@ def collect_symbols(directory):
     return symbols
 
 
-def signed_generation(sign, indexes, now, public_key, pin):
-    release = apt_repo.build_release(indexes, now)
+def signed_generation(sign, indexes, date, public_key, pin):
+    release = apt_repo.build_release(indexes, date)
     release_gpg, inrelease = sign(release)
     apt_repo.verify_detached(release, release_gpg, public_key, pin)
-    # A cleartext signature does not cover the last line ending, and the live
-    # InRelease shows gpgv returning the text without it.
-    if apt_repo.verify_inline(inrelease, public_key, pin).rstrip(b"\n") != release.rstrip(b"\n"):
+    if not apt_repo.same_signed_text(apt_repo.verify_inline(inrelease, public_key, pin), release):
         raise RepoError("the new InRelease does not carry the generated Release")
     return {"Release": release, "Release.gpg": release_gpg, "InRelease": inrelease}
 
 
-def publish(bucket, incoming, symbols, public_key, private_key, pin=PRODUCTION_FINGERPRINT,
-            on_put=None, now=None):
-    """Add one release to a seeded repository; `on_put(key)` sees each write before it is sent.
+def bootstrap(bucket, public_key, private_key, pin=PRODUCTION_FINGERPRINT, on_put=None, now=None):
+    """Re-sign a seeded repository with Acquire-By-Hash over the indexes it already has.
 
-    A repository whose InRelease does not advertise by-hash is first re-signed, with by-hash,
-    over the indexes it already has. Clients of the seeded InRelease read the canonical
-    indexes, so those must not change until an InRelease that names by-hash copies is live.
+    Clients of the seeded InRelease read the canonical indexes, so a publish may replace
+    those only once every client has had time to pick up a by-hash InRelease. This writes
+    no canonical index and no pool object, and does nothing to a by-hash repository.
     """
     apt_repo.check_public_key(public_key, pin)
     with apt_repo.signer(private_key, pin) as sign:
-        by_hash, previous = fetch_published(bucket, public_key, pin)
+        release, indexes = fetch_published(bucket, public_key, pin)
+        writer = Writer(bucket, on_put)
+        if release.by_hash:
+            return writer
+        signed = signed_generation(sign, indexes, apt_repo.generation_date(release.date, now),
+                                   public_key, pin)
+    for path in INDEX_PATHS:
+        writer.create(by_hash_key(path, indexes[path]), indexes[path])
+    for name in ("Release", "Release.gpg", "InRelease"):
+        writer.replace(DISTS + name, signed[name])
+    return writer
+
+
+def publish(bucket, incoming, symbols, public_key, private_key, pin=PRODUCTION_FINGERPRINT,
+            on_put=None, now=None):
+    """Add one release to a by-hash repository; `on_put(key)` sees each write before it is sent."""
+    apt_repo.check_public_key(public_key, pin)
+    with apt_repo.signer(private_key, pin) as sign:
+        published, previous = fetch_published(bucket, public_key, pin)
+        if not published.by_hash:
+            raise RepoError("the bucket's InRelease does not advertise Acquire-By-Hash; "
+                            "run the bootstrap subcommand before the first publish")
         debs = apt_repo.inspect_incoming(incoming)
         stanzas = apt_repo.scan(debs)
         symbol_files = collect_symbols(symbols)
@@ -247,23 +265,20 @@ def publish(bucket, incoming, symbols, public_key, private_key, pin=PRODUCTION_F
             # them can differ across zlib builds and would fork the generation.
             indexes[path + ".gz"] = (previous[path + ".gz"] if indexes[path] == previous[path]
                                      else apt_repo.compress(indexes[path]))
-        generations = [(indexes, signed_generation(sign, indexes, now, public_key, pin))]
-        if not by_hash:
-            generations.insert(0, (previous, signed_generation(sign, previous, now, public_key, pin)))
+        signed = signed_generation(sign, indexes, apt_repo.generation_date(published.date, now),
+                                   public_key, pin)
 
     writer = Writer(bucket, on_put)
     for deb in debs:
         writer.create(f"apt/pool/{deb.path.name}", deb.path.read_bytes())
     for key, path in symbol_files.items():
         writer.create(key, path.read_bytes())
-    for generation, signed in generations:
-        for path in INDEX_PATHS:
-            writer.create(by_hash_key(path, generation[path]), generation[path])
-        if generation is not previous:
-            for path in INDEX_PATHS:
-                writer.replace(DISTS + path, generation[path])
-        for name in ("Release", "Release.gpg", "InRelease"):
-            writer.replace(DISTS + name, signed[name])
+    for path in INDEX_PATHS:
+        writer.create(by_hash_key(path, indexes[path]), indexes[path])
+    for path in INDEX_PATHS:
+        writer.replace(DISTS + path, indexes[path])
+    for name in ("Release", "Release.gpg", "InRelease"):
+        writer.replace(DISTS + name, signed[name])
     return writer
 
 
@@ -298,6 +313,8 @@ def seed(bucket, git_dir, commit, public_key, pin=PRODUCTION_FINGERPRINT, on_put
             raise RepoError(f"the commit has no {DISTS}{name}")
     signed = apt_repo.verify_inline(dists[DISTS + "InRelease"], public_key, pin)
     apt_repo.verify_detached(dists[DISTS + "Release"], dists[DISTS + "Release.gpg"], public_key, pin)
+    if not apt_repo.same_signed_text(signed, dists[DISTS + "Release"]):
+        raise RepoError("the commit's InRelease and Release are not the same generation")
     release = apt_repo.parse_release(signed)
     source = {}
     for path in INDEX_PATHS:
@@ -345,17 +362,22 @@ def main(arguments=None):
                         help="the committed armored public key, docs/public/gpg.key")
     parser.add_argument("--fingerprint", default=PRODUCTION_FINGERPRINT)
     commands = parser.add_subparsers(dest="command", required=True)
-    publishing = commands.add_parser("publish", help="reads the armored secret key from GPG_PRIVATE_KEY")
+    publishing = commands.add_parser(
+        "publish", help="add one release; reads the armored secret key from GPG_PRIVATE_KEY")
     publishing.add_argument("--incoming", type=Path, required=True)
     publishing.add_argument("--symbols", type=Path, required=True)
-    seeding = commands.add_parser("seed")
+    seeding = commands.add_parser("seed", help="copy the live repository out of a gh-pages commit")
     seeding.add_argument("--git-dir", type=Path, required=True)
     seeding.add_argument("--commit", required=True)
+    commands.add_parser(
+        "bootstrap",
+        help="re-sign the seeded indexes with Acquire-By-Hash; run once after the cutover smoke, "
+             "days before the first index-changing publish; reads GPG_PRIVATE_KEY")
     options = parser.parse_args(arguments)
     try:
         environment = {}
         for name in ("TRAWL_S3_ENDPOINT", "TRAWL_S3_BUCKET", "AWS_ACCESS_KEY_ID",
-                     "AWS_SECRET_ACCESS_KEY", *(["GPG_PRIVATE_KEY"] if options.command == "publish" else [])):
+                     "AWS_SECRET_ACCESS_KEY", *(["GPG_PRIVATE_KEY"] if options.command != "seed" else [])):
             if not os.environ.get(name):
                 raise RepoError(f"{name} is not set")
             environment[name] = os.environ[name]
@@ -365,12 +387,20 @@ def main(arguments=None):
         public_key = options.public_key.read_bytes()
         if options.command == "seed":
             seed(bucket, options.git_dir, options.commit, public_key, options.fingerprint)
+            return 0
+        signing = (public_key, environment["GPG_PRIVATE_KEY"].encode(), options.fingerprint)
+
+        def report(key):
+            print(f"put {key}")
+
+        if options.command == "bootstrap":
+            writer = bootstrap(bucket, *signing, on_put=report)
+            if not writer.replaced:
+                print("the repository already advertises Acquire-By-Hash; nothing written")
         else:
-            writer = publish(bucket, options.incoming, options.symbols, public_key,
-                             environment["GPG_PRIVATE_KEY"].encode(), options.fingerprint,
-                             on_put=lambda key: print(f"put {key}"))
-            print(f"published: {len(writer.created)} created, {len(writer.present)} already present, "
-                  f"{len(writer.replaced)} replaced")
+            writer = publish(bucket, options.incoming, options.symbols, *signing, on_put=report)
+        print(f"{options.command}: {len(writer.created)} created, {len(writer.present)} already present, "
+              f"{len(writer.replaced)} replaced")
     except (RepoError, S3Error, OSError, subprocess.SubprocessError) as error:
         print(f"APT publish failed: {error}", file=sys.stderr)
         return 1
