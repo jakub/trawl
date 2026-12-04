@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "test": "node --test scripts/release-pins.test.mjs && python3 -m unittest discover -s scripts -p 'test_*.py'",
+    "test:worker": "node --test 'worker/*.test.js'",
     "check": "astro build && python3 scripts/check-docs.py",
     "preview": "astro preview",
     "astro": "astro"
@@ -16,5 +17,11 @@
     "@astrojs/starlight": "^0.42.0",
     "sharp": "^0.35.5"
   },
-  "allowScripts": {}
+  "devDependencies": {
+    "wrangler": "4.165.0"
+  },
+  "allowScripts": {},
+  "overrides": {
+    "ws": "8.23.0"
+  }
 }
