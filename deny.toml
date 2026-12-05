@@ -12,6 +12,12 @@ ignore = [
     # compile-time proc-macro with no runtime attack surface, pulled transitively
     # by parquet; there is no replacement until parquet drops it upstream.
     "RUSTSEC-2024-0436",
+    # chrono and chrono-tz are flagged unmaintained with no patched release.
+    # arrow, parquet and duckdb pull chrono regardless of what this workspace
+    # uses, so leaving it waits on them; moving our own code to jiff is a
+    # separate migration.
+    "RUSTSEC-2026-0543",
+    "RUSTSEC-2026-0555",
 ]
 
 [licenses]
