@@ -190,13 +190,15 @@ jobs:
         run: |
           set -euo pipefail
           bindir="${{ matrix.build-root }}/${{ matrix.target }}/release"
-          for bin in trawld trawl trawl-web fleet-admin; do
-            dump_syms --store symbols/ "${bindir}/${bin}"
-          done
+          dump_syms --store symbols/ "${bindir}/trawld"
           dump_syms --store symbols/ runtime/libduckdb.so
           # A module entry alone cannot resolve query-engine frames. Require
           # the exported symbols that the official library actually supplies.
           grep -q '^PUBLIC ' symbols/libduckdb.so/*/libduckdb.so.sym
+          [ "$(ls symbols | sort | paste -sd ' ')" = "libduckdb.so trawld" ] || {
+            echo "::error::symbols/ must hold exactly libduckdb.so and trawld; found: $(ls symbols | paste -sd ' ')" >&2
+            exit 1
+          }
           find symbols -type f | sort
 
       # llvm-strip keeps allocated notes (including .note.gnu.build-id) by
