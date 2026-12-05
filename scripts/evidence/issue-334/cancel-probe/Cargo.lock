@@ -863,9 +863,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.1"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ddef33a339a91ea89fb53151bd0a4689cfce27055c291dfa69945475d22c747"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "time",
  "version_check",
@@ -1433,7 +1433,7 @@ dependencies = [
 
 [[package]]
 name = "fleet-auth"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "argon2",
  "axum",
@@ -4847,7 +4847,7 @@ dependencies = [
 
 [[package]]
 name = "trawl-api"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "chrono",
  "serde",
@@ -4856,7 +4856,7 @@ dependencies = [
 
 [[package]]
 name = "trawl-config"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "chrono",
  "libc",
@@ -4869,19 +4869,21 @@ dependencies = [
 
 [[package]]
 name = "trawl-core"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "chrono",
  "chumsky",
- "regex",
+ "regex-automata",
  "regex-syntax",
  "serde_json",
  "tracing",
+ "unicode-segmentation",
+ "unicode-width",
 ]
 
 [[package]]
 name = "trawl-crashdump"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "crash-handler",
  "libc",
@@ -4890,16 +4892,16 @@ dependencies = [
 
 [[package]]
 name = "trawl-dashboard"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "ratatui",
  "trawl-api",
- "unicode-width",
+ "trawl-core",
 ]
 
 [[package]]
 name = "trawl-engine"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "chrono",
  "duckdb",
@@ -4916,7 +4918,7 @@ dependencies = [
 
 [[package]]
 name = "trawl-server"
-version = "0.9.3"
+version = "0.9.5"
 dependencies = [
  "async-stream",
  "axum",
