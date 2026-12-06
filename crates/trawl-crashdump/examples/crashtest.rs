@@ -34,7 +34,10 @@ fn main() {
     // Deliberately dereference a null pointer to raise a real SIGSEGV (a true
     // hardware fault, si_code > 0 — the prod scenario), not a software abort.
     eprintln!("crashtest: triggering SIGSEGV...");
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "write_volatile through a null pointer is the deliberate SIGSEGV"
+    )]
     unsafe {
         std::ptr::write_volatile(std::ptr::null_mut::<u8>(), 0);
     }

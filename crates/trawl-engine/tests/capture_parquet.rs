@@ -489,7 +489,10 @@ fn rows_page_in_order_across_row_groups() {
                 vec![
                     Value::Integer(n),
                     text(&format!("row {i}")),
-                    #[allow(clippy::cast_precision_loss)]
+                    #[expect(
+                        clippy::cast_precision_loss,
+                        reason = "n is a row index under ROWS, far below 2^52"
+                    )]
                     Value::Float(n as f64 / 4.0),
                 ]
             })

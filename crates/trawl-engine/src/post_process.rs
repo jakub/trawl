@@ -891,7 +891,11 @@ fn compare_numeric(a: &EvalValue, b: &EvalValue) -> Option<std::cmp::Ordering> {
 /// where `compare::double_total_cmp` puts it for a DOUBLE pair; a
 /// comparator that answered differently depending on which pairing it was
 /// asked about would not be an ordering at all.
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    reason = "f is bounded to the i64 range before it is truncated, and whole as f64 only breaks a tie on the dropped fraction"
+)]
 fn int_float(i: i64, f: f64) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     if f.is_nan() || f >= 9_223_372_036_854_775_808.0 {
@@ -906,10 +910,11 @@ fn int_float(i: i64, f: f64) -> std::cmp::Ordering {
 }
 
 /// The unsigned twin of [`int_float`], for the range above `i64::MAX`.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    clippy::cast_sign_loss,
+    reason = "f is bounded to [0, 2^64) before it is truncated, and whole as f64 only breaks a tie on the dropped fraction"
 )]
 fn uint_float(u: u64, f: f64) -> std::cmp::Ordering {
     use std::cmp::Ordering;

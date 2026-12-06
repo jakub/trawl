@@ -58,6 +58,11 @@
 //! - prefixes: none, `\B`, `(?:\b|\B)`, `(?m:^)?`, an empty capture group,
 //!   a repeat of nothing, `(?:)?`, and an empty alternation, `(?:|)`;
 //! - wrappers: none, a capture group, `?`, two nested `?`, an alternation
+
+#![allow(
+    clippy::too_many_lines,
+    reason = "families() and reported() keep one template per pattern shape in one list"
+)]
 //!   with `[abc]`, and `{0,2}`.
 //!
 //! The outer shapes are `a (?:unit){k} [^abc]` for every combination,
@@ -634,10 +639,6 @@ fn between_b_and_none(x: Alphabet, inner: &str) -> String {
     format!("\\B{inner}{}", x.none)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one entry per family, kept in one list"
-)]
 fn families() -> Vec<Template> {
     let edge =
         |name: &str, body: fn(Alphabet, usize) -> String| named(name, body, plus_one, Knob::Edge);
@@ -804,10 +805,6 @@ fn families() -> Vec<Template> {
     ]
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one entry per reported shape, kept in one list"
-)]
 fn reported() -> Vec<Template> {
     let at = |name: &str, body: fn(Alphabet, usize) -> String, ks: &'static [usize]| {
         named(name, body, plus_one, Knob::At(ks))

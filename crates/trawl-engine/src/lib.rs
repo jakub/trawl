@@ -4,6 +4,14 @@
 
 //! trawl-engine: `DuckDB` integration and query execution.
 
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "the scratch refusal test checks every refusal's words in one body"
+    )
+)]
+
 pub mod cancel;
 pub mod column_type;
 pub mod error;

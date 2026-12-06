@@ -3120,7 +3120,7 @@ impl UnionPoint {
     /// The union's median share over the single scan's: about 1 when a
     /// thread holds one branch's RE2 at a time, about 2 when it holds
     /// both branches' at once.
-    #[allow(clippy::cast_precision_loss)] // shares of a few hundred MiB
+    #[expect(clippy::cast_precision_loss, reason = "shares of a few hundred MiB")]
     fn ratio(&self) -> f64 {
         let [union, single] = self.shares();
         union.0 as f64 / single.0.max(1) as f64

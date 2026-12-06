@@ -194,7 +194,10 @@ impl ClockState {
     }
 
     #[cfg(not(any(test, feature = "test-support")))]
-    #[allow(clippy::unused_self)]
+    #[expect(
+        clippy::unused_self,
+        reason = "the no-op build keeps the &mut self signature of the recording note"
+    )]
     fn note(&mut self, _transition: Transition) {}
 }
 

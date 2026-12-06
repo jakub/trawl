@@ -5,6 +5,11 @@
 //! The run parquet writer stores every column in an exact type and reads
 //! it back as the same typed result (ADR-0035).
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "one row per stored type, kept in one table"
+)]
+
 use std::path::Path;
 
 use trawl_engine::error::EngineError;
@@ -62,7 +67,6 @@ fn read(path: &Path) -> QueryResult {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)] // one row per stored type, kept in one table
 fn every_column_type_is_stored_exactly_and_reads_back() {
     let timestamps = ColumnType::list(ColumnType::Timestamp);
     let nested = ColumnType::list(ColumnType::list(ColumnType::Integer));

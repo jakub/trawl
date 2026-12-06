@@ -53,8 +53,13 @@ impl std::fmt::Debug for Guard {
     }
 }
 
-// See the note on `crate::InitReport`: one value, once, for the process.
-#[allow(clippy::large_enum_variant)]
+#[cfg_attr(
+    target_os = "linux",
+    expect(
+        clippy::large_enum_variant,
+        reason = "one value per process, built once by init; boxing the Linux guard would add an allocation for nothing"
+    )
+)]
 pub enum Init {
     Disabled,
     Armed(Guard, Readiness),
@@ -331,7 +336,10 @@ struct Handler {
 // `libc::write` of a static buffer (see [`breadcrumb`]) and `request_dump`,
 // which serializes the crash context to the monitor over a SEQPACKET socket and
 // blocks on the ack. No allocation and no locks held by the crashing threads.
-#[allow(unsafe_code)]
+#[expect(
+    unsafe_code,
+    reason = "CrashEvent is an unsafe trait: on_crash runs inside the signal handler"
+)]
 unsafe impl CrashEvent for Handler {
     fn on_crash(&self, context: &CrashContext) -> CrashEventResult {
         breadcrumb();
@@ -351,7 +359,10 @@ const BREADCRUMB: &[u8] = b"trawld: FATAL signal caught - writing minidump to cr
 fn breadcrumb() {
     // SAFETY: `write(2)` is async-signal-safe. We pass a pointer + length into a
     // static buffer and ignore the result; no allocator or stdio buffer touched.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "write(2) of the static breadcrumb to stderr is an FFI call into libc"
+    )]
     unsafe {
         libc::write(
             libc::STDERR_FILENO,

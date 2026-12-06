@@ -6,6 +6,11 @@
 //! path makes about `DuckDB` is executed here against the bundled engine,
 //! never assumed.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "two conform probes walk every inference class in one test body each"
+)]
+
 use std::io::Write as _;
 
 use trawl_core::conform::{decimal_reading, guarded_cast, untyped_text};
@@ -142,7 +147,6 @@ fn untyped_varchar_conform_expression_is_unquoted_across_inference_classes() {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)]
 fn typed_casts_round_so_the_conform_guard_must_round_trip() {
     let dir = tempfile::tempdir().unwrap();
     let conn = conn();
@@ -2015,7 +2019,6 @@ fn pinned_rules_hold_over_read_json_columns() {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)]
 fn hot_and_compaction_conform_agree_across_inference_classes() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("hot.ndjson");

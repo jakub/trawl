@@ -8,8 +8,8 @@ publish.workspace = true
 
 # This crate deliberately does NOT inherit `[workspace.lints]` (which forbids
 # unsafe). Installing a fatal-signal handler and writing the breadcrumb require
-# unsafe. forbid -> deny so the two unsafe blocks
-# can carry an explicit `#[allow(unsafe_code)]`.
+# unsafe. forbid -> deny so each unsafe site can carry
+# `#[expect(unsafe_code, reason = "...")]`.
 [lints.rust]
 unsafe_code = "deny"
 missing_debug_implementations = "warn"
