@@ -2699,7 +2699,6 @@ session_ttl_secs = 3600
     /// variable is not set, and every environment override that startup warns
     /// about is present, yet no line is logged.
     #[test]
-    #[expect(clippy::too_many_lines, reason = "one assertion group per selection")]
     fn sources_name_every_selection() {
         let dir = tempfile::tempdir().unwrap();
         let missing_key = dir.path().join("absent").join("web.cookie");
@@ -3158,10 +3157,6 @@ session_ttl_secs = 3600
 
     #[cfg(unix)]
     #[test]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one table row per error startup returns"
-    )]
     fn startup_expands_tilde_only_where_each_file_is_read() {
         use std::os::unix::ffi::OsStringExt as _;
 
@@ -3409,7 +3404,6 @@ session_ttl_secs = 3600
     }
 
     #[test]
-    #[expect(clippy::too_many_lines, reason = "one table row per case")]
     fn runtime_parts_agree_with_the_whole_parse() {
         type Observed = (
             Result<Option<String>, String>,
@@ -3573,7 +3567,6 @@ session_ttl_secs = 3600
     }
 
     #[test]
-    #[expect(clippy::too_many_lines, reason = "one resolver, compared end to end")]
     fn startup_and_doctor_share_resolve() {
         /// The environment for one case, given the Fleet key to use.
         type EnvFor = fn(&str) -> RuntimeEnv;
