@@ -736,11 +736,12 @@ mod lock {
 
     #[expect(
         clippy::allow_attributes,
-        reason = "st_dev loses a sign only where dev_t is signed, so no single expect holds on every OS"
+        reason = "which of these casts lints depends on the OS widths of dev_t and ino_t"
     )]
     #[allow(
         clippy::cast_sign_loss,
-        reason = "st_dev is dev_t, i32 on macOS and u64 on Linux; the bits only identify a device"
+        clippy::unnecessary_cast,
+        reason = "st_dev is dev_t, i32 on macOS and u64 on Linux, and st_ino may already be u64; the bits only identify a file"
     )]
     fn identity(fd: BorrowedFd<'_>) -> io::Result<Identity> {
         let stat = rustix::fs::fstat(fd)?;
