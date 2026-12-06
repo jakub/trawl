@@ -2,6 +2,14 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#![cfg_attr(
+    all(not(target_arch = "wasm32"), not(test)),
+    allow(
+        dead_code,
+        reason = "theme::runtime, built only for wasm32, constructs Stored and ParseOutcome; no native non-test code does"
+    )
+)]
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
@@ -211,7 +219,6 @@ impl FromStr for Rows {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Stored {
     pub(crate) theme: ThemePreference,
@@ -233,7 +240,6 @@ impl Default for Stored {
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ParseOutcome {
     pub(crate) stored: Stored,
@@ -291,7 +297,13 @@ fn stored_fields(raw: &str) -> Result<BTreeMap<PrefKey, &RawValue>, serde_json::
     }
 }
 
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[cfg_attr(
+    all(not(target_arch = "wasm32"), not(test)),
+    expect(
+        dead_code,
+        reason = "theme::runtime, built only for wasm32, calls it; no native non-test code does"
+    )
+)]
 pub(crate) fn parse_stored(raw: &str) -> ParseOutcome {
     let mut warnings = Vec::new();
     let value = match stored_fields(raw) {

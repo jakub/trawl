@@ -161,7 +161,10 @@ fn text_input_is_editable(input_type: &str, disabled: bool, read_only: bool) -> 
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-#[allow(clippy::struct_excessive_bools)] // Independent browser event flags.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent browser event flags."
+)]
 pub(crate) struct ChordFacts<'a> {
     pub key: &'a str,
     pub ctrl: bool,

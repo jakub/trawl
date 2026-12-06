@@ -93,7 +93,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::assertions_on_constants)] // pinning consts is the point
+    #[expect(
+        clippy::assertions_on_constants,
+        reason = "pinning consts is the point"
+    )]
     fn knobs_stay_in_shader_range() {
         assert!(SPEED > 0.0 && SPEED <= 0.2, "slow drift, per the issue");
         for (name, knob) in [

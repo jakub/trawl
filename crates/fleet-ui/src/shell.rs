@@ -25,7 +25,10 @@ use crate::toast::{ToastBus, Toasts};
 use crate::topbar::{TopBar, UserInfo};
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the palette, sidebar drawer, page title and toast bus each have independent state in one signal scope"
+)]
 pub fn Shell(
     #[prop(into)] brand: String,
     #[prop(into)] brand_accent: String,

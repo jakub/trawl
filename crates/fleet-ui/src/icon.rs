@@ -64,7 +64,10 @@ pub fn IconView(
 }
 
 #[cfg(target_arch = "wasm32")]
-#[allow(clippy::too_many_lines)] // flat glyph table — one match arm per icon
+#[expect(
+    clippy::too_many_lines,
+    reason = "flat glyph table — one match arm per icon"
+)]
 fn icon_body(icon: Icon) -> AnyView {
     match icon {
         Icon::Search => view! {

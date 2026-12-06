@@ -14,18 +14,30 @@ pub fn spark_path(data: &[u64], w: f64, h: f64) -> Option<SparkPath> {
         return None;
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a sample value scales into an SVG coordinate rounded to two decimals, which is coarser than the f64 precision lost past 2^53"
+    )]
     let max = data.iter().copied().max().unwrap_or(0).max(1) as f64;
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "data.len() is a sample count, far below 2^53"
+    )]
     let last_idx = (data.len() - 1) as f64;
 
     let pts: Vec<String> = data
         .iter()
         .enumerate()
         .map(|(i, v)| {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "i indexes data, whose length is far below 2^53"
+            )]
             let x = (i as f64 / last_idx) * w;
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a sample value scales into an SVG coordinate rounded to two decimals, which is coarser than the f64 precision lost past 2^53"
+            )]
             let y = h - (*v as f64 / max) * (h - 2.0) - 1.0;
             format!("{x:.2},{y:.2}")
         })
