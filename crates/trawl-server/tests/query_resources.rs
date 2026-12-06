@@ -10,6 +10,11 @@
 //! is one state of the files rather than a sum over files `DuckDB` grows and
 //! truncates while the directory is read.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 use std::collections::HashSet;
@@ -1300,7 +1305,6 @@ fn regex_reservation_follows_physical_work() {
     run_child("regex_reservation", work.path(), &[]);
 }
 
-#[allow(clippy::too_many_lines)] // one scenario, its steps in order
 async fn regex_reservation_child(work: &Path) {
     let reservation = memory::reservation();
     let transient = u64::try_from(charge::BUILD_TRANSIENT).unwrap();
@@ -1444,7 +1448,6 @@ fn regex_reservation_counts_batch_re2() {
     run_child("regex_batch_re2", work.path(), &[]);
 }
 
-#[allow(clippy::too_many_lines)] // one scenario, its steps in order
 async fn regex_batch_re2_child(work: &Path) {
     let reservation = memory::reservation();
     assert_eq!(reservation.limit(), memory::REGEX_RESERVATION_BYTES);
@@ -2161,7 +2164,6 @@ fn kinds(door: &str, log: &ParseLog) -> (usize, usize) {
 /// - A live stream: one at setup (admission; the live compile reuses its
 ///   query), and none per event.
 #[tokio::test(flavor = "current_thread")]
-#[allow(clippy::too_many_lines)] // one door after another
 async fn parse_count_per_request() {
     let work = tempfile::tempdir().expect("work dir");
     let server = regex_server(work.path(), common::DEFAULT_TEST_TIMEOUT_SECS).await;

@@ -9,6 +9,11 @@
 //! the cache TTL, so this binary keeps its one scrape the first collection in
 //! the process. Keep other metrics scrapes out of it.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 use std::time::Duration;
@@ -17,7 +22,6 @@ use std::time::Duration;
 /// one, so where those two are on different devices, a spill role still
 /// sampling the system temp directory would stand in a row of its own.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn capacity_metrics_endpoint_exposes_query_scratch_and_role_series_only() {
     const SERIES: [&str; 5] = [
         "trawl_disk_total_bytes",

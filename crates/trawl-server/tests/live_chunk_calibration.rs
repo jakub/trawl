@@ -4,11 +4,11 @@
 
 //! The live chunk calibration (ADR-0063).
 
-#![allow(
+#![expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "durations and rates for a printed table"
+    reason = "event counts, ranks and durations are far below 2^52, so the f64 and usize casts are exact for a printed table"
 )]
 
 use std::fmt::Write as _;

@@ -205,7 +205,6 @@ fn series(
 /// test runs on a current-thread runtime, so every request it sends records
 /// here, and no other test in the process can move these series.
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // one saturated window per allowance, then every way a request ends
 async fn request_count_metrics_follow_ownership() {
     const N: usize = 2;
     let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();

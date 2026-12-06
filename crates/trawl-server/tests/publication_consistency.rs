@@ -4,6 +4,11 @@
 
 //! Real WAL, hot buffer and `DuckDB` reads across a paused publication.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,7 +24,6 @@ use trawl_server::publication::{CorpusUnsettled, PublicationGate};
 use trawl_server::test_timing::{HANG_GUARD, frozen, until, until_polling};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[allow(clippy::too_many_lines)] // one controlled publication, checked through both readers
 async fn queries_and_exports_wait_for_publish_and_drain() {
     let root = tempfile::tempdir().unwrap();
     let wal = root.path().join("wal");

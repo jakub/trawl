@@ -17,6 +17,11 @@
 //! The mid-execution legs read the pool's own events, so each installs a
 //! process-wide subscriber: nextest runs every test in its own process.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 use std::time::Duration;
@@ -216,7 +221,6 @@ async fn regular_requests_in_progress(server: &TestServer) -> f64 {
         .expect("a gauge value")
 }
 
-#[allow(clippy::too_many_lines)] // one sequence, each step asserted in order
 async fn a_dropped_capture_holds_its_charges_until_its_work_stops(
     server: &TestServer,
     url: &str,
@@ -341,7 +345,6 @@ async fn a_dropped_capture_holds_its_charges_until_its_work_stops(
     assert_eq!(pool.available_permits(), permits, "{protocol}");
 }
 
-#[allow(clippy::too_many_lines)] // one sequence, each step asserted in order
 async fn a_capture_dropped_while_duckdb_executes_is_interrupted_and_holds_its_charges(
     server: &TestServer,
     url: &str,

@@ -8,7 +8,14 @@
 //! `_sqlx_migrations` table per database and both migration sets would
 //! collide in it. Two databases also match the production shape.
 
-#![allow(dead_code)] // each test binary uses a subset of these items
+#![allow(
+    clippy::too_many_lines,
+    reason = "the long fixture helpers are linear assembly of two databases, two pools and one config, and splitting them would hide the order"
+)]
+#![allow(
+    dead_code,
+    reason = "each of the ~55 test binaries that include this module uses a different subset of its helpers"
+)]
 
 pub mod userns;
 
@@ -336,7 +343,10 @@ pub async fn fixture_pool_with_acquire_timeout(
     let options = sqlx::postgres::PgPoolOptions::new()
         .max_connections(max_connections)
         .acquire_timeout(acquire_timeout.unwrap_or(trawl_server::test_timing::HANG_GUARD));
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "fixture_pool is the one raw-pool owner in tests (ADR-0021 ruling 3), and this is its body"
+    )]
     let pool = options.connect(dsn).await.expect("fixture pool connect");
     pool
 }
@@ -1449,7 +1459,6 @@ fn resolve_derivation(
     )
 }
 
-#[allow(clippy::too_many_lines)]
 pub async fn setup_in_dir_with_data(
     dir: &std::path::Path,
     data_path: String,
@@ -1463,7 +1472,6 @@ pub async fn setup_in_dir_with_data(
 /// bound would fail a correct build with a 504.
 pub const DEFAULT_TEST_TIMEOUT_SECS: u64 = trawl_server::test_timing::HANG_GUARD.as_secs();
 
-#[allow(clippy::too_many_lines)]
 pub async fn setup_in_dir_with_data_and_timeout(
     dir: &std::path::Path,
     data_path: String,
@@ -1774,8 +1782,10 @@ pub async fn setup_observing_boot(
     .await
 }
 
-#[allow(clippy::too_many_arguments)] // one knob per fixture variant, all private
-#[allow(clippy::too_many_lines)] // linear assembly: two databases, two pools, one config
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the parameters are the fixture's knobs: config sections, row caps, body limits, pool size and boot hook"
+)]
 async fn setup_with_ingest_config(
     dir: &std::path::Path,
     data_path: String,
@@ -2936,7 +2946,6 @@ pub mod captured {
             Box::pin(self.prepare_over(fleet, fleet_db_url, app_db_url, keys, now)).await
         }
 
-        #[allow(clippy::too_many_lines)] // linear assembly, as the shared fixture's
         async fn prepare_over(
             &self,
             fleet: sqlx::PgPool,

@@ -4,6 +4,11 @@
 
 //! End-to-end tests for the catalog schema surface (ADR-0009).
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 use std::time::Duration;
@@ -890,7 +895,6 @@ async fn field_detail_pages_a_large_service_history() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn read_commands_render_populated_output() {
     use trawl_cli::cli::{ConnectionParams, OutputFormat};
 
@@ -1358,7 +1362,6 @@ async fn the_ack_routes_require_schema_write() {
 #[tokio::test(flavor = "multi_thread")]
 // One process, one global subscriber, so the whole lifecycle (ack, advance,
 // operator withdrawal, repin clear) has to be asserted from one body.
-#[allow(clippy::too_many_lines)]
 async fn the_ack_audit_records_the_actor_and_never_the_note() {
     use common::audit_capture::Capture;
     use tracing_subscriber::prelude::*;

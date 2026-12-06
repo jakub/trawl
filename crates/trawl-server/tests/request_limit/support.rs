@@ -5,7 +5,10 @@
 //! Shared pieces for the request-limit tests: held routes, an edge config,
 //! and request and response helpers.
 
-#![allow(dead_code)] // each test module uses a subset of these items
+#![allow(
+    dead_code,
+    reason = "four test binaries include this module, and each uses a different subset of its helpers"
+)]
 
 use std::collections::HashMap;
 use std::io::Write;

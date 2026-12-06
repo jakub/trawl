@@ -6,6 +6,11 @@
 //! the packaged default is 90 days, which floors every window a test would
 //! otherwise ask for.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 use std::path::{Path, PathBuf};
@@ -885,7 +890,6 @@ mod capture {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one narrative: dry run, execution, repeat
 async fn gc_dry_run_mutates_nothing_and_execution_audits_every_deleted_pin() {
     use tracing_subscriber::prelude::*;
 

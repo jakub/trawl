@@ -5,6 +5,11 @@
 //! nextest accounts for those production pools. Every database and path is
 //! fixture-owned; no daemon profile or ambient configuration is inherited.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 use std::collections::BTreeMap;
@@ -1879,7 +1884,6 @@ async fn corpus_health(url: &str) -> (String, String) {
 /// establish before removing a marker, because removing it makes
 /// compaction merge that WAL.
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // one scenario, stated in order
 async fn blocked_marker_at_boot_refuses_reads_until_resolved() {
     use trawl_server::ingest::publication_marker::{ValidatedMarker, identity_of, write_marker};
 

@@ -13,6 +13,11 @@
 //! A test that asserts a warning records the process's tracing events, so
 //! each test runs in its own process: nextest's.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 #[path = "../../fleet-auth/tests/support/answer_hold.rs"]
@@ -363,7 +368,6 @@ async fn a_malformed_id_is_judged_only_after_the_authority() {
     );
 }
 
-#[allow(clippy::too_many_lines)]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_without_the_authority_never_learns_whether_its_request_parsed() {
     let (server, keys) = boot().await;
@@ -517,7 +521,6 @@ async fn a_key_without_the_authority_never_learns_whether_its_request_parsed() {
     }
 }
 
-#[allow(clippy::too_many_lines)]
 #[tokio::test(flavor = "multi_thread")]
 async fn the_results_routes_judge_query_authority_before_request_shape() {
     let (server, keys) = boot().await;
@@ -1129,7 +1132,10 @@ async fn an_append_whose_activity_read_fails_answers_the_written_entry() {
 
     let base: sqlx::postgres::PgConnectOptions = server.app_db_url.parse().unwrap();
     let proxy = answer_hold::Proxy::start(&base).await;
-    #[allow(clippy::disallowed_methods)] // one session, through the proxy
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this pool is one session through the answer-hold proxy, which fixture_pool cannot build (ADR-0021 ruling 3)"
+    )]
     let through = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
         .connect_with(proxy.options(&base))
@@ -1425,7 +1431,6 @@ fn written_by(activity: &Activity, key: &MintedKey) -> Vec<u64> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one scenario, stated in order
 async fn overwrites_return_activity_without_changing_conflict_rules() {
     let (server, keys) = boot().await;
     create(&server, &keys.agent, 1).await;
@@ -1720,7 +1725,10 @@ async fn overwrites_return_activity_without_changing_conflict_rules() {
 
 async fn proxied(server: &TestServer, proxy: &answer_hold::Proxy) -> (axum::Router, sqlx::PgPool) {
     let base: sqlx::postgres::PgConnectOptions = server.app_db_url.parse().unwrap();
-    #[allow(clippy::disallowed_methods)] // one session, through the proxy
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this pool is one session through the answer-hold proxy, which fixture_pool cannot build (ADR-0021 ruling 3)"
+    )]
     let through = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
         .connect_with(proxy.options(&base))
@@ -1787,7 +1795,6 @@ fn activity_failures(capture: &Capture) -> Vec<String> {
 /// holds Postgres's answer to the activity statement; the test terminates
 /// that session before letting the answer through.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one scenario, stated in order
 async fn an_overwrite_whose_activity_read_fails_stays_acknowledged() {
     let capture = telemetry();
     let (server, keys) = boot().await;

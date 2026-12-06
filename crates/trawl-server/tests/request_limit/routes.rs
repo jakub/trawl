@@ -16,6 +16,11 @@
 //! Raw URIs go through `oneshot` unchanged, so no client normalizes a path
 //! before the router sees it.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -378,7 +383,6 @@ async fn request_limit_precedes_auth_body_rate_and_routing() {
 /// `probe_allowance_saturates_at_three` and
 /// `control_allowance_saturates_at_four` cover those cases.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one saturated window, every reserved route read in it
 async fn control_allowance_survives_regular_saturation() {
     let _scrape = SCRAPE.lock().await;
     let server = common::setup().await;
@@ -670,7 +674,6 @@ fn control_in_progress() -> u64 {
 /// critical), so the test also requires `status` and `checks.auth_db` to
 /// read `ok`.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one parked window, every probe and refusal read in it
 async fn junk_tokens_in_control_do_not_starve_probes() {
     use sqlx::{Connection as _, Executor as _};
 

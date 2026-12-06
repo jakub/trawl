@@ -20,6 +20,11 @@
 //! every event written after the block carries a field no earlier batch
 //! had.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -267,7 +272,6 @@ async fn set_allow_connections(url: &str, allow: bool) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one scenario, stated in order
 async fn stalled_drain_refuses_ingest_and_keeps_reads_exact() {
     const SERVICE: &str = "adm-stall";
     const INTERVAL: Duration = Duration::from_secs(1);
@@ -564,7 +568,6 @@ fn captured(
 /// flushes long, so the loop is woken more often than a normal pass falls
 /// due, and a loop that let those wakes start passes would break the bound.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one scenario, stated in order
 async fn overhang_stall_stays_bounded() {
     const SERVICE: &str = "overhang-stall";
     const INTERVAL: Duration = Duration::from_secs(3);

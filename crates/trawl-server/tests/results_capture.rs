@@ -13,6 +13,11 @@
 //! and reads its own request's events back; no other test here installs
 //! one.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+)]
+
 mod common;
 
 #[path = "request_limit/support.rs"]
@@ -1121,7 +1126,6 @@ async fn an_events_capture_keeps_one_stage_for_its_order() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one capture, its queued state, its refusal, and what it gives back
 async fn a_queued_capture_is_cancellable_by_its_owner() {
     let server = Arc::new(
         captured::boot(
