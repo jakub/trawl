@@ -1,0 +1,51 @@
+
+===== $ git rev-parse HEAD   # coastwatch commit
+31aa632cf5aefa591f1e0a911a8cc427490518d7
+exit status: 0
+
+===== $ git -C ../trawl rev-parse HEAD   # trawl commit
+f85a7e7979a8b0292dd7d08bff7acea169c0f096
+exit status: 0
+
+===== $ rustc -V   # as coastwatch rust-toolchain.toml pins it
+rustc 1.95.0 (59807616e 2026-04-14)
+exit status: 0
+
+===== $ RUSTFLAGS="-D warnings" CARGO_TARGET_DIR=~/code/coastwatch/target cargo check --workspace --all-targets
+warning: unused config key `resolver.incompatible-publish-age` in `~/.cargo/config.toml`
+    Checking coastwatch-domain v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/domain)
+   Compiling coastwatch-db v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/db)
+    Checking coastwatch-wire v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/wire)
+    Checking fleet-auth v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/trawl/crates/fleet-auth)
+    Checking coastwatch-attack-data v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/attack-data)
+    Checking coastwatch-embeddings v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/embeddings)
+   Compiling coastwatch-llm v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/llm)
+    Checking coastwatch-telemetry v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/telemetry)
+   Compiling coastwatch-web v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/web)
+    Checking coastwatch-snapshot-capture v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/snapshot-capture)
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/trawl/crates/fleet-ui)
+    Checking coastwatch-config v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/config)
+    Checking coastwatch-render v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/render)
+    Checking coastwatch-claim-verification v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/claim-verification)
+    Checking coastwatch-text-extract v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/text-extract)
+    Checking coastwatch-jobs v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/jobs)
+    Checking coastwatch-test-support v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/test-support)
+    Checking coastwatch-soft-match v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/soft-match)
+    Checking coastwatch-auth v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/auth)
+    Checking coastwatch-feeds v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/feeds-cli)
+    Checking coastwatch-web-ui v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/web-ui)
+    Checking coastwatch-storage v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/storage)
+    Checking coastwatch-claims-extract v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/claims-extract)
+    Checking coastwatch-soft-match-answer v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/soft-match-answer)
+    Checking coastwatch-worker v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/worker)
+    Checking coastwatch-bench v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/bench)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.58s
+exit status: 0
+
+===== $ RUSTFLAGS="-D warnings" CARGO_TARGET_DIR=~/code/coastwatch/target cargo check --locked -p coastwatch-web-ui --target wasm32-unknown-unknown
+warning: unused config key `resolver.incompatible-publish-age` in `~/.cargo/config.toml`
+    Checking coastwatch-wire v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/wire)
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/trawl/crates/fleet-ui)
+    Checking coastwatch-web-ui v0.1.0 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8-cw/coastwatch/crates/web-ui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.63s
+exit status: 0
