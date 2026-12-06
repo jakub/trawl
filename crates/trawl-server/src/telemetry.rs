@@ -840,7 +840,13 @@ impl WalLayer {
 }
 
 impl WalLayerInner {
-    #[cfg_attr(not(test), allow(clippy::unused_self))]
+    #[cfg_attr(
+        not(test),
+        expect(
+            clippy::unused_self,
+            reason = "self holds the clock offset only under cfg(test)"
+        )
+    )]
     fn cap_clock(&self) -> Instant {
         let now = Instant::now();
         #[cfg(test)]
@@ -1279,7 +1285,10 @@ impl WalLayerInner {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "gauge values are f64; buffered event and byte counts stay far below 2^52"
+    )]
     fn update_gauges(&self) {
         let (active_events, active_bytes) = {
             let active = self.active.lock();
@@ -2701,7 +2710,6 @@ mod tests {
         let subscriber = tracing_subscriber::registry().with(layer);
         let _guard = tracing::subscriber::set_default(subscriber);
 
-        #[allow(non_snake_case)]
         {
             tracing::info!(event_type = "fold_test", myField = 42u64, "folded");
         }

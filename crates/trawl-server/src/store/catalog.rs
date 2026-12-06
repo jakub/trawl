@@ -502,7 +502,10 @@ enum Ration {
     EveryFreeSlot,
 }
 
-#[allow(clippy::cast_precision_loss)] // gauge values are f64; a 10k cap is exact
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "gauge values are f64; a 10k cap is exact"
+)]
 fn set_fill_gauges(pinned: i64, cap: i64) {
     metrics::gauge!(crate::metrics::CATALOG_PINNED_FIELDS).set(pinned as f64);
     metrics::gauge!(crate::metrics::CATALOG_PIN_CAPACITY).set(cap as f64);

@@ -95,7 +95,10 @@ fn check_run_files_before_execution(
 }
 
 /// `POST /api/v1/query` — execute a DSL query against the configured data source.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one query request: the pending id, tracker entry and timing account open and drop in a fixed order"
+)]
 pub async fn query(
     State(state): State<AppState>,
     verified: Authorized<needs::Query>,
@@ -725,7 +728,10 @@ fn corpus_check(publication: &crate::publication::PublicationGate) -> &'static s
         .map_or("ok", crate::publication::CorpusUnsettled::label)
 }
 
-#[allow(clippy::fn_params_excessive_bools)] // subsystem flags, call sites are named
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "subsystem flags, call sites are named"
+)]
 fn derive_health_status(
     duckdb: EngineCheck,
     auth_ok: bool,
@@ -970,7 +976,6 @@ pub(crate) fn retained_snapshot(
 }
 
 /// `GET /api/v1/queries` — view active, recent and retained queries.
-#[allow(clippy::unused_async)]
 pub async fn queries(
     State(state): State<AppState>,
     Extension(verified): Extension<VerifiedKey>,
@@ -2999,7 +3004,10 @@ pub async fn get_report_run(
 }
 
 /// `POST /api/v1/export` — export query results as CSV, JSON, or Parquet.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one export request: the pending id, tracker entry and refusal record open and drop in a fixed order"
+)]
 pub async fn export(
     State(state): State<AppState>,
     verified: Authorized<needs::Export>,
@@ -3360,7 +3368,10 @@ pub struct ExportParams {
 
 const QUERY_LOG_SAMPLE_SIZE: usize = 5;
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the parts of one query log row: key, DSL, pool debug, phase timings, result, duration and error"
+)]
 fn write_query_log(
     state: &AppState,
     verified: &VerifiedKey,

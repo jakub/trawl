@@ -414,6 +414,10 @@ mod sys {
                 continue;
             }
             let stat = rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
+            #[expect(
+                clippy::allow_attributes,
+                reason = "st_mode and RawMode differ in width between Linux (u32) and macOS (u16)"
+            )]
             #[allow(
                 clippy::unnecessary_cast,
                 reason = "st_mode is u32 on Linux and u16 on macOS"

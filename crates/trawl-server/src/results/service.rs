@@ -284,7 +284,10 @@ const fn timing_kind(kind: CaptureKind) -> TimingKind {
 ///
 /// # Errors
 /// As [`capture`].
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "authority, validation, resolution, admission and execution run in order under one deadline budget"
+)]
 pub(crate) async fn run(
     state: &AppState,
     verified: &VerifiedKey,
@@ -600,7 +603,10 @@ struct Record {
 }
 
 impl Record {
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the commit, best-effort history and the deadline refusal of one capture stay in order"
+    )]
     async fn finish(
         self,
         committed: Result<CaptureRow, ServerError>,
@@ -765,7 +771,6 @@ struct Plan {
 /// Writes the account itself only when the deadline passed during the
 /// resolution or the lookup, which is a capacity refusal; every other
 /// refusal is the caller's to write.
-#[allow(clippy::too_many_lines)]
 async fn plan(
     state: &AppState,
     verified: &VerifiedKey,
@@ -1416,7 +1421,10 @@ const fn file_stored_as(stored_as: StoredAs) -> FileStoredAs {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one capture row: results state, key, id, kind, query, resolved bounds, captured data, investigation"
+)]
 fn new_capture(
     results: &ResultsState,
     key_id: i64,
@@ -2022,7 +2030,6 @@ pub async fn page(
 /// # Errors
 /// 403, 404, 410, 409 and 500 as the lifecycle decides; 400 for a row, a
 /// column, an offset or a length the capture refuses.
-#[allow(clippy::too_many_arguments)]
 pub async fn cell(
     state: &AppState,
     verified: &VerifiedKey,

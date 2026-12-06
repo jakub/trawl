@@ -458,7 +458,7 @@ impl InvestigationStore {
     /// An investigation whose deadline is pinned at its ceiling stays due
     /// after the write slides it, and the due-write rule prunes again, the
     /// promoted results included.
-    #[allow(clippy::too_many_arguments)] // one append, each part named
+    #[expect(clippy::too_many_arguments, reason = "one append, each part named")]
     pub async fn append_citing(
         &self,
         id: &InvestigationId,
@@ -494,7 +494,7 @@ impl InvestigationStore {
         cited
     }
 
-    #[allow(clippy::too_many_arguments)] // one append, each part named
+    #[expect(clippy::too_many_arguments, reason = "one append, each part named")]
     async fn citing_transaction(
         &self,
         id: &InvestigationId,
@@ -637,7 +637,7 @@ impl InvestigationStore {
         })
     }
 
-    #[allow(clippy::too_many_arguments)] // one overwrite, each part named
+    #[expect(clippy::too_many_arguments, reason = "one overwrite, each part named")]
     pub async fn set_finding_status(
         &self,
         id: &InvestigationId,
@@ -1251,7 +1251,6 @@ fn is_wait_ended(error: &StoreError) -> bool {
     )
 }
 
-#[allow(clippy::too_many_arguments)] // one append, each part named
 async fn append_open_in(
     tx: &mut WriteTx,
     id: &InvestigationId,
@@ -1269,7 +1268,7 @@ async fn append_open_in(
     Ok(Appended { entry, pruned })
 }
 
-#[allow(clippy::too_many_arguments)] // one append, each part named
+#[expect(clippy::too_many_arguments, reason = "one append, each part named")]
 async fn citing_in(
     tx: &mut WriteTx,
     id: &InvestigationId,
@@ -1355,7 +1354,7 @@ pub(crate) async fn prune_if_due(
     expired_files(files)
 }
 
-#[allow(clippy::too_many_arguments)] // one write, each part named
+#[expect(clippy::too_many_arguments, reason = "one write, each part named")]
 async fn append_in(
     tx: &mut WriteTx,
     id: &InvestigationId,
@@ -1378,7 +1377,6 @@ async fn append_in(
     })
 }
 
-#[allow(clippy::too_many_arguments)] // one write, each part named
 pub(crate) async fn fill_step_in(
     tx: &mut WriteTx,
     id: &InvestigationId,
@@ -1845,7 +1843,10 @@ mod pg_tests {
             .spawn(async move { crate::answer_hold::Proxy::start(&upstream).await })
             .await
             .unwrap();
-        #[allow(clippy::disallowed_methods)] // one session, through the proxy
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "one session, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
+        )]
         let through = sqlx::postgres::PgPoolOptions::new()
             .max_connections(1)
             .connect_with(proxy.options(&pool.connect_options()))

@@ -301,7 +301,10 @@ pub fn init_operational_alert_metrics() {
 /// ([`crate::state::AppState::from_parts`]), after the recorder is
 /// installed, so every server built from a config publishes them. The
 /// config is fixed for the process. Repeated calls never reset counters.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "gauge values are f64; a free-disk floor in bytes stays far below 2^52 (4 PiB)"
+)]
 pub fn init_retention_metrics(min_free_disk_bytes: u64) {
     gauge!(RETENTION_MIN_FREE_DISK_BYTES).set(min_free_disk_bytes as f64);
     for trigger in crate::retention::RemovalTrigger::ALL {
@@ -356,7 +359,10 @@ impl BookkeepingWrite {
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one describe call per metric the server exports"
+)]
 pub fn describe_metrics() {
     describe_counter!(QUERIES_TOTAL, "Total number of queries executed");
     describe_histogram!(QUERY_DURATION, "Query execution duration in seconds");
@@ -1089,7 +1095,10 @@ impl QueryGauges {
 
 /// Called by Prometheus scrapes and the stats emitter. Filesystem scans and
 /// competing attempts may block; dashboard readers only read the short cache.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "gauge values are f64; permit, lease, buffer and interval counts stay far below 2^52"
+)]
 pub fn collect_gauges(
     hot_buffer: Option<&Arc<HotBuffer>>,
     publication: &PublicationGate,
@@ -1219,7 +1228,10 @@ const fn role_label(role: trawl_api::FilesystemRole) -> &'static str {
 /// Called only while the headroom attempt owner is held, with the last
 /// complete sample: nothing is published before one exists, and a failed
 /// attempt republishes the retained sample, as for the storage totals.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "gauge values are f64; disk byte totals stay far below 2^52 (4 PiB)"
+)]
 fn publish_headroom_gauges(sample: &crate::capacity::HeadroomSample) {
     for device in &sample.filesystems {
         let Some(&first) = device.roles.first() else {
@@ -1461,7 +1473,10 @@ fn collect_wal_gauges(wal_dir: &Path) {
 
 /// Called only while the source's attempt owner is held, for both cache hits
 /// and fresh attempts. Dashboard-only availability is not exported as gauges.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "gauge values are f64; WAL and parquet file counts and byte totals stay far below 2^52"
+)]
 fn publish_storage_gauges(kind: StorageKind, totals: StorageTotals) {
     let (files, bytes) = match kind {
         StorageKind::Wal => (WAL_FILES, WAL_BYTES),

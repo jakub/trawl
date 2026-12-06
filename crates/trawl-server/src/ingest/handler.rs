@@ -552,7 +552,10 @@ fn write_wal_batches(
 /// Finish within the blocking task while its publication read guard is held.
 /// Each published group moves its charge out of `reservation`; what is left
 /// belongs to groups that were not written.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one ingest's state, writer, events, WAL paths, reservation, key, and its wire sizes and phase timings"
+)]
 fn finalize_ingest(
     state: &AppState,
     pipeline: &PipelineWriter,
@@ -922,7 +925,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn http_wal_failure_rejects_only_failed_group_and_preserves_successes() {
         use crate::metrics::test_support::sample;
         let recorder = crate::metrics::prometheus_builder().build_recorder();

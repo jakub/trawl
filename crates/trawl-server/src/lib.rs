@@ -3,6 +3,13 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! trawl-server: the trawld daemon.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "a unit test states one scenario in order, with its fixture and every check inline"
+    )
+)]
 
 pub mod admission;
 pub mod audit;

@@ -173,11 +173,16 @@ impl<S> Incoming<S> {
     /// Start one accept or receive: count it, and answer the next fault if
     /// one is queued. Called from the operation's async body, so a call is
     /// counted when the listener first polls it, not when it builds it.
-    // The queue lives on `self` only under `test-support`; the signature
-    // stays the same in every build so the listeners carry no cfg.
     #[cfg_attr(
         not(any(test, feature = "test-support")),
-        allow(clippy::unused_self, clippy::needless_pass_by_ref_mut)
+        expect(
+            clippy::unused_self,
+            reason = "the queue lives on self only under test-support; the signature stays the same in every build"
+        ),
+        expect(
+            clippy::needless_pass_by_ref_mut,
+            reason = "&mut self reaches the queue only under test-support; the signature stays the same in every build"
+        )
     )]
     pub(super) fn attempt(&mut self) -> Option<io::Error> {
         #[cfg(any(test, feature = "test-support"))]

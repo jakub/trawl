@@ -352,9 +352,14 @@ fn retention_tick_at(
     result
 }
 
-// The tick's seams are threaded unchanged, and its gates read top to
-// bottom in the order they run.
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the tick's seams are threaded unchanged"
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the tick's gates read top to bottom in the order they run"
+)]
 fn sweep(
     data_dir: &Path,
     wal_dir: &Path,
@@ -505,7 +510,10 @@ fn sweep(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)] // the tick's seams, threaded unchanged
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the tick's seams, threaded unchanged"
+)]
 fn disk_pressure_sweep(
     data_dir: &Path,
     wal_dir: &Path,

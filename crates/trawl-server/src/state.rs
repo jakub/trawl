@@ -549,9 +549,11 @@ impl AppState {
         .await
     }
 
-    // Linear assembly, clearer unsplit; each argument is a part the caller
-    // opened or connected.
-    #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
+    #[expect(clippy::too_many_lines, reason = "linear assembly, clearer unsplit")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each argument is a part the caller opened or connected"
+    )]
     pub async fn from_parts(
         config: &Config,
         metrics_handle: metrics_exporter_prometheus::PrometheusHandle,

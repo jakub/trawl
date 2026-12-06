@@ -26,7 +26,7 @@ const MIN_WIDTH: i128 = (HISTOGRAM_MIN_SPAN_MICROS as i128 + BINS - 1) / BINS;
 
 /// A `_time` is usable only below this instant, so the bound keeps every
 /// `end` finite.
-#[allow(clippy::cast_possible_truncation)] // 1,000,032 fits i64
+#[expect(clippy::cast_possible_truncation, reason = "1,000,032 fits i64")]
 const USABLE_BELOW: i64 = TIMESTAMP_INFINITY - (MIN_WIDTH * BINS) as i64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

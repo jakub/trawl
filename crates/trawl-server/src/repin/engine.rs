@@ -366,7 +366,10 @@ pub struct RepinEngine {
 
 impl RepinEngine {
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the engine's stores, cache, coordinator, pool, directories, memory limit, disk floor and job generation"
+    )]
     pub fn new(
         store: RepinStore,
         catalog_store: CatalogStore,
@@ -420,7 +423,10 @@ impl RepinEngine {
     /// The request runs in its own task, as [`Self::start_within`]'s does,
     /// so the permit never lives in the caller's future: a caller dropped
     /// mid-request leaves the task to settle and disarm what it owns.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one repin request: field, target type, dialect, dry-run and force flags, ceilings and caller"
+    )]
     pub async fn start(
         self: &Arc<Self>,
         field: &str,
@@ -448,7 +454,10 @@ impl RepinEngine {
     /// - A request with no claim yet answers 503 `service_unavailable`. Its
     ///   claim may still land, but then it finds nobody waiting and ends
     ///   the job `blocked` before any scan.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one repin request and its bound: field, target type, dialect, dry-run and force flags, ceilings and caller"
+    )]
     pub async fn start_within(
         self: &Arc<Self>,
         bound: Duration,
@@ -491,7 +500,10 @@ impl RepinEngine {
         claimed.map(BoundedStart::Running).ok_or_else(unclaimed)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one repin request and its claim handoff: field, target type, dialect, flags, ceilings and caller"
+    )]
     fn spawn_request(
         self: &Arc<Self>,
         field: &str,
@@ -526,9 +538,14 @@ impl RepinEngine {
 
     /// `handoff`, from a bounded request, hears the claimed row once the
     /// claim has landed and the cancel registry is armed for it.
-    // Long because the panic arm's ordering is the point, and splitting it
-    // would move the registry settlement away from the writes it precedes.
-    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one repin request and its claim handoff: field, target type, dialect, flags, ceilings and caller"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the panic arm's ordering is the point; splitting moves the registry settlement away from the writes it precedes"
+    )]
     async fn run_request(
         self: &Arc<Self>,
         field: &str,
@@ -818,9 +835,14 @@ impl RepinEngine {
 
     /// The claimed job's decision ladder: scan → report (dry run) → refuse
     /// (lossy without force) → pre-flight → start the background rewrite.
-    // The ladder is long because it is a ladder: every rung terminalizes
-    // the claimed job itself.
-    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the claimed job's id, field, source type, reading, dry-run flag, terms, cancel handle and permit"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the ladder is long because it is a ladder: every rung terminalizes the claimed job itself"
+    )]
     async fn decide(
         self: Arc<Self>,
         job_id: i64,
@@ -986,7 +1008,10 @@ impl RepinEngine {
             return Err(err);
         }
 
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "gauge values are f64; a repin's file count stays far below 2^52"
+        )]
         metrics::gauge!(crate::metrics::CATALOG_REPIN_FILES_TOTAL).set(counts.files_total as f64);
 
         if dry_run {
@@ -1342,7 +1367,10 @@ impl RepinEngine {
 
     /// The job generation's begin and end live here, the one function
     /// every job that writes under the data root runs through.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the job's id, field, source type, reading, terms, scan tallies, cancel handle and rollup pause"
+    )]
     async fn run_job(
         self: Arc<Self>,
         job_id: i64,
@@ -1527,7 +1555,14 @@ impl RepinEngine {
         }
     }
 
-    #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the job's passes, the final pass under exclusion and its settlement run in order in one body"
+    )]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the job's id, field, source type, reading, terms, scan tallies and cancel handle"
+    )]
     async fn run_job_inner(
         &self,
         job_id: i64,
@@ -1658,7 +1693,10 @@ impl RepinEngine {
                         .to_owned(),
                 )
             })?;
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "gauge values are f64; a repin's file count stays far below 2^52"
+        )]
         metrics::gauge!(crate::metrics::CATALOG_REPIN_FILES_DONE)
             .set(staged_totals.files_done as f64);
 
@@ -1866,7 +1904,6 @@ impl RepinEngine {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
     async fn run_pass(
         &self,
         field: &str,
@@ -1925,7 +1962,10 @@ impl RepinEngine {
                 "progress write failed",
             );
         }
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "gauge values are f64; a repin's file count stays far below 2^52"
+        )]
         metrics::gauge!(crate::metrics::CATALOG_REPIN_FILES_DONE).set(totals.files_done as f64);
     }
 
@@ -2244,7 +2284,10 @@ fn staged_tallies(state: &BuildState) -> Result<Vec<(String, i64)>, String> {
         .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one pass: data and shadow dirs, memory limit, field, reading, flipped pins, tallies, build state, cancel handle"
+)]
 fn run_pass_blocking(
     data_dir: &Path,
     shadow: &Path,

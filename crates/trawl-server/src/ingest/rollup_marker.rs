@@ -971,7 +971,6 @@ mod tests {
     type Row = (&'static str, bool, File, File, [In; 2], Decision);
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn classify_named_rows() {
         use File as F;
         use In as I;

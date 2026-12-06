@@ -339,7 +339,10 @@ fn load_or_generate_default(state_dir: &Path) -> Result<(Vec<u8>, Vec<u8>, bool)
     Ok((cert_pem.into_bytes(), key_pem.into_bytes(), true))
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "there is no uid off unix")]
+#[cfg_attr(
+    unix,
+    expect(clippy::unnecessary_wraps, reason = "there is no uid off unix")
+)]
 fn current_euid() -> Option<u32> {
     #[cfg(unix)]
     {
@@ -561,7 +564,10 @@ pub fn inspect_generated_pair(
     })
 }
 
-#[allow(clippy::unnecessary_wraps, reason = "there is no owner off unix")]
+#[cfg_attr(
+    unix,
+    expect(clippy::unnecessary_wraps, reason = "there is no owner off unix")
+)]
 fn file_owner(meta: &fs::Metadata) -> Option<u32> {
     #[cfg(unix)]
     {
@@ -720,7 +726,10 @@ impl GeneratedDir {
         }
     }
 
-    #[allow(clippy::unnecessary_wraps, reason = "there is no owner off unix")]
+    #[cfg_attr(
+        unix,
+        expect(clippy::unnecessary_wraps, reason = "there is no owner off unix")
+    )]
     fn owner(&self) -> Option<u32> {
         #[cfg(unix)]
         {
@@ -837,9 +846,13 @@ impl GeneratedDir {
                 FileType::Symlink => return Err(unsafe_path(&path, UnsafeReason::Symlink)),
                 _ => return Err(unsafe_path(&path, UnsafeReason::NotRegular)),
             }
+            #[expect(
+                clippy::allow_attributes,
+                reason = "st_nlink is u64 on x86_64 Linux and u16 on macOS, so the conversion is useless on one and needed on the other"
+            )]
             #[allow(
                 clippy::useless_conversion,
-                reason = "the link count is narrower than u64 on some targets"
+                reason = "st_nlink is u64 on x86_64 Linux, where u64::from is a no-op, and u16 on macOS"
             )]
             let links = u64::from(stat.st_nlink);
             Ok(key_exposure(
