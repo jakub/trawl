@@ -1,0 +1,376 @@
+# classify.txt: issue #469 (ADR-0071 slice 2), CP1 compiler classification
+
+trawl base commit : 90650f032863edf336d7323e65c02a92039bf4f0
+coastwatch commit : 31aa632cf5aefa591f1e0a911a8cc427490518d7 (detached worktree of main, leg 8 only)
+toolchain (trawl)  : rustc 1.98.0 (88d9e12ae 2026-08-18); clippy 0.1.98 (88d9e12ae1 2026-08-18)
+toolchain (cw)     : rustc 1.95.0 (59807616e 2026-04-14) (coastwatch rust-toolchain.toml)
+
+## method
+
+Every outer #[allow], #[cfg_attr(<pred>, allow(..))], inner #![allow], inner #![cfg_attr(<pred>, allow(..))]
+in the slice crates (.rs only) was flipped to expect by this script, run once at the base commit:
+
+#!/bin/bash
+# flip every lint suppression attribute in the slice crates from allow to expect
+set -euo pipefail
+cd "$1"
+git ls-files -z -- crates/trawl-web-ui crates/fleet-ui crates/fleet-dev crates/fleet-auth crates/fleet-admin crates/trawl-web crates/trawl-search-url \
+  | grep -zE '\.rs$' \
+  | xargs -0 perl -pi -e 's/\ballow\(/expect(/ if /^\s*#!?\[(?:cfg_attr\(.*?,\s*)?allow\(/'
+
+Result: 146 attributes (166 lint entries) flipped, 90 files, 146 insertions and 146 deletions; every
+changed line is an attribute line (checked with git diff -U0 | grep, no other line shape). No allow( is left in
+the slice .rs files after the flip. The only other allow( text in the slice is the mutation patch
+crates/trawl-web-ui/e2e/mutations/20-health-admin-gate.patch:13 (not a .rs file, not flipped). No string literal
+in the slice holds allow(. The flip was not committed; it was undone with git checkout -- crates/.
+
+Legs 1-7 are the issue's seven commands with the lint flags (-D warnings -D clippy::allow_attributes
+-D clippy::allow_attributes_without_reason) replaced by -W unfulfilled_lint_expectations, plus --message-format=short.
+P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url)
+CARGO_TARGET_DIR=/home/jakub/code/trawl/target for legs 1-7. Leg 8 is Coastwatch built against the flipped slice
+through the symlink $WT/.flow-scratch/cw/trawl -> $WT.
+
+The diagnostic column points at the lint path inside the attribute; each record below is file:line lint, the
+lint read from the source at that line:col. Cargo prints a diagnostic once when several targets (lib and lib
+test, bin and bin test) emit the identical message, so "stale in leg N" means "unfulfilled in at least one
+target of leg N"; short format does not say which target.
+
+## legs
+
+### leg 1
+command: cargo clippy "${P[@]}" --no-deps --all-targets --no-default-features --message-format=short -- -W unfulfilled_lint_expectations
+exit status: 0
+unfulfilled diagnostics printed: 32; distinct file:line lint: 30
+  crates/fleet-admin/tests/common/mod.rs:5:11 dead_code
+  crates/fleet-auth/src/handlers.rs:32:10 clippy::implicit_hasher
+  crates/fleet-ui/src/theme/prefs.rs:214:48 dead_code
+  crates/fleet-ui/src/theme/prefs.rs:236:48 dead_code
+  crates/fleet-ui/src/theme/prefs.rs:294:48 dead_code
+  crates/fleet-ui/tests/common/mod.rs:5:11 dead_code
+  crates/trawl-web-ui/src/auth_return.rs:10:49 dead_code
+  crates/trawl-web-ui/src/categorical.rs:8:49 dead_code
+  crates/trawl-web-ui/src/chart_hint.rs:8:49 dead_code
+  crates/trawl-web-ui/src/context_query.rs:8:49 dead_code
+  crates/trawl-web-ui/src/drawer_query.rs:9:49 dead_code
+  crates/trawl-web-ui/src/facets.rs:8:49 dead_code
+  crates/trawl-web-ui/src/fetch_plan.rs:5:49 dead_code
+  crates/trawl-web-ui/src/histogram.rs:290:44 clippy::cast_precision_loss
+  crates/trawl-web-ui/src/notice_key.rs:12:49 dead_code
+  crates/trawl-web-ui/src/offset.rs:7:49 dead_code
+  crates/trawl-web-ui/src/perms.rs:7:49 dead_code
+  crates/trawl-web-ui/src/query_error.rs:9:49 dead_code
+  crates/trawl-web-ui/src/repin_hint.rs:11:49 dead_code
+  crates/trawl-web-ui/src/response_policy.rs:8:49 dead_code
+  crates/trawl-web-ui/src/result_actions.rs:5:49 dead_code
+  crates/trawl-web-ui/src/results_layout.rs:5:49 dead_code
+  crates/trawl-web-ui/src/run_read.rs:5:49 dead_code
+  crates/trawl-web-ui/src/schema_nav.rs:7:49 dead_code
+  crates/trawl-web-ui/src/search_status.rs:10:49 dead_code
+  crates/trawl-web-ui/src/search_url.rs:17:48 dead_code
+  crates/trawl-web-ui/src/severity_cell.rs:7:49 dead_code
+  crates/trawl-web-ui/src/sort_label.rs:7:49 dead_code
+  crates/trawl-web-ui/src/state/stream_session_value.rs:7:49 dead_code
+  crates/trawl-web-ui/src/tone_vocab.rs:11:49 dead_code
+  crates/trawl-web-ui/src/drawer_query.rs:9:49 dead_code   [printed as crates/trawl-web-ui/tests/../src/drawer_query.rs]
+  crates/trawl-web-ui/src/histogram.rs:290:44 clippy::cast_precision_loss   [printed as crates/trawl-web-ui/tests/../src/histogram.rs]
+
+### leg 2
+command: cargo clippy "${P[@]}" --no-deps --all-targets --message-format=short -- -W unfulfilled_lint_expectations
+exit status: 0
+unfulfilled diagnostics printed: 32; distinct file:line lint: 30
+  crates/fleet-admin/tests/common/mod.rs:5:11 dead_code
+  crates/fleet-auth/src/handlers.rs:32:10 clippy::implicit_hasher
+  crates/fleet-ui/src/theme/prefs.rs:214:48 dead_code
+  crates/fleet-ui/src/theme/prefs.rs:236:48 dead_code
+  crates/fleet-ui/src/theme/prefs.rs:294:48 dead_code
+  crates/fleet-ui/tests/common/mod.rs:5:11 dead_code
+  crates/trawl-web-ui/src/auth_return.rs:10:49 dead_code
+  crates/trawl-web-ui/src/categorical.rs:8:49 dead_code
+  crates/trawl-web-ui/src/chart_hint.rs:8:49 dead_code
+  crates/trawl-web-ui/src/context_query.rs:8:49 dead_code
+  crates/trawl-web-ui/src/drawer_query.rs:9:49 dead_code
+  crates/trawl-web-ui/src/facets.rs:8:49 dead_code
+  crates/trawl-web-ui/src/fetch_plan.rs:5:49 dead_code
+  crates/trawl-web-ui/src/histogram.rs:290:44 clippy::cast_precision_loss
+  crates/trawl-web-ui/src/notice_key.rs:12:49 dead_code
+  crates/trawl-web-ui/src/offset.rs:7:49 dead_code
+  crates/trawl-web-ui/src/perms.rs:7:49 dead_code
+  crates/trawl-web-ui/src/query_error.rs:9:49 dead_code
+  crates/trawl-web-ui/src/repin_hint.rs:11:49 dead_code
+  crates/trawl-web-ui/src/response_policy.rs:8:49 dead_code
+  crates/trawl-web-ui/src/result_actions.rs:5:49 dead_code
+  crates/trawl-web-ui/src/results_layout.rs:5:49 dead_code
+  crates/trawl-web-ui/src/run_read.rs:5:49 dead_code
+  crates/trawl-web-ui/src/schema_nav.rs:7:49 dead_code
+  crates/trawl-web-ui/src/search_status.rs:10:49 dead_code
+  crates/trawl-web-ui/src/search_url.rs:17:48 dead_code
+  crates/trawl-web-ui/src/severity_cell.rs:7:49 dead_code
+  crates/trawl-web-ui/src/sort_label.rs:7:49 dead_code
+  crates/trawl-web-ui/src/state/stream_session_value.rs:7:49 dead_code
+  crates/trawl-web-ui/src/tone_vocab.rs:11:49 dead_code
+  crates/trawl-web-ui/src/drawer_query.rs:9:49 dead_code   [printed as crates/trawl-web-ui/tests/../src/drawer_query.rs]
+  crates/trawl-web-ui/src/histogram.rs:290:44 clippy::cast_precision_loss   [printed as crates/trawl-web-ui/tests/../src/histogram.rs]
+
+### leg 3
+command: cargo clippy "${P[@]}" --no-deps --lib --bins --no-default-features --message-format=short -- -W unfulfilled_lint_expectations
+exit status: 0
+unfulfilled diagnostics printed: 1; distinct file:line lint: 1
+  crates/trawl-web-ui/src/histogram.rs:290:44 clippy::cast_precision_loss
+
+### leg 4
+command: cargo clippy -p trawl-web-ui --no-deps --target wasm32-unknown-unknown --message-format=short -- -W unfulfilled_lint_expectations
+exit status: 0
+unfulfilled diagnostics printed: 25; distinct file:line lint: 25
+  crates/trawl-web-ui/src/components/export_modal.rs:22:10 clippy::needless_pass_by_value
+  crates/trawl-web-ui/src/components/save_as_net_modal.rs:21:10 clippy::needless_pass_by_value
+  crates/trawl-web-ui/src/components/service_drawer.rs:44:10 clippy::too_many_lines
+  crates/trawl-web-ui/src/components/service_drawer.rs:161:10 clippy::too_many_lines
+  crates/trawl-web-ui/src/components/service_drawer.rs:161:34 clippy::needless_pass_by_value
+  crates/trawl-web-ui/src/components/service_drawer.rs:260:10 clippy::too_many_lines
+  crates/trawl-web-ui/src/components/service_drawer.rs:260:34 clippy::needless_pass_by_value
+  crates/trawl-web-ui/src/components/service_drawer.rs:455:10 clippy::needless_pass_by_value
+  crates/trawl-web-ui/src/components/service_drawer.rs:545:10 clippy::needless_pass_by_value
+  crates/trawl-web-ui/src/components/status_bar.rs:34:10 clippy::too_many_lines
+  crates/trawl-web-ui/src/histogram.rs:290:44 clippy::cast_precision_loss
+  crates/trawl-web-ui/src/pages/health.rs:466:10 clippy::too_many_lines
+  crates/trawl-web-ui/src/pages/investigations.rs:968:10 clippy::too_many_lines
+  crates/trawl-web-ui/src/pages/nets.rs:180:14 clippy::cast_possible_truncation
+  crates/trawl-web-ui/src/pages/runs.rs:199:14 clippy::cast_possible_truncation
+  crates/trawl-web-ui/src/perms.rs:23:43 dead_code
+  crates/trawl-web-ui/src/perms.rs:28:43 dead_code
+  crates/trawl-web-ui/src/perms.rs:47:43 dead_code
+  crates/trawl-web-ui/src/repin_hint.rs:18:43 dead_code
+  crates/trawl-web-ui/src/repin_hint.rs:46:43 dead_code
+  crates/trawl-web-ui/src/repin_hint.rs:52:43 dead_code
+  crates/trawl-web-ui/src/service_card_fmt.rs:106:14 clippy::cast_possible_truncation
+  crates/trawl-web-ui/src/service_card_fmt.rs:106:48 clippy::cast_sign_loss
+  crates/trawl-web-ui/src/service_card_fmt.rs:115:14 clippy::cast_possible_truncation
+  crates/trawl-web-ui/src/service_card_fmt.rs:115:48 clippy::cast_sign_loss
+
+### leg 5
+command: cargo clippy -p trawl-search-url --no-deps --target wasm32-unknown-unknown --message-format=short -- -W unfulfilled_lint_expectations
+exit status: 0
+unfulfilled diagnostics printed: 0; distinct file:line lint: 0
+
+### leg 6
+command: cargo clippy -p fleet-ui --no-deps --target wasm32-unknown-unknown --message-format=short -- -W unfulfilled_lint_expectations
+exit status: 0
+unfulfilled diagnostics printed: 0; distinct file:line lint: 0
+
+### leg 7
+command: cargo clippy -p fleet-ui --no-deps --target wasm32-unknown-unknown --features atmosphere --message-format=short -- -W unfulfilled_lint_expectations
+exit status: 0
+unfulfilled diagnostics printed: 0; distinct file:line lint: 0
+
+### leg 8
+command: cargo check --workspace --all-targets --message-format=short   # in $WT/.flow-scratch/cw/coastwatch, CARGO_TARGET_DIR=/home/jakub/code/coastwatch/target, no RUSTFLAGS
+exit status: 0
+unfulfilled diagnostics printed: 2; distinct file:line lint: 2  (paths shown through the symlink, trimmed to crates/...)
+  crates/fleet-ui/src/theme/prefs.rs:214:48 dead_code
+  crates/fleet-ui/src/theme/prefs.rs:236:48 dead_code
+
+## combined table
+
+One line per lint entry in the slice (every entry, fulfilled or not): file:line lint, stale-in legs (- = no leg
+reported it), then a cfg: note with the gating read at the site. file:line is the line holding the lint name
+(attr@N when a multi-line attribute starts earlier); line numbers are as at base. Leg 8 is the Coastwatch
+build; legs 1-7 as above. cfg: notes list the predicate on the entry itself, on cfg attributes directly
+above the item, on enclosing blocks, on the module declaration in the parent file, and the integration-test
+target when the file is under tests/; a target: note is inferred from legs 1,2 stale but leg 3 not. They were read by script from the text, so check an entry before
+trusting a "no note" as "compiled everywhere".
+
+crates/fleet-admin/src/main.rs:295  clippy::disallowed_methods  stale-in: -
+crates/fleet-admin/tests/common/mod.rs:5  dead_code  inner stale-in: 1,2  cfg: integration-test target (tests/): compiled only with --all-targets
+crates/fleet-auth/src/handlers.rs:32  clippy::implicit_hasher  stale-in: 1,2  cfg: cfg(feature = "axum") on `mod handlers` in crates/fleet-auth/src/lib.rs
+crates/fleet-auth/src/store.rs:133  clippy::disallowed_methods  stale-in: -  cfg: cfg(feature = "keystore") on `mod store` in crates/fleet-auth/src/lib.rs
+crates/fleet-auth/src/types.rs:109 (attr@108)  clippy::missing_fields_in_debug  stale-in: -
+crates/fleet-auth/tests/store_pg.rs:1572  clippy::disallowed_methods  stale-in: -  cfg: cfg(feature = "keystore") (file inner); integration-test target (tests/): compiled only with --all-targets
+crates/fleet-auth/tests/support/answer_hold.rs:19  dead_code  inner stale-in: -  cfg: integration-test target (tests/): compiled only with --all-targets
+crates/fleet-dev/src/command.rs:179  clippy::too_many_lines  stale-in: -
+crates/fleet-dev/src/config.rs:318  clippy::too_many_lines  stale-in: -
+crates/fleet-dev/src/database.rs:262  clippy::disallowed_methods  stale-in: -
+crates/fleet-dev/src/database.rs:294  clippy::disallowed_methods  stale-in: -
+crates/fleet-dev/src/database.rs:335  clippy::disallowed_methods  stale-in: -
+crates/fleet-dev/src/fleet.rs:86  clippy::disallowed_methods  stale-in: -
+crates/fleet-ui/src/atmosphere/palette.rs:96  clippy::assertions_on_constants  stale-in: -  cfg: cfg(test) on enclosing `mod tests {`
+crates/fleet-ui/src/command_palette.rs:164  clippy::struct_excessive_bools  stale-in: -  cfg: cfg(any(target_arch = "wasm32", test)) on `mod command_palette` in crates/fleet-ui/src/lib.rs
+crates/fleet-ui/src/icon.rs:67  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on item
+crates/fleet-ui/src/overlay.rs:312  clippy::fn_params_excessive_bools  stale-in: -
+crates/fleet-ui/src/shell.rs:28  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod shell` in crates/fleet-ui/src/lib.rs
+crates/fleet-ui/src/sparkline/component.rs:10  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod component` in crates/fleet-ui/src/sparkline/mod.rs
+crates/fleet-ui/src/sparkline/geometry.rs:17  clippy::cast_precision_loss  stale-in: -
+crates/fleet-ui/src/sparkline/geometry.rs:19  clippy::cast_precision_loss  stale-in: -
+crates/fleet-ui/src/sparkline/geometry.rs:26  clippy::cast_precision_loss  stale-in: -
+crates/fleet-ui/src/sparkline/geometry.rs:28  clippy::cast_precision_loss  stale-in: -
+crates/fleet-ui/src/theme/prefs.rs:214  dead_code  stale-in: 1,2,8  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/fleet-ui/src/theme/prefs.rs:236  dead_code  stale-in: 1,2,8  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/fleet-ui/src/theme/prefs.rs:294  dead_code  stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/fleet-ui/tests/common/mod.rs:5  dead_code  inner stale-in: 1,2  cfg: integration-test target (tests/): compiled only with --all-targets
+crates/trawl-web-ui/src/api/mod.rs:122  dead_code  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod api` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/api/mod.rs:132  dead_code  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod api` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/api_error.rs:9  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/auth_return.rs:10  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/capacity_copy.rs:7  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/categorical.rs:8  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/categorical.rs:222  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/chart_hint.rs:8  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/completion.rs:6  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/components/cat_chart.rs:20  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/chart.rs:207  clippy::cast_precision_loss  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/chart.rs:265  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/editor.rs:62  clippy::cast_possible_truncation  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/editor.rs:62  clippy::cast_sign_loss  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/exact_table.rs:225  clippy::too_many_arguments  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/export_modal.rs:22  clippy::needless_pass_by_value  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/facet_sidebar.rs:25  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/field_case_drawer.rs:59  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/field_case_drawer.rs:59  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/job_refresh.rs:16  clippy::type_complexity  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/net_drawer.rs:36  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/net_drawer.rs:36  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/net_drawer.rs:1029  unused_variables  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/repin_modal.rs:164  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/repin_modal.rs:164  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/results_table.rs:614  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/save_as_net_modal.rs:21  clippy::needless_pass_by_value  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/send_to_investigation.rs:74  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:44  clippy::too_many_lines  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:44  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:161  clippy::too_many_lines  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:161  clippy::needless_pass_by_value  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:216  clippy::cast_precision_loss  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:260  clippy::too_many_lines  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:260  clippy::needless_pass_by_value  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:455  clippy::needless_pass_by_value  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:508  clippy::cast_precision_loss  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:545  clippy::needless_pass_by_value  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:741  clippy::cast_precision_loss  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:872  clippy::cast_precision_loss  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/service_drawer.rs:952  clippy::cast_precision_loss  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/components/status_bar.rs:34  clippy::too_many_lines  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod components` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/context_query.rs:8  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/dashboard_state.rs:5  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/drawer_query.rs:9  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/drawer_query.rs:119  clippy::cast_sign_loss  stale-in: -
+crates/trawl-web-ui/src/drawer_query.rs:124  clippy::cast_possible_truncation  stale-in: -
+crates/trawl-web-ui/src/drawer_query.rs:124  clippy::cast_sign_loss  stale-in: -
+crates/trawl-web-ui/src/evidence_queue.rs:14  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/evidence_queue.rs:60  clippy::cast_possible_truncation  stale-in: -
+crates/trawl-web-ui/src/evidence_queue.rs:60  clippy::cast_sign_loss  stale-in: -
+crates/trawl-web-ui/src/facets.rs:8  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/facets.rs:476  clippy::too_many_lines  stale-in: -  cfg: cfg(test) on enclosing `mod tests {`
+crates/trawl-web-ui/src/fetch_plan.rs:5  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/histogram.rs:5  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/histogram.rs:84  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/histogram.rs:90  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/histogram.rs:180  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/histogram.rs:233  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/histogram.rs:290  clippy::cast_possible_truncation  stale-in: -
+crates/trawl-web-ui/src/histogram.rs:290  clippy::cast_precision_loss  stale-in: 1,2,3,4
+crates/trawl-web-ui/src/histogram.rs:336  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/histogram.rs:382  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/histogram.rs:874  clippy::cast_possible_truncation  stale-in: -  cfg: cfg(test) on enclosing `mod tests {`
+crates/trawl-web-ui/src/investigation_live.rs:8  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/investigation_log.rs:7  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/live_cap_copy.rs:8  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/notice_key.rs:12  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/offset.rs:7  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/pages/health.rs:103  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/health.rs:466  clippy::too_many_lines  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/history.rs:72  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/investigations.rs:968  clippy::too_many_lines  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/layout.rs:29  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/layout.rs:219  clippy::needless_pass_by_value  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/nets.rs:47  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/nets.rs:180  clippy::cast_possible_truncation  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/nets.rs:276  clippy::cast_possible_truncation  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/runs.rs:47  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/runs.rs:199  clippy::cast_possible_truncation  stale-in: 4  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/schema.rs:96  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/pages/search.rs:93  clippy::too_many_lines  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod pages` in crates/trawl-web-ui/src/main.rs
+crates/trawl-web-ui/src/perms.rs:7  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/perms.rs:23  dead_code  stale-in: 4  cfg: own cfg_attr predicate `target_arch = "wasm32"`
+crates/trawl-web-ui/src/perms.rs:28  dead_code  stale-in: 4  cfg: own cfg_attr predicate `target_arch = "wasm32"`
+crates/trawl-web-ui/src/perms.rs:47  dead_code  stale-in: 4  cfg: own cfg_attr predicate `target_arch = "wasm32"`
+crates/trawl-web-ui/src/query_error.rs:9  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/repin_flow.rs:5  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/repin_hint.rs:11  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/repin_hint.rs:18  dead_code  stale-in: 4  cfg: own cfg_attr predicate `target_arch = "wasm32"`
+crates/trawl-web-ui/src/repin_hint.rs:46  dead_code  stale-in: 4  cfg: own cfg_attr predicate `target_arch = "wasm32"`
+crates/trawl-web-ui/src/repin_hint.rs:52  dead_code  stale-in: 4  cfg: own cfg_attr predicate `target_arch = "wasm32"`
+crates/trawl-web-ui/src/response_policy.rs:8  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/result_actions.rs:5  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/result_actions.rs:201  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/result_actions.rs:201  clippy::cast_possible_truncation  stale-in: -
+crates/trawl-web-ui/src/result_actions.rs:221 (attr@220)  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/result_actions.rs:222 (attr@220)  clippy::cast_possible_truncation  stale-in: -
+crates/trawl-web-ui/src/result_actions.rs:223 (attr@220)  clippy::cast_sign_loss  stale-in: -
+crates/trawl-web-ui/src/results_layout.rs:5  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/run_read.rs:5  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/schedule_edit.rs:7  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/schema_nav.rs:7  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/search_status.rs:10  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/search_status.rs:39  clippy::struct_excessive_bools  stale-in: -
+crates/trawl-web-ui/src/search_url.rs:17  dead_code  stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/send_investigation.rs:7  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/send_investigation.rs:230  clippy::cast_possible_truncation  stale-in: -
+crates/trawl-web-ui/src/send_investigation.rs:230  clippy::cast_sign_loss  stale-in: -
+crates/trawl-web-ui/src/series.rs:8  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/series.rs:274  clippy::too_many_lines  stale-in: -
+crates/trawl-web-ui/src/series.rs:479  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/series.rs:590  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/series.rs:743  clippy::cast_precision_loss  stale-in: -  cfg: cfg(test) on item
+crates/trawl-web-ui/src/service_card_fmt.rs:8  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/service_card_fmt.rs:13  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/service_card_fmt.rs:49  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/service_card_fmt.rs:106  clippy::cast_possible_truncation  stale-in: 4  cfg: cfg(target_arch = "wasm32") on enclosing `pub fn today_yesterday_utc() -> (String, String) {`
+crates/trawl-web-ui/src/service_card_fmt.rs:106  clippy::cast_sign_loss  stale-in: 4  cfg: cfg(target_arch = "wasm32") on enclosing `pub fn today_yesterday_utc() -> (String, String) {`
+crates/trawl-web-ui/src/service_card_fmt.rs:115  clippy::cast_possible_truncation  stale-in: 4  cfg: cfg(target_arch = "wasm32") on enclosing `pub fn today_yesterday_utc() -> (String, String) {`
+crates/trawl-web-ui/src/service_card_fmt.rs:115  clippy::cast_sign_loss  stale-in: 4  cfg: cfg(target_arch = "wasm32") on enclosing `pub fn today_yesterday_utc() -> (String, String) {`
+crates/trawl-web-ui/src/service_card_fmt.rs:147 (attr@146)  clippy::cast_precision_loss  stale-in: -
+crates/trawl-web-ui/src/service_card_fmt.rs:148 (attr@146)  clippy::cast_possible_truncation  stale-in: -
+crates/trawl-web-ui/src/service_card_fmt.rs:149 (attr@146)  clippy::cast_sign_loss  stale-in: -
+crates/trawl-web-ui/src/severity_cell.rs:7  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/sort_label.rs:7  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/state/app_mode.rs:14  dead_code  inner stale-in: -
+crates/trawl-web-ui/src/state/search_session.rs:70  clippy::too_many_arguments  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod search_session` in crates/trawl-web-ui/src/state/mod.rs
+crates/trawl-web-ui/src/state/section.rs:8  dead_code  inner stale-in: -  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`
+crates/trawl-web-ui/src/state/stats_stream.rs:19  dead_code  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod stats_stream` in crates/trawl-web-ui/src/state/mod.rs
+crates/trawl-web-ui/src/state/stream_session.rs:57  dead_code  stale-in: -  cfg: cfg(target_arch = "wasm32") on `mod stream_session` in crates/trawl-web-ui/src/state/mod.rs
+crates/trawl-web-ui/src/state/stream_session_value.rs:7  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/src/tone_vocab.rs:11  dead_code  inner stale-in: 1,2  cfg: own cfg_attr predicate `not(target_arch = "wasm32")`  target: inferred, not in leg 3 (non-test lib/bin), so fulfilled there and stale only in the test target of legs 1,2
+crates/trawl-web-ui/tests/e2e_wire_fixture_contract.rs:447 (attr@446)  clippy::cast_precision_loss  stale-in: -  cfg: integration-test target (tests/): compiled only with --all-targets
+crates/trawl-web-ui/tests/e2e_wire_fixture_contract.rs:448 (attr@446)  clippy::cast_possible_truncation  stale-in: -  cfg: integration-test target (tests/): compiled only with --all-targets
+crates/trawl-web-ui/tests/e2e_wire_fixture_contract.rs:449 (attr@446)  clippy::cast_sign_loss  stale-in: -  cfg: integration-test target (tests/): compiled only with --all-targets
+crates/trawl-web/src/doctor/mod.rs:265  dead_code  stale-in: -
+crates/trawl-web/src/test_support.rs:16  dead_code  inner stale-in: -  cfg: cfg(test) on `mod test_support` in crates/trawl-web/src/lib.rs
+crates/trawl-web/tests/web_doctor/support.rs:5  dead_code  inner stale-in: -  cfg: integration-test target (tests/): compiled only with --all-targets
+
+## totals
+entries: 166 in 146 attributes
+entries with at least one stale leg (legs 1-7): 54
+entries stale in leg 8 (Coastwatch): 2
+entries stale in leg 8 only (no leg 1-7): 0
+entries with no stale leg: 112
+stale-in pattern -> entries:
+  legs 1,2: 27
+  legs 4: 24
+  legs 1,2,8: 2
+  legs 1,2,3,4: 1
+
+## supplementary probe: prefs.rs:214 and :236 depend on the rustc version
+
+Legs 1-7 ran on trawl's pinned 1.98.0. Leg 8 ran on Coastwatch's pinned 1.95.0 and reported prefs.rs:214 and :236
+(not :294) as unfulfilled in a non-test native build. To split "rustc version" from "feature set" the flip was
+re-applied and undone twice (same script, git checkout -- crates/ afterwards), CARGO_TARGET_DIR as above,
+cargo check -p fleet-ui, no -D flags, --message-format=short, unfulfilled lines only:
+
+  1.98.0  --lib                          : none
+  1.98.0  --lib --features atmosphere    : none
+  1.95.0  --lib --features atmosphere    : prefs.rs:214:48, prefs.rs:236:48
+  1.95.0  --lib                          : prefs.rs:214:48, prefs.rs:236:48
+  1.95.0  --all-targets                  : prefs.rs:214:48, 236:48, 294:48, tests/common/mod.rs:5:11
+
+So in the non-test native lib build, 1.98.0 fulfils the expectations at :214 (struct Stored) and :236 (struct
+ParseOutcome) and 1.95.0 does not; the feature atmosphere makes no difference. :294 (fn parse_stored) is
+fulfilled in the non-test lib on both. Trawl's msrv job is `cargo check --workspace --no-default-features` on 1.94.0.
