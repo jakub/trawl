@@ -611,7 +611,10 @@ impl SortedIndices {
         Self { indices }
     }
 
-    #[allow(clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "`render` runs inside a reactive closure that hands over fresh clones each time; each row clones what it needs"
+    )]
     fn render(
         &self,
         rows: Vec<Vec<Value>>,

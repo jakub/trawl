@@ -93,7 +93,10 @@ impl SvcSort {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the service list, the service drawer and the field focus share the page's URL state"
+)]
 pub fn SchemaPage() -> impl IntoView {
     let table_viewport = NodeRef::<leptos::html::Div>::new();
     let qm = use_query_map();

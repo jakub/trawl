@@ -5,12 +5,21 @@
 //! Pure formatting helpers shared by `<ServiceCard/>` and
 //! `<ServiceDrawer/>`.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/service_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 /// Compact human count: `"1.2M"`, `"32k"`, `"480"`.
 #[must_use]
 pub fn format_count(n: u64) -> String {
-    #[allow(clippy::cast_precision_loss)] // cosmetic label
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the label prints at most one decimal of a thousand, million or billion"
+    )]
     let f = n as f64;
     if n >= 1_000_000_000 {
         format!("{:.1}B", f / 1_000_000_000.0)
@@ -46,7 +55,10 @@ pub fn format_exact(n: u64) -> String {
 /// Compact bytes: `"1.2 GB"`, `"284 MB"`, `"18 KB"`, `"42 B"`.
 #[must_use]
 pub fn format_bytes(n: u64) -> String {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the label prints at most one decimal of a kilobyte, megabyte or gigabyte"
+    )]
     let f = n as f64;
     if n >= 1_000_000_000 {
         format!("{:.1} GB", f / 1_000_000_000.0)
@@ -103,7 +115,6 @@ pub fn is_healthy(svc: &trawl_api::ServiceSchema, today: &str, yesterday: &str) 
 #[must_use]
 pub fn today_yesterday_utc() -> (String, String) {
     let now = js_sys::Date::new_0();
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let (y, m, d) = (
         now.get_utc_full_year(),
         now.get_utc_month() + 1,
@@ -112,7 +123,6 @@ pub fn today_yesterday_utc() -> (String, String) {
     let today = format!("{y:04}-{m:02}-{d:02}");
     let yday_ms = now.get_time() - 86_400_000.0;
     let yday = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(yday_ms));
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let (yy, ym, yd) = (
         yday.get_utc_full_year(),
         yday.get_utc_month() + 1,
@@ -143,10 +153,17 @@ pub fn cov_pct(null: u64, total: u64) -> u32 {
     if total == 0 {
         return 0;
     }
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
+        reason = "a ratio of two counts, rounded to a whole percent"
+    )]
+    #[expect(
         clippy::cast_possible_truncation,
-        clippy::cast_sign_loss
+        reason = "`total - null` is at most `total`, so the value is in 0..=100"
+    )]
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "`total - null` is at most `total`, so the value is in 0..=100"
     )]
     {
         ((total - null) as f64 / total as f64 * 100.0).round() as u32

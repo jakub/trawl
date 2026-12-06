@@ -11,7 +11,13 @@
 //! [`Next::WakeAt`]. Time is milliseconds on any monotonic-enough clock
 //! the caller passes in.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use std::collections::{HashSet, VecDeque};
 use std::hash::Hash;
@@ -57,7 +63,14 @@ pub fn retry_after_ms(
 /// fires at once. A wait longer than that fires early and the queue
 /// arms again ([`Next::WakeAt`]); no pause is that long anyway.
 #[must_use]
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "clamped to 0..=i32::MAX before the cast"
+)]
+#[expect(
+    clippy::cast_sign_loss,
+    reason = "clamped to 0..=i32::MAX before the cast"
+)]
 pub fn wait_ms(now: f64, at: f64) -> u32 {
     (at - now).ceil().clamp(0.0, f64::from(i32::MAX)) as u32
 }

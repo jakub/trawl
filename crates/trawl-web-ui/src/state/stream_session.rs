@@ -54,7 +54,10 @@ impl OpenedMark {
 /// Bundle of the `EventSource` handle + all its registered closures.
 /// Dropping this calls `close()` on the `EventSource` first (so no more
 /// callbacks fire) and then releases the closures.
-#[allow(dead_code)] // fields held for drop ordering, not read
+#[expect(
+    dead_code,
+    reason = "fields keep the EventSource and closures alive until Drop closes the source"
+)]
 pub struct StreamLifecycle {
     source: EventSource,
     on_data: Closure<dyn FnMut(MessageEvent)>,

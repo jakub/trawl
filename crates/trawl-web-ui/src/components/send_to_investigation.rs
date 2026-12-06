@@ -71,7 +71,10 @@ fn window_text(parts: &CaptureParts) -> String {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the investigation choices, the purpose text, the span limit and the send stage share the dialog's signals"
+)]
 pub fn SendToInvestigation(
     snapshot: SendSnapshot,
     #[prop(into)] accepted: Signal<Option<SendSnapshot>>,

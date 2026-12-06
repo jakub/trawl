@@ -203,8 +203,10 @@ fn groups_data(points: &CatPoints) -> JsValue {
     let aligned = js_sys::Array::new();
     let xs = js_sys::Array::new_with_length(idx(points.values.len()));
     for i in 0..points.values.len() {
-        // Ordinal positions, bounded by `GROUP_CAP`.
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "ordinal positions, bounded by `GROUP_CAP`"
+        )]
         xs.set(idx(i), JsValue::from_f64(i as f64));
     }
     aligned.push(&xs);
@@ -262,7 +264,10 @@ fn ChartTypePicker(
 }
 
 #[component]
-#[allow(clippy::too_many_lines)] // one component: the ladder's verdict, the canvas lifecycle, the sentences
+#[expect(
+    clippy::too_many_lines,
+    reason = "one component: the ladder's verdict, the canvas lifecycle, the sentences"
+)]
 pub fn Chart(
     #[prop(into)] snapshot: Signal<Option<QueryResult>>,
     /// The DSL that produced `snapshot`, never the text being typed: the

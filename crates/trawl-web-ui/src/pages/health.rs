@@ -100,7 +100,10 @@ fn cancel_error(error: &api::ApiError) -> String {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)] // Each report has independent loading and failure state.
+#[expect(
+    clippy::too_many_lines,
+    reason = "each report has independent loading and failure state"
+)]
 pub fn HealthPage() -> impl IntoView {
     let me = expect_context::<RwSignal<Option<api::MeResponse>>>();
     let dashboard = expect_context::<SharedDashboard>();
@@ -463,7 +466,6 @@ fn query_rows(response: QueriesResponse) -> Vec<QueryRow> {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)] // The confirmation consumes the same row and generation the list rendered.
 fn HealthQueries() -> impl IntoView {
     let me = expect_context::<RwSignal<Option<api::MeResponse>>>();
     let rows = RwSignal::new(None::<Result<Vec<QueryRow>, String>>);

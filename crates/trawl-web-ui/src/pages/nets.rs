@@ -44,7 +44,10 @@ impl NetSort {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the filter, the sort, the net list and the drawer panel share the page's URL state"
+)]
 pub fn NetsPage() -> impl IntoView {
     let table_viewport = NodeRef::<leptos::html::Div>::new();
     let bus = expect_context::<ToastBus>();
@@ -177,7 +180,6 @@ pub fn NetsPage() -> impl IntoView {
         });
     };
 
-    #[allow(clippy::cast_possible_truncation)]
     let now_ms = fleet_ui::time::clock::now_ms();
 
     let sort_nets = move |nets: &mut [&SavedQueryResponse]| {
@@ -273,7 +275,7 @@ pub fn NetsPage() -> impl IntoView {
                                                 let schedule = net.get().schedule?;
                                                 let run = schedule.last_run?;
                                                 (schedule.enabled && !schedule.exhausted).then(|| {
-                                                    #[allow(clippy::cast_possible_truncation)]
+                                                    #[expect(clippy::cast_possible_truncation, reason = "`Date.parse` returns whole milliseconds, and `as` maps NaN to 0")]
                                                     let started_ms = js_sys::Date::parse(&run.started_at) as i64;
                                                     let label = time_until(started_ms + schedule.interval_secs.cast_signed() * 1000, now_ms.get());
                                                     // `time_until` says "overdue" once the next fire is in the past.

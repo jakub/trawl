@@ -22,7 +22,10 @@ use crate::state::filter_rail::FilterRailChoice;
 use crate::state::query::{Filter, FilterOp};
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the filter needle, the narrow-screen disclosure and the focus tracking share the rail's signals"
+)]
 pub fn FacetSidebar(
     /// The rows on screen, from whichever source the page's mode makes
     /// active: the snapshot page, or the live ring. Read here for its

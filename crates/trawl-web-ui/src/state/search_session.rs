@@ -67,7 +67,10 @@ impl std::fmt::Display for ExecutedFailure {
 /// same-query Haul or Retry bumps it, and it advances the intent the way
 /// a changed input does. `LocalResource::refetch` is not that way. Its
 /// invalidation is consumed while a request is in flight.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the request is the query, plan, base, filters, range and resubmit memos, plus the pending and generation signals it writes"
+)]
 pub fn rows_resource(
     effective_q: Memo<String>,
     plan: Memo<FetchPlan>,

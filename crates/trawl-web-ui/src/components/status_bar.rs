@@ -31,7 +31,6 @@ fn ingest_refusing(report: &HealthResponse) -> bool {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)]
 pub fn StatusBar(
     #[prop(into)] status: Signal<StatusKind>,
     #[prop(into)] count: Signal<FooterCount>,

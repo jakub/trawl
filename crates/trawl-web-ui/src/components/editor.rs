@@ -59,7 +59,14 @@ fn lint_document(doc: &str) -> Vec<Diagnostic> {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the guard returns 0 for non-finite input, and `as` saturates a finite one at usize::MAX"
+)]
+#[expect(
+    clippy::cast_sign_loss,
+    reason = "the guard returns 0 for a negative input"
+)]
 fn f64_to_usize(f: f64) -> usize {
     if f.is_sign_negative() || !f.is_finite() {
         0

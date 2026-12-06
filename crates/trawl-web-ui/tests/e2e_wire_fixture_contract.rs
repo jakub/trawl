@@ -443,10 +443,17 @@ fn the_corpus_run_fixtures_decode() {
     let expected = if timed.is_empty() {
         None
     } else {
-        #[allow(
+        #[expect(
             clippy::cast_precision_loss,
+            reason = "fixture durations are a few hundred milliseconds"
+        )]
+        #[expect(
             clippy::cast_possible_truncation,
-            clippy::cast_sign_loss
+            reason = "the server narrows the average with `as u64`, which truncates, and this mirrors it"
+        )]
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "an average of u64 durations is non-negative"
         )]
         let avg = (timed.iter().sum::<u64>() as f64 / timed.len() as f64) as u64;
         Some(avg)

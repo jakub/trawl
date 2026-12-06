@@ -2,7 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/histogram.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::{EventHistogram, HistogramReason, zone};
 
@@ -81,13 +87,19 @@ impl Series {
     }
 
     #[must_use]
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an axis position in seconds; f64 keeps microseconds exact within 285 years of the epoch"
+    )]
     pub fn min_secs(&self) -> f64 {
         self.start_micros as f64 / 1e6
     }
 
     #[must_use]
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an axis position in seconds; f64 keeps microseconds exact within 285 years of the epoch"
+    )]
     pub fn max_secs(&self) -> f64 {
         self.bound_micros(self.buckets.len()) as f64 / 1e6
     }
@@ -177,7 +189,10 @@ pub const KEPT_SOME_LINE: &str = "Only the events your query kept are counted.";
 
 #[must_use]
 pub fn caption(total: u64, undated: u64, width_micros: i64) -> String {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a bucket width in seconds for a caption label"
+    )]
     let width = bucket_width_label(width_micros as f64 / 1e6);
     let counted = if total == 1 {
         "1 event in this result".to_owned()
@@ -230,7 +245,10 @@ pub fn scale_top(tallest: u64) -> u64 {
 }
 
 #[must_use]
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a bar height percentage; f64's relative error on a count cannot move it a pixel"
+)]
 pub fn pct(n: u64, top: u64) -> f64 {
     if top == 0 {
         return 0.0;
@@ -287,7 +305,10 @@ const STEPS_MS: [i64; 25] = [
 /// clock times at their positions, never `-15m` / `now` over an observed
 /// extent the picker's range may not describe (ADR-0027).
 #[must_use]
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the ceil and floor of a finite millisecond extent; `as` saturates at the ends of i64"
+)]
 pub fn clock_ticks(series: &Series, width_px: f64) -> Vec<Tick> {
     let span = series.max_secs() - series.min_secs();
     if !(span > 0.0 && width_px > 0.0) {
@@ -333,7 +354,10 @@ pub fn clock_ticks(series: &Series, width_px: f64) -> Vec<Tick> {
     })
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a tick instant becomes an axis fraction clamped to 0..=1"
+)]
 fn place_ticks(series: &Series, width_px: f64, first: i64, step: i64, count: i64) -> Vec<Tick> {
     let span = series.max_secs() - series.min_secs();
     let mut prev_day: Option<String> = None;
@@ -379,7 +403,10 @@ fn place_ticks(series: &Series, width_px: f64, first: i64, step: i64, count: i64
         .collect()
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a tick label is a few dozen characters, far below 2^53"
+)]
 fn label_px(label: &str) -> f64 {
     label.chars().count() as f64 * LABEL_CHAR_PX
 }
@@ -871,7 +898,10 @@ mod tests {
         assert!((pct(0, top)).abs() < f64::EPSILON);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "fixture extents of a few seconds, in microseconds, stay far inside i64"
+    )]
     fn span(min_secs: f64, max_secs: f64) -> Series {
         let start_micros = (min_secs * 1e6).round() as i64;
         let end_micros = (max_secs * 1e6).round() as i64;

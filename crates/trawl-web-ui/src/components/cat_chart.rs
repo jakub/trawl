@@ -15,9 +15,10 @@ use trawl_api::display::value_to_string;
 use trawl_api::value::{QueryResult, Value};
 
 #[component]
-// A component owns its props: both are moved into the row closures that
-// build the list, which clippy cannot see through the iterator.
-#[allow(clippy::needless_pass_by_value)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Leptos props are owned; the row closures borrow `shape` and `result`"
+)]
 pub fn CatChart(shape: CatShape, result: QueryResult) -> impl IntoView {
     let title = format!("{} by {}", shape.metric_name, shape.group_name);
     let signed = shape.signed;

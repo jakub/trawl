@@ -2,7 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 use std::{cmp::Ordering, collections::HashSet};
 use trawl_api::value::Value;
 use trawl_core::{ast::PipeStage, schema::catalog_key};
@@ -198,7 +204,14 @@ pub fn sorted_page(
     indices[start..end].to_vec()
 }
 
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "`whole as f64` only breaks a tie after the integer comparison"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the guards keep `f` inside i64's range, so `as i64` only drops the fraction"
+)]
 fn int_float(i: i64, f: f64) -> Ordering {
     if f.is_nan() {
         return if f.is_sign_negative() {
@@ -217,10 +230,17 @@ fn int_float(i: i64, f: f64) -> Ordering {
     i.cmp(&whole)
         .then_with(|| (whole as f64).partial_cmp(&f).unwrap_or(Ordering::Equal))
 }
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
+    reason = "`whole as f64` only breaks a tie after the integer comparison"
+)]
+#[expect(
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    reason = "the guards keep `f` inside u64's range, so `as u64` only drops the fraction"
+)]
+#[expect(
+    clippy::cast_sign_loss,
+    reason = "the guard returns before a negative `f` reaches the cast"
 )]
 fn uint_float(u: u64, f: f64) -> Ordering {
     if f.is_nan() {

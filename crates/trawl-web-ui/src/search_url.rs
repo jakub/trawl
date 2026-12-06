@@ -14,7 +14,13 @@ pub use trawl_search_url::search_url::*;
 
 /// Validate a dialog draft using the same preset list and range reader as URLs.
 /// The caller commits the resulting range and reports navigator refusal too.
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[cfg_attr(
+    all(not(target_arch = "wasm32"), not(test)),
+    expect(
+        dead_code,
+        reason = "the wasm32 date-range dialog calls this; the native binary's main only prints a message"
+    )
+)]
 pub fn normalize_dialog_range(picked: fleet_ui::RangeValue) -> Result<RangeSpec, String> {
     match picked {
         fleet_ui::RangeValue::Quick(id) => QUICK_RANGES
