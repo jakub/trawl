@@ -4,7 +4,13 @@
 
 //! The Schema page's URL and history decisions.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/schema.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 /// The service drawer's tab ids, in strip order — the same three
 /// spellings `ServiceDrawer`'s `TabItem`s carry, and the only ones the

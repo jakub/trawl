@@ -4,7 +4,13 @@
 
 //! Accessible names for sort-header buttons (ADR-0029).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/sort_th.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 /// `direction` is `None` when the column is not the sorted one, else
 /// `Some(desc)` matching the sort tuple's descending flag.

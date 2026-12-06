@@ -4,7 +4,13 @@
 
 //! `CodeMirror` ↔ Rust offset translation helpers.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/editor.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 /// Convert a UTF-16 code-unit offset (as `CodeMirror` reports) into the
 /// corresponding UTF-8 byte offset in `s`.

@@ -8,7 +8,13 @@
 //! Only the wasm32 build consumes these mappers — on native they exist
 //! purely so their tests run under plain `cargo test`.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/nets.rs, pages/runs.rs and pages/health.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 pub(crate) fn run_status_tone(status: &str) -> fleet_ui::StatusTone {
     match status {

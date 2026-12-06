@@ -5,7 +5,13 @@
 //! The copy of `<LiveCapNotice/>`: what Search says above a live
 //! aggregate whose snapshot reports `capped` (ADR-0001).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/live_cap_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::stream::{SnapshotCap, SnapshotCapKind};
 

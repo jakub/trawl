@@ -4,7 +4,13 @@
 
 //! The investigation page's reading of one investigation (ADR-0059).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use std::collections::BTreeMap;
 

@@ -9,7 +9,13 @@
 //! the moment either half changes, so a new query, or the same query
 //! after a repin retired one of the fields, gets the notice back.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/degraded_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 /// Injective over the query and the deduplicated field set: each part is
 /// length-prefixed, so `("ab", ["c"])` and `("a", ["bc"])` cannot collide

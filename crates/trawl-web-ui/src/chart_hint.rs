@@ -5,7 +5,13 @@
 //! The Visualization tab's Line refusal ladder, from the executed query
 //! and the response it produced (ADR-0038).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/chart.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::PaginationMeta;
 use trawl_api::value::QueryResult;
