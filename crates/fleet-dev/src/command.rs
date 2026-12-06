@@ -176,7 +176,10 @@ impl CommandRunner for SystemCommandRunner {
         Some(Arc::clone(&self.interrupted))
     }
 
-    #[allow(clippy::too_many_lines)] // Keep spawn, limits, reaping, and capture in one audit boundary.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep spawn, limits, reaping, and capture in one audit boundary."
+    )]
     fn output(&self, spec: &CommandSpec) -> Result<Output> {
         if self.aborted(spec) {
             return Err(Error::CommandLimit {

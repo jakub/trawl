@@ -128,9 +128,10 @@ impl KeyStore {
     pub async fn connect(database_url: &str) -> Result<Self, AuthError> {
         const MAX_CONNECTIONS: u32 = 8;
 
-        // KeyStore::connect is the named production pool owner for the
-        // fleet keystore (ADR-0021 ruling 3).
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "KeyStore::connect is the named production pool owner for the fleet keystore (ADR-0021 ruling 3)"
+        )]
         let pool = sqlx::postgres::PgPoolOptions::new()
             .max_connections(MAX_CONNECTIONS)
             .after_release(|conn, _| Box::pin(released_outside_transaction(conn)))

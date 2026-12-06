@@ -257,9 +257,10 @@ async fn validate_database(url: &str, expected_database: &str) -> Result<()> {
 }
 
 async fn validate_database_inner(url: &str, expected_database: &str) -> Result<()> {
-    // A short-lived, single-connection validation pool that closes before
-    // returning (ADR-0021 ruling 3).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "A short-lived, single-connection validation pool that closes before returning (ADR-0021 ruling 3)"
+    )]
     let pool = PgPoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(5))
@@ -289,9 +290,10 @@ async fn validate_database_inner(url: &str, expected_database: &str) -> Result<(
 }
 
 async fn validate_extensions(url: &str, database: &str, required: &[&str]) -> Result<()> {
-    // A short-lived, single-connection validation pool that closes before
-    // returning (ADR-0021 ruling 3).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "A short-lived, single-connection validation pool that closes before returning (ADR-0021 ruling 3)"
+    )]
     let pool = PgPoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(5))
@@ -330,9 +332,10 @@ async fn validate_docker_capabilities(url: &str) -> Result<()> {
 }
 
 async fn validate_docker_capabilities_inner(url: &str) -> Result<()> {
-    // A short-lived, single-connection validation pool that closes before
-    // returning (ADR-0021 ruling 3).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "A short-lived, single-connection validation pool that closes before returning (ADR-0021 ruling 3)"
+    )]
     let pool = PgPoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(5))

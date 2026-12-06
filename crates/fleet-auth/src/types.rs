@@ -105,7 +105,7 @@ pub struct VerifiedKey {
     rate_rpm: Option<u32>,
 }
 
-#[allow(
+#[expect(
     clippy::missing_fields_in_debug,
     reason = "sensitive identity and authorization fields are deliberately omitted"
 )]

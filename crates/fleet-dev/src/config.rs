@@ -315,7 +315,10 @@ impl CnpgProfile {
 }
 
 impl AppManifest {
-    #[allow(clippy::too_many_lines)] // Keep untrusted manifest validation in one audit boundary.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Keep untrusted manifest validation in one audit boundary."
+    )]
     pub fn validate(&self, path: &Path) -> Result<()> {
         if self.schema != 1 {
             return invalid(

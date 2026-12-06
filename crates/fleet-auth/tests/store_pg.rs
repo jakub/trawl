@@ -1569,7 +1569,10 @@ async fn dropped_verifications_leave_no_more_transactions_than_the_pool_has_conn
 ) {
     use sqlx::Connection as _;
 
-    #[allow(clippy::disallowed_methods)] // a one-connection pool for the store
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a one-connection pool for the store"
+    )]
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
         .connect_with((*pool.connect_options()).clone())

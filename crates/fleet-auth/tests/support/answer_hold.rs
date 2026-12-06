@@ -16,7 +16,7 @@
 //! Shared by `#[path]` with the trawl-server tests, which hold the
 //! answers of its investigation writes the same way.
 
-#![allow(dead_code)] // each including test uses part of it
+#![allow(dead_code, reason = "each including test uses part of it")]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

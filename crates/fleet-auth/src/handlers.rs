@@ -29,7 +29,6 @@ pub struct LoginResponse {
     pub name: String,
 }
 
-#[allow(clippy::implicit_hasher)]
 pub async fn login(
     State(state): State<SessionState>,
     headers: HeaderMap,
