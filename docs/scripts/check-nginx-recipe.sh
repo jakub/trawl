@@ -12,7 +12,7 @@ set -euo pipefail
 
 image="nginx:1.26@sha256:41b194461e4bae16f9b25d68b0976ed4735b89ca625c89aad88e1c1c3b7e8860"
 docs="$(cd "$(dirname "$0")/.." && pwd)"
-page="$docs/src/content/docs/operate/deployment.md"
+page="$docs/src/content/docs/operate/deploy-debian.md"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

@@ -1,39 +1,29 @@
 ---
-title: Installation
-description: Install the Trawl client and server packages from APT, a release tarball, or source.
+title: Install Trawl
+description: Install the Trawl CLI and server packages from APT, a GitHub release tarball, or source.
 ---
 
-If someone already runs Trawl for you, [connect to it](/start/connect/). To
-inspect Parquet files only, [Query local Parquet](/start/local-parquet/) needs
-the `trawl` CLI alone. To try Trawl before you install a server, install the
-CLI alone on a Linux machine with Docker and run `trawl trial up`:
-[Your first query](/getting-started/first-query/) walks through the trial and
-its trust boundary. A server installation has these parts:
+If someone already runs a Trawl server for you, skip the server packages and [connect to the server](/start/connect/). To inspect Parquet files on disk without a server, install only the `trawl` CLI and follow [Query local Parquet](/start/local-parquet/). To evaluate the full stack locally on Linux with Docker, install the `trawl` CLI and follow the [Quick start](/getting-started/first-query/).
+
+A full server installation runs these components:
 
 | Component | Responsibility |
 | --- | --- |
-| `trawl` | CLI queries, local Parquet queries, and the terminal UI |
-| `trawld` | Ingest, storage, queries, and the HTTPS API |
-| `trawl-web` | Browser UI and session proxy |
-| `fleet-admin` | Fleet migrations, keys, roles, and session keys |
-| PostgreSQL | The Fleet keystore and the Trawl app-state database |
+| `trawl` | CLI queries, local Parquet queries, MCP server, and the terminal UI |
+| `trawld` | Ingest, WAL and Parquet storage, DuckDB query engine, and the HTTPS API |
+| `trawl-web` | Browser UI and encrypted session proxy |
+| `fleet-admin` | Fleet migrations, API keys, roles, and session keys |
+| PostgreSQL | Fleet keystore and Trawl app-state database |
 
-trawld generates a self-signed TLS certificate on its first start. To use
-your own certificate and key, set `[server] tls_cert_path` and
-`tls_key_path`.
+`trawld` generates a self-signed TLS certificate on its first start. To use your own certificate and key, set `[server] tls_cert_path` and `tls_key_path`.
 
-Run the command blocks on this page in Bash. On macOS, run `bash` to start it
-before pasting the commands.
+Run every shell block on this page in Bash. On macOS, run `bash` first before pasting the commands.
 
 ## Install from APT on Debian or Ubuntu
 
-`trawl-cli` installs `trawl`. `trawl-server` installs `trawld`, `trawl-web`,
-and `fleet-admin`, with systemd units for the two daemons.
-Both packages depend on the exact matching `trawl-runtime` package, which owns
-the shared DuckDB library. APT installs it automatically.
+`trawl-cli` installs `trawl`. `trawl-server` installs `trawld`, `trawl-web`, and `fleet-admin` with systemd units, default configuration, and service accounts. Both packages depend on the exact matching `trawl-runtime` package, which provides the shared DuckDB library and installs automatically through APT.
 
-1. Download the repository's signing key and print its fingerprint. A stock
-   Debian cloud image has no `gpg`, so install it first:
+1. Download the repository signing key and verify its fingerprint. Minimal Debian cloud images omit `gpg`, so install `curl` and `gpg` first:
 
    ```bash
    sudo apt-get update && sudo apt-get install -y curl gpg
@@ -41,14 +31,13 @@ the shared DuckDB library. APT installs it automatically.
    gpg --show-keys --with-fingerprint trawl.asc
    ```
 
-   Compare the fingerprint with this one. If it differs, stop and do not
-   install the key:
+   Confirm that the printed fingerprint matches the one below. If it differs, stop and do not install the key:
 
    ```text
    B0A5 9AF7 3CB2 A188 0E99  74FA 8D80 8761 AF51 151E
    ```
 
-2. Install the key, add the repository, and install the packages:
+2. Install the key, configure the APT source, and install the packages:
 
    ```bash
    sudo install -m 0644 trawl.asc /usr/share/keyrings/trawl.asc
@@ -59,46 +48,26 @@ the shared DuckDB library. APT installs it automatically.
    trawl --version
    ```
 
-   APT reads the armored `.asc` key as it is, so the key needs no
-   conversion.
+   APT reads the armored `.asc` key directly, so no format conversion is required. `trawl --version` prints the installed version and build details. On a client-only workstation, install only `trawl-cli`.
 
-Expect `trawl`, the version, and the build details. A client-only machine
-needs `trawl-cli` alone. The package writes `/etc/trawl/trawld.toml` and
-installs the `trawld` and `trawl-web` units disabled and stopped.
-[Provision the databases](/operate/deployment/#provision-the-databases), then
-put their DSNs in `/etc/default/trawld` as `FLEET_DATABASE_URL` and
-`TRAWL_DATABASE_URL`, as
-[Install the Debian package](/operate/deployment/#install-the-debian-package)
-shows. Then start both services:
+The server package writes `/etc/trawl/trawld.toml` and installs the `trawld` and `trawl-web` systemd units disabled and stopped. Before starting the services, [provision the PostgreSQL databases](/operate/deployment/#provision-the-databases), then add their connection strings (`FLEET_DATABASE_URL` and `TRAWL_DATABASE_URL`) to `/etc/default/trawld` as shown in [Debian and systemd](/operate/deploy-debian/). Once configured, enable and start both services:
 
 ```bash
 sudo systemctl enable --now trawld trawl-web
 ```
 
-`trawl-web` verifies `trawld` against the self-signed certificate that
-`trawld` writes to `/var/lib/trawl/tls/cert.pem` on its first start. The
-packaged `[web] upstream_ca_path` names that file. Until the file exists,
-`trawl-web` answers sign-in with 503 `upstream certificate not available`. It
-loads the file when `trawld` writes it, with no restart. To use your own
-certificate, see
-[Configure TLS](/operate/access/#configure-tls).
+`trawl-web` verifies `trawld` against the self-signed certificate that `trawld` writes to `/var/lib/trawl/tls/cert.pem` on its first start, referenced by `[web] upstream_ca_path`. Until `trawld` writes that file, `trawl-web` returns HTTP 503 (`upstream certificate not available`) for sign-in requests and loads the certificate automatically once it appears, without needing a restart. To supply your own certificate instead, see [Configure TLS](/operate/access/#configure-tls).
 
-`trawl-web` listens on `127.0.0.1:8090` by default. For browsers on other
-machines, [put trawl-web behind a reverse proxy](/operate/deployment/#put-trawl-web-behind-a-reverse-proxy)
-and add its origin to `public_origins`.
+By default, `trawl-web` listens on `127.0.0.1:8090`. To reach the browser UI from other machines, place `trawl-web` behind an HTTPS reverse proxy and register its origin in `public_origins` as described in [Debian and systemd](/operate/deploy-debian/).
 
 ## Install from a GitHub release tarball
 
-Linux tarballs contain all four executables in `bin/`. Native macOS arm64
-and Intel tarballs contain the CLI. Every tarball includes its DuckDB library
-in `lib/trawl/`; keep both directories together. Pick a tag from
-[GitHub releases](https://github.com/jakub/trawl/releases) and enter it, with
-its leading `v`, when prompted. Linux artifacts are verified on Debian 12
-(Bookworm), with the system `libstdc++6` and `libgcc-s1` packages installed.
-macOS artifacts require macOS 15 or newer and are built and tested
-natively for arm64 and Intel. They use ad-hoc signatures; they are not Apple
-Developer ID signed or notarized, so Gatekeeper can require explicit approval
-before first use:
+Linux tarballs include all four executables in `bin/`. Native macOS arm64 and Intel tarballs include the `trawl` CLI. Every tarball bundles its matching DuckDB shared library in `lib/trawl/`, and both directories must stay installed together.
+
+- **Linux:** verified on Debian 12 (Bookworm) with the system `libstdc++6` and `libgcc-s1` packages installed.
+- **macOS:** requires macOS 15 or newer (arm64 or Intel). Binaries use ad-hoc signatures and are not Apple Developer ID signed or notarized, so Gatekeeper may ask for explicit approval on first launch.
+
+Pick a release tag from [GitHub releases](https://github.com/jakub/trawl/releases) and enter it with its leading `v` when prompted:
 
 ```bash
 read -r -p 'Release tag, including v: ' TRAWL_RELEASE
@@ -125,32 +94,21 @@ sudo install -m 0644 "$TRAWL_ARCHIVE"/lib/trawl/* /usr/local/lib/trawl/
 trawl --version
 ```
 
-Expect the version from your tag, without the `v`. The tarball has no systemd
-units, databases, or data directory. On Linux, keep all four executables on one
-release. On both platforms, keep the executable and shared runtime versions
-together.
+The final command prints the release version without its leading `v`. Release tarballs do not include systemd units, databases, or a data directory. See [Linux tarball deployment](/operate/deploy-tarball/) for service setup. On Linux, keep all four executables on the same release, and on both platforms keep the executables and `lib/trawl/` matched to the same release.
 
 ## Build from source
 
-Use the pinned Rust toolchain, a native C toolchain, Python 3.11 or newer,
-and curl. Linux amd64 builds also require [Zig](https://ziglang.org/download/)
-and [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild).
-Linux arm64 builds use the native GNU compiler and linker.
-The Linux server's browser build requires Trunk and the Rust
-`wasm32-unknown-unknown` target.
+Building from source requires the pinned Rust toolchain, a native C toolchain, Python 3.11 or newer, and `curl`.
 
-The build helper downloads the checksum-verified official DuckDB library that
-matches `Cargo.lock`. It includes ICU, JSON, and Parquet support without a
-first-query extension download. Ordinary Cargo builds and tests also use the
-same checksum verification and shared runtime, with a verified archive cache
-under the Cargo target directory.
-Use the build helper below to stage relocatable distributions with their library.
-UTC and IANA timezone behavior remain enabled.
+- Linux amd64 builds also require [Zig](https://ziglang.org/download/) and [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild).
+- Linux arm64 builds use the native GNU compiler and linker against the host's system libraries. To target the Debian 12 baseline on arm64, follow the container build in the [distribution helpers](https://github.com/jakub/trawl/blob/main/scripts/release/README.md).
+- Building the Linux server with its embedded browser UI also requires Trunk and the Rust `wasm32-unknown-unknown` target.
 
-On Linux, build the server, browser, and CLI for the current host. An arm64
-build uses that host's system libraries. To build arm64 artifacts for the
-supported Debian 12 baseline, use the container procedure in the
-[distribution helpers](https://github.com/jakub/trawl/blob/main/scripts/release/README.md).
+The build helper downloads the checksum-verified official DuckDB library pinned by `Cargo.lock` with ICU, JSON, and Parquet support built in, so queries do not download extensions at runtime and UTC and IANA timezone behavior stay enabled.
+
+### Build on Linux
+
+Build the browser bundle, the shared DuckDB runtime, and all four executables, then install them under `/usr/local`:
 
 ```bash
 git clone https://github.com/jakub/trawl.git
@@ -159,44 +117,34 @@ TRAWL_TARGET="$(rustc -vV | sed -n 's/^host: //p')"
 (cd crates/trawl-web-ui && env -u NO_COLOR trunk build --release)
 cargo xtask compress-web
 bash scripts/release/build-distribution.sh "$PWD" "$TRAWL_TARGET" "$PWD/target/duckdb-runtime"
-python3 scripts/release/distribution.py stage --source . \
-  --binaries "target/$TRAWL_TARGET/release" --runtime target/duckdb-runtime \
-  --output target/package --target "$TRAWL_TARGET" \
-  --source-sha "$(git rev-parse HEAD)" --tooling-sha "$(git rev-parse HEAD)"
-python3 scripts/release/smoke-cli.py target/package/bin/trawl scripts/release/fixtures/cli.parquet
 sudo install -d /usr/local/bin /usr/local/lib/trawl
-sudo install -m 0755 target/package/bin/* /usr/local/bin/
-sudo install -m 0644 target/package/lib/trawl/* /usr/local/lib/trawl/
+sudo install -m 0755 \
+  "target/$TRAWL_TARGET/release/trawl" \
+  "target/$TRAWL_TARGET/release/trawld" \
+  "target/$TRAWL_TARGET/release/trawl-web" \
+  "target/$TRAWL_TARGET/release/fleet-admin" \
+  /usr/local/bin/
+sudo install -m 0644 target/duckdb-runtime/libduckdb.so /usr/local/lib/trawl/
 trawl --version
 ```
 
-On macOS 15 or newer, build the CLI with native Cargo:
+### Build the CLI on macOS
+
+On macOS 15 or newer, build and install the `trawl` CLI with native Cargo:
 
 ```bash
 git clone https://github.com/jakub/trawl.git
 cd trawl
 TRAWL_TARGET="$(rustc -vV | sed -n 's/^host: //p')"
 bash scripts/release/build-distribution.sh "$PWD" "$TRAWL_TARGET" "$PWD/target/duckdb-runtime" --cli-only
-python3 scripts/release/distribution.py stage --source . \
-  --binaries "target/$TRAWL_TARGET/release" --runtime target/duckdb-runtime \
-  --output target/package --target "$TRAWL_TARGET" \
-  --source-sha "$(git rev-parse HEAD)" --tooling-sha "$(git rev-parse HEAD)" --cli-only
-python3 scripts/release/smoke-cli.py target/package/bin/trawl scripts/release/fixtures/cli.parquet
 sudo install -d /usr/local/bin /usr/local/lib/trawl
-sudo install -m 0755 target/package/bin/trawl /usr/local/bin/
-sudo install -m 0644 target/package/lib/trawl/libduckdb.dylib /usr/local/lib/trawl/
+sudo install -m 0755 "target/$TRAWL_TARGET/release/trawl" /usr/local/bin/
+sudo install -m 0644 target/duckdb-runtime/libduckdb.dylib /usr/local/lib/trawl/
 trawl --version
 ```
 
-The resulting `bin/trawl` locates its library relative to itself. Neither
-platform needs a `LD_LIBRARY_PATH` or `DYLD_LIBRARY_PATH` setting.
+Each binary resolves its DuckDB library relative to its own path (`../lib/trawl`), so neither Linux nor macOS requires `LD_LIBRARY_PATH` or `DYLD_LIBRARY_PATH`. `trawl --version` prints the version from `Cargo.toml`. Always install `lib/trawl/` alongside the binaries.
 
-Expect the version from `Cargo.toml`. A staging destination must not already
-exist; select a new `--output` path for another build. Do not copy only the
-executable: the `lib/trawl` directory is part of the installed product.
+## Next steps
 
-## What's next
-
-[Your first query](/getting-started/first-query/) starts a disposable trial in
-Docker with `trawl trial up`, checks one exact result in the browser and the
-CLI, and maps each trial step onto the [deployment guide](/operate/deployment/).
+Follow the [Quick start](/getting-started/first-query/) to run a disposable Docker trial with `trawl trial up`, or jump straight to [Deployment overview](/operate/deployment/) to bring up a production server.

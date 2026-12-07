@@ -11,7 +11,9 @@ const README: &str = include_str!("../../../README.md");
 const OVERVIEW: &str = include_str!("../../../docs/src/content/docs/start/overview.md");
 const GETTING_STARTED: &str =
     include_str!("../../../docs/src/content/docs/getting-started/index.md");
-const DEPLOYMENT: &str = include_str!("../../../docs/src/content/docs/operate/deployment.md");
+const DEPLOY_DEBIAN: &str = include_str!("../../../docs/src/content/docs/operate/deploy-debian.md");
+const DEPLOY_TARBALL: &str =
+    include_str!("../../../docs/src/content/docs/operate/deploy-tarball.md");
 const SOURCE_MAP: &str = include_str!("../../../docs/src/content/docs/contribute/source-map.md");
 const RELEASE_V1: &str = include_str!("../../../docs/releases/v1.0.0.md");
 const RELEASE_DRAFT: &str = include_str!("../../../docs/launch/1.0-release-notes.md");
@@ -93,7 +95,7 @@ fn every_executable_count_reads_four() {
     // The minimum keeps the test from passing when a sentence is reworded away.
     for (name, doc, at_least) in [
         ("getting-started/index.md", GETTING_STARTED, 2),
-        ("operate/deployment.md", DEPLOYMENT, 1),
+        ("operate/deploy-tarball.md", DEPLOY_TARBALL, 1),
         ("docs/releases/v1.0.0.md", RELEASE_V1, 1),
         ("docs/launch/1.0-release-notes.md", RELEASE_DRAFT, 1),
     ] {
@@ -117,11 +119,11 @@ fn usr_bin_names(cell: &str) -> Vec<&str> {
 
 #[test]
 fn the_server_package_lists_its_three_executables() {
-    let rows: Vec<&str> = DEPLOYMENT
+    let rows: Vec<&str> = DEPLOY_DEBIAN
         .lines()
         .filter(|line| line.starts_with("| `/usr/bin/trawld`"))
         .collect();
-    assert_eq!(rows.len(), 1, "deployment.md has one executables row");
+    assert_eq!(rows.len(), 1, "deploy-debian.md has one executables row");
     let cell = rows[0].split('|').nth(1).unwrap_or_default();
     assert_eq!(usr_bin_names(cell), SERVER_EXECUTABLES);
     assert!(!rows[0].contains("trawl-admin"), "{}", rows[0]);

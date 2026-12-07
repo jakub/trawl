@@ -3,30 +3,24 @@ title: Watch live events
 description: Stream events as they arrive in the browser or the TUI, then return to a bounded query.
 ---
 
-Live tail streams events over a server-sent events connection as `trawld`
-accepts them. Use it while you reproduce a problem or check a new log source.
-Your key needs the `stream` permission. A quiet stream means no matching event
-arrived, not that nothing is stored.
+Live tail streams events over a server-sent events (SSE) connection as `trawld` accepts them. Use it while reproducing an issue or verifying that a new log sender is delivering events. Your API key needs the `stream` permission. A silent stream means no matching event has arrived since you opened it, not that storage is empty.
 
 ## Start live tail in the browser
 
-1. Open Search and enter a service filter such as `service=nginx`.
-2. Open the range control and select **Live Tail**.
-3. Trigger a known event, such as one request to the service.
-4. Watch **Events**. Expect the event within seconds and **Live** in the status bar.
+1. Open **Search** and enter a focused filter such as `service=nginx`.
+2. Open **Date range** and select **Live Tail**.
+3. Trigger a known event, such as a single request to the service.
+4. Watch **Events**. The matching row should appear within seconds with **Live** shown in the status bar.
 
-A live stream has no time window. The range control shows the range that
-**Stop live** returns to. The range does not limit the stream. A time clause
-you type into the query, such as `last=1h`, still applies.
+A live stream does not apply the **Date range** window. The **Date range** control only remembers which preset or interval **Stop live** will return to. However, an explicit time clause such as `last=1h` in the query editor still applies.
 
-Add filters only after a known event has arrived:
+Once you confirm events are flowing, narrow the stream with additional filters:
 
 ```text
 service=nginx _severity>=error
 ```
 
-For a live count, use an aggregation that runs in a stream and open
-**Visualization**:
+To watch a live counter instead of raw rows, use a streamable aggregation and switch to the **Visualization** tab:
 
 ```text
 service=nginx | timechart span=1m count()
@@ -34,57 +28,38 @@ service=nginx | timechart span=1m count()
 
 ## Start live tail in the TUI
 
-Open `trawl` with the profile you want, enter the filter, and press F9. F9
-again leaves live mode. `trawl query` always runs a bounded query.
+Launch `trawl` with your profile, type your filter in the query editor, and press `F9` to start streaming. Press `F9` again to return to snapshot mode. One-shot commands run with `trawl query` always execute a bounded query and never stream.
 
 ## Keep the query streamable
 
-The stream runs a subset of the batch stages. A stage that needs a final
-ordering or the whole result does not run live. If Trawl reports an
-unsupported stage, remove it or return to a bounded query. Reconnecting with
-the same query does not help. Field filters and `table` are safe starting
-points. The [DSL reference](/reference/dsl/) says which stages run in a
-stream.
+Live streaming supports a subset of Trawl's batch pipe stages. Any stage that requires a final global sort or the complete dataset before emitting rows cannot run in a stream. If Trawl reports an unsupported stage, remove that stage or switch back to a bounded snapshot query. Reconnecting with the same query produces the same error.
 
-## Read a gap or a lag
+Field filters and `table` are safe starting points for live streams. Check the [DSL reference](/reference/dsl/) to see which stages support streaming.
 
-Both clients keep a bounded buffer. The TUI keeps `tail.max_events`
-rows, 1000 by default, and drops the oldest first. A slow client falls behind
-the server's event bus, and the status bar shows **Lagged** with a count.
-Treat a lag or a failed stream as a gap in what you saw, even if events
-resume. The browser's status bar shows **Search failed**. The TUI shows
-**Error** in the results pane when a stream cannot start, and only logs an
-error after the stream has started. Live tail carries no degraded-pin
-notice, so open **Schema** and run a bounded query when you investigate a
-conflict or missing values.
+## Recognize gaps and lag
 
-The status bar counts the stream. **Received** is the number of events the
-browser buffer accepted since the stream opened, not the number of messages
-the server sent. For a query that charts an aggregation, the status bar reads
-**Updates** and counts the snapshots instead. The **Events** tab counts the
-rows on screen, so **Received** passes the tab count once the buffer starts
-dropping the oldest rows. Both counts restart when you retry the stream or
-change the query, and both survive a reconnect.
+Both clients cap their in-memory stream buffer. The TUI keeps `tail.max_events` rows (1000 by default) and evicts the oldest rows first. If a client reads more slowly than `trawld` emits matching events, it falls behind the server's event bus and displays **Lagged** with a dropped count in the status bar.
+
+Treat any lag warning or dropped stream as a gap in your view, even after events start flowing again:
+
+- In the browser, the status bar switches to **Search failed** on stream errors.
+- In the TUI, a stream that fails to start displays **Error** in the results pane, while errors after startup go to the log.
+- Live tail never displays a degraded-pin warning. Open **Schema** and run a bounded snapshot query whenever you investigate field conflicts or missing values.
+
+The browser status bar tracks stream progress separately from the rows currently visible:
+
+- **Received** counts events accepted into the browser buffer since the stream opened (not raw server messages). Once the buffer starts evicting old rows, **Received** grows larger than the row count shown on the **Events** tab.
+- **Updates** replaces **Received** on streaming aggregations and counts received snapshots.
+- Both counters reset when you retry the stream or change the query, and both persist across automatic reconnects.
 
 ## Return to a bounded query
 
-Select **Stop live**, above the results. Trawl closes the stream and runs the
-same query once, with your filters and the range unchanged. The bounded query
-applies that range in the same way as any snapshot. A time clause in the query
-text still replaces a quick range. The stream applies no range. The browser
-Back button returns to the stream.
+Select **Stop live** above the results tabs to close the stream and run the same query once as a snapshot, keeping your active filters and **Date range** intact. Explicit time clauses in the query text still override quick presets, just like any snapshot search. Select your browser's Back button if you want to jump back into the live stream.
 
-To leave live mode on a different window, open the range control, select a
-range such as **Last 15m** or an **Absolute** interval with **From** and
-**To**, then select **Apply**. Any range selection leaves live mode, including
-a repeat of the range already selected. Use absolute UTC times when you
-compare notes with someone else.
+To exit live mode onto a different time window, open **Date range**, pick a preset such as **Last 15m** or set an **Absolute** interval with **From** and **To**, and select **Apply**. Any **Date range** selection exits live mode, even if you re-select the range that was already highlighted. Use absolute UTC timestamps whenever you compare findings with a teammate.
 
-**Haul** keeps the mode you are in. In live mode it streams the edited query,
-and an unchanged query changes nothing. Adding, removing, or clearing a filter
-also keeps the mode.
+Selecting **Haul** or changing filters keeps your current mode. In live mode, **Haul** restarts the stream with your edited query (or does nothing if the query has not changed).
 
-The bounded query reads the hot buffer and stored events for that interval,
-subject to retention and query limits. [Export the result](/use/sharing-export/)
-to keep the rows. A live buffer is never proof of every event during an
-incident.
+:::note
+A bounded snapshot reads both the hot buffer and stored Parquet files for your chosen interval, subject to retention and query limits. Never rely on a live buffer as complete evidence during an incident. Run a bounded query and [export the result](/use/sharing-export/) to preserve the rows.
+:::

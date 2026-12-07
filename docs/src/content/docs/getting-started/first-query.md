@@ -1,54 +1,31 @@
 ---
-title: Your first query
-description: Start a disposable Trawl trial in Docker with one command, check an exact query result in the browser and the CLI, then delete it.
+title: Quick start
+description: Launch a disposable Trawl trial in Docker with one command, run your first query in the browser, CLI, and TUI, then clean everything up.
 ---
 
-In this tutorial we start a disposable Trawl trial on your Linux machine with
-one command, sign in to the browser, run one query with an exact answer in the
-browser, the CLI, and the TUI, and delete the trial again. Allow about five
-minutes after the CLI is installed, plus the image downloads.
+In this tutorial, you launch a disposable Trawl trial on a Linux machine with one command, sign in to the browser UI, run a query with an exact result across the browser, CLI, and TUI, export a small Parquet file, and delete the trial. Plan about five minutes once the `trawl` CLI is installed, plus container image download time.
 
-You need:
+## Prerequisites
 
-- Linux with Docker Engine and the Docker Compose v2 plugin, version 2.20 or
-  later, reached over the local Unix socket. Your user must be allowed to use
-  the socket, for example through the `docker` group.
-- The `trawl` CLI. Install `trawl-cli` from APT, or the CLI from a release
-  tarball, as [Installation](/getting-started/) shows. The trial needs no
-  other Trawl executable: the server side runs from the published container
-  image.
-- Ports 15514 and 18090 free, and a browser on this machine. `--api-port` and
-  `--web-port` on the first `up` move the trial to other ports.
+- **Linux with Docker Engine and Docker Compose v2 (2.20 or later)** accessible over the local Unix socket. Your user needs permission to reach that socket, such as membership in the `docker` group.
+- **The `trawl` CLI.** Install `trawl-cli` from APT or a release tarball as shown in [Install Trawl](/getting-started/). You do not need the server binaries because the trial runs `trawld`, `trawl-web`, and PostgreSQL in containers.
+- **Free loopback ports 15514 and 18090**, plus a local web browser. Pass `--api-port` and `--web-port` to the first `trawl trial up` if either port is in use.
 
-The trial is supported on Linux only. `trawl trial up` checks the Docker
-requirements before it creates anything, and its error names what is missing:
-the `docker` command, the Compose plugin or its version, an unreachable
-engine, or a `DOCKER_HOST` or Docker context that does not point at a
-local `unix://` socket.
+The trial runs on Linux only. Before creating any container, `trawl trial up` verifies that `docker`, Docker Compose v2, the local engine, and a `unix://` `DOCKER_HOST` or context are available, and tells you what is missing if a check fails.
 
-## Know the trust boundary
-
-The trial is for evaluation on your own machine, not for exposure. The API
-and the browser UI listen on `127.0.0.1` only, so no other machine reaches
-them. Every other process on this machine can reach both ports. Root on this
-machine, and every user who may use the Docker socket, can read every secret
-the trial holds: the two API keys, the database passwords, and the private key
-of the certificate. Do not forward the trial's ports to another machine, and
-do not send it logs you would not show those users. Open the trial in the
-browser only while it runs: when it is stopped, another program can take its
-port and show a fake sign-in page.
+:::note[Local evaluation only]
+The trial binds its API and browser UI to `127.0.0.1`, so remote machines cannot connect to it. Any local process on your machine can reach both ports, and root or any user with access to the Docker socket can read the trial's API keys, database passwords, and TLS private key. Do not forward the trial ports to another host or ingest sensitive logs, and open the browser UI only while the trial is running so another local program cannot claim the stopped port.
+:::
 
 ## Start the trial
+
+Run one command to bring up the entire trial stack:
 
 ```bash
 trawl trial up
 ```
 
-`up` pulls `ghcr.io/jakub/trawl` at your CLI's version and `postgres:18`,
-starts PostgreSQL, creates the two databases and their owner roles, applies the
-Fleet schema, generates a certificate, mints two API keys, starts `trawld` and
-`trawl-web`, checks one authenticated query through the pinned certificate, and
-loads 2000 sample events. Progress goes to stderr. Then it prints:
+`trawl trial up` pulls `ghcr.io/jakub/trawl` matching your CLI version and `postgres:18`, starts PostgreSQL, creates the `fleet` and `trawl` databases with owner roles, applies the Fleet schema, generates a self-signed certificate, mints operator and ingest API keys, starts `trawld` and `trawl-web`, verifies an authenticated query against the pinned certificate, and ingests 2000 sample events. Progress prints to stderr, followed by this summary:
 
 ```text
 The trial is up.
@@ -79,79 +56,52 @@ Next:
   trawl trial down    delete the trial and everything it made
 ```
 
-The paths and the sample dates follow your machine. The output never contains
-a token. The trial keeps its files in `$XDG_STATE_HOME/trawl/trial`, which is
-`~/.local/state/trawl/trial` by default. Nothing restarts at boot, and
-nothing edits `~/.config/trawl/config.toml`.
+Your sample timestamps and file paths reflect your machine, and the summary never prints a secret token. All trial files are stored under `$XDG_STATE_HOME/trawl/trial` (`~/.local/state/trawl/trial` by default). Nothing starts automatically at boot, and nothing modifies `~/.config/trawl/config.toml`.
 
-The samples cover the 24 hours before the first `up` loaded them, and a later
-`up` does not move them. `trawl trial status` prints their exact range. The
-newest events sit in the last 10 minutes before that moment, and the three `service=tutorial`
-events that [Build a query](/use/query-tutorial/) uses sit at the newest
-timestamp. Retention deletes them like any other events: with the default of
-90 days, they start to age out about 90 days after the first `up`. Every exact
-result on this page holds while the samples are retained (90 days by default).
+The 2000 sample events span the 24 hours immediately preceding the first `up`, and a later `up` does not move them. `trawl trial status` prints their exact timestamp bounds. The newest events fall within the final 10 minutes of that window, including the three `service=tutorial` events used in [Build a query](/use/query-tutorial/). Normal retention removes them over time, so every exact count on this page stays accurate while the samples are retained (90 days by default).
 
 ## Sign in to the browser
 
-1. Open `http://127.0.0.1:18090`. Use this address, not `localhost`: a
-   browser tries `localhost` on the IPv6 address `::1` first, where the trial
-   does not listen and another program on this machine could.
-2. Print the operator key and copy it:
+1. Open `http://127.0.0.1:18090` in your browser. Use `127.0.0.1` instead of `localhost` because browsers often try IPv6 (`::1`) first, where the trial does not listen and another local service might.
+2. Print the operator key and copy it to your clipboard:
 
    ```bash
    trawl trial key
    ```
 
-   It prints the token and one newline, nothing else. Paste it into
-   **API key** and select **Sign in**. The operator key holds every
-   permission except `ingest`, so the **Health** page is present.
-3. Search opens with **Quick start** and four examples. Each example's **Run**
-   uses the selected **Date range**. The default range is the last 15 minutes,
-   and the newest samples fall inside it right after `up`. Select `7d` in
-   **Date range** to see all 2000 events. `7d` is the widest preset, and it
-   ends at the current time, so it covers every sample for about six days
-   after the first `up`. After that, open **Date range** and select
-   **Absolute**. In the `Samples` section that `trawl trial status` prints,
-   copy the timestamp after `from` into **From**, not the `created` timestamp
-   above it: most samples are older than `created`. The section looks like
-   this, and here the value is `2026-09-24T12:01:36.453Z`:
+   This prints the token followed by a newline. Paste the token into **API key** and select **Sign in**. Because the operator key grants every permission except `ingest`, the **Health** view is available in the navigation bar.
+
+3. Search opens with a **Quick start** card listing four example queries. Each example's **Run** button uses the active **Date range**. Right after your first `up`, the default 15-minute window already includes the newest sample events.
+
+   Select `7d` in **Date range** to include all 2000 events. Because `7d` is the widest relative preset and ends at the current time, it covers the full sample set for about six days after the first `up`. After that, open **Date range** and select **Absolute**. In the `Samples` section that `trawl trial status` prints, copy the timestamp after `from` into **From**, not the `created` timestamp above it, because most samples are older than `created`. In this example output, the value to copy is `2026-09-24T12:01:36.453Z`:
 
    ```text
    Samples
      2000 events from 2026-09-24T12:01:36.453Z to 2026-09-25T12:00:00.000Z
    ```
 
-   **From** accepts the timestamp with its milliseconds and drops them, which
-   moves the start a fraction of a second earlier. Leave **To** at `now`, and
-   select **Apply**.
-4. Enter `service=checkout _severity>=error | stats count() as errors by service`
-   and select **Haul**. Expect one row with service `checkout` and errors
-   `20`. A range that misses some samples gives a smaller count.
+   **From** accepts the timestamp with its milliseconds and truncates the fractional second, shifting the lower bound slightly earlier. Leave **To** set to `now`, then select **Apply**.
 
-The [browser guide](/reference/web-ui/) explains the time range, filters,
-live mode, and saved queries.
+4. Enter `service=checkout _severity>=error | stats count() as errors by service` in the search bar and select **Haul**. The result table shows one row with service `checkout` and errors `20`. If you see a smaller number, widen **Date range** so it includes all 2000 samples.
+
+See [Search in the browser](/use/browser/) for a tour of browser filters, live tail, and saved queries.
 
 ## Run the same query in the CLI
 
-The reserved profile `-p trial` reads the URL, the operator token, and the
-certificate from the trial directory. It works for every `trawl` command and
-never touches your config file.
+The reserved `-p trial` profile loads the trial URL, operator token, and pinned TLS certificate straight from the trial state directory without touching `~/.config/trawl/config.toml`. Run the same query as JSON:
 
 ```bash
 trawl -p trial query --format json \
   'service=checkout _severity>=error | stats count() as errors by service'
 ```
 
-Expect:
+The command outputs one JSON object (key order can vary):
 
 ```json
 {"errors":20,"service":"checkout"}
 ```
 
-Property order can differ. The query names no time range, and `trawl query`
-adds none, so this row holds while the samples are retained (90 days by
-default). The four quick-start examples run the same way:
+Because `trawl query` adds no default time window when a query omits one, this command returns the same row while the samples are retained (90 days by default). You can run all four browser quick-start queries the same way:
 
 ```bash
 trawl -p trial query '* | head 20'
@@ -160,40 +110,34 @@ trawl -p trial query '_severity>=error | stats count() as errors by service | so
 trawl -p trial query 'service=web _severity>=warn | timechart span=5m count()'
 ```
 
-Each returns rows: the first 20 events, one count per service, the services
-with the most errors, and one bucket per five minutes of web warnings.
+Those four commands return the first 20 events, event counts per service, the top services by error count, and five-minute warning buckets for `service=web`.
 
-`-p trial` refuses to run when `TRAWL_URL` or `TRAWL_TOKEN` is set, when
-`--url` or `--token` is given, or when your config file defines its own
-`[profiles.trial]`. Each of those would send the command somewhere else
-without you seeing it. It also refuses `--insecure`, because the trial is only
-ever reached through its pinned certificate.
+As a safety guard, `-p trial` rejects execution if `TRAWL_URL` or `TRAWL_TOKEN` is set, if `--url` or `--token` is passed, or if `~/.config/trawl/config.toml` defines `[profiles.trial]`. It also rejects `--insecure` because the trial always verifies against its pinned certificate.
 
-### Open the TUI
+### Open the terminal UI
+
+Launch the interactive TUI against the trial:
 
 ```bash
 trawl -p trial
 ```
 
-Press F1 for the shortcut list. Enter the documented query and press
-Shift+Enter or F5. Expect the same row. Press Ctrl+Q to quit. See
-[CLI and TUI workflows](/use/cli-tui/).
+Press `F1` to view keyboard shortcuts. Type the checkout error query and press `Shift+Enter` or `F5` to see the same row (`checkout`, `20`), then press `Ctrl+Q` to exit. See [CLI and TUI](/use/cli-tui/) for more TUI workflows.
 
 ### Query the export without a server
 
-Export the three tutorial events to Parquet, then query the file with no
-server:
+Export the three `service=tutorial` events to a local Parquet file, then query that file directly with no server involved:
 
 ```bash
 trawl -p trial query 'service=tutorial' --format parquet --output ~/tutorial.parquet
 trawl query --data ~/tutorial.parquet --format json '* | stats count() by service'
 ```
 
-Expect `{"count":3,"service":"tutorial"}`. Property order can differ. See
-[Query local Parquet](/start/local-parquet/), and remove the file when you
-are done.
+The second command prints `{"count":3,"service":"tutorial"}` (key order can vary). Remove `~/tutorial.parquet` when you finish, or read [Query local Parquet](/start/local-parquet/) to learn more about embedded queries.
 
 ## Stop and resume
+
+Inspect, pause, or resume the trial at any time:
 
 ```bash
 trawl trial status
@@ -201,54 +145,40 @@ trawl trial stop
 trawl trial up
 ```
 
-`status` shows the trial id, the addresses, the image ids and digests, the
-certificate fingerprint, the sample range as absolute timestamps, the setup
-phases, and the containers. It warns when a `TRAWL_*` connection variable is
-set. `stop` stops the containers and keeps the databases, the keys, the
-samples, and the state. `up` resumes the same trial: the keys and the samples
-stay as they were, and no new events are loaded. Every `up` gives `trawl-web`
-a new session key, so sign in to the browser again after it.
+- `trawl trial status` prints the trial ID, browser and API URLs, container image IDs and digests, certificate fingerprint, sample timestamp bounds, setup phases, and container states. It also warns if any `TRAWL_*` connection environment variable is set.
+- `trawl trial stop` stops the containers while preserving the databases, API keys, sample events, and state files.
+- `trawl trial up` resumes the existing trial without regenerating keys or reloading sample data. Each `up` creates a fresh `trawl-web` session key, so sign in to the browser again after resuming.
 
 ## Delete the trial
+
+Remove all trial containers, volumes, networks, and local state files:
 
 ```bash
 trawl trial down
 ```
 
-`down` prints the containers, volumes, and network it will delete and asks
-`Delete all of it? [y/N]`. Without a terminal it exits non-zero and deletes
-nothing. Pass `--yes` to skip the question. It deletes only resources that
-carry this trial's id, then the trial directory with everything in it, and
-exits 0. A second `down` prints that there is nothing to delete and exits 0.
+`trawl trial down` lists the Docker resources it will remove and prompts `Delete all of it? [y/N]`. In non-interactive shells, it exits non-zero and deletes nothing unless you pass `--yes`. It removes only resources tagged with this trial's ID, deletes the trial state directory, and exits `0`. Running `trawl trial down` a second time reports nothing to delete and exits `0`.
 
 ## From trial to installation
 
-A trial never becomes an installation. When you have seen enough, install
-fresh from a package, the tarball, or the Helm chart, and follow
-[Deploy Trawl](/operate/deployment/). The table maps each step `up` did for
-you onto the step you do yourself.
+The trial is strictly disposable and does not convert into a persistent server. When you are ready to run Trawl permanently, install from APT, a tarball, or the Helm chart and follow [Deployment overview](/operate/deployment/). This table maps each shortcut `trawl trial up` automated onto the real deployment step:
 
-| The trial did | You do |
+| What the trial did | What you do for a server |
 | --- | --- |
-| Ran `trawld`, `trawl-web`, and PostgreSQL from the container image | Install `trawl-server` from [APT or a tarball](/getting-started/), or the [Helm chart](/operate/deployment/#install-with-helm) |
-| Created the `fleet` and `trawl` databases with owner roles and ran `fleet-admin migrate` | [Provision the databases](/operate/deployment/#provision-the-databases) |
-| Generated a certificate for loopback and pinned it in `-p trial` and `trawl-web` | [Configure TLS](/operate/access/#configure-tls) with a certificate your clients trust, and set `ca_cert` in their profiles when it is private |
-| Minted the `trial-operator` and `trial-ingest` keys | [Create roles and keys](/operate/access/#create-roles-and-keys): personal keys for people, service keys for senders |
-| Served the browser at `http://127.0.0.1:18090` with insecure cookies | [Set the browser origin](/operate/access/#set-the-browser-origin) behind an HTTPS reverse proxy |
-| Resolved `-p trial` from its directory | Save the server as a [profile](/start/connect/#keep-more-than-one-server-in-profiles) in `~/.config/trawl/config.toml` |
-| Loaded 2000 sample events | [Connect a sender](/operate/ingestion/) and [prove that its first event arrived](/getting-started/vector-integration/#prove-the-first-event-arrived) |
-| Started nothing at boot | `sudo systemctl enable --now trawld trawl-web` after the databases are set |
+| Ran `trawld`, `trawl-web`, and PostgreSQL in Docker | Install `trawl-server` from [APT or a tarball](/getting-started/), or deploy on [Kubernetes with Helm](/operate/deploy-kubernetes/) |
+| Created `fleet` and `trawl` databases and ran `fleet-admin migrate` | [Provision the databases](/operate/deployment/#provision-the-databases) |
+| Generated a loopback certificate pinned by `-p trial` and `trawl-web` | [Configure TLS](/operate/access/#configure-tls) with a trusted certificate, setting `ca_cert` in client profiles for private CAs |
+| Minted `trial-operator` and `trial-ingest` keys | [Create roles and keys](/operate/access/#create-roles-and-keys) for operators and log senders |
+| Served HTTP on `http://127.0.0.1:18090` with insecure cookies | Place `trawl-web` behind an HTTPS reverse proxy and configure `public_origins` in [Access and authentication](/operate/access/) |
+| Resolved `-p trial` from the state directory | Add a [named profile](/start/connect/#keep-more-than-one-server-in-profiles) in `~/.config/trawl/config.toml` |
+| Loaded 2000 sample events | [Configure log ingestion](/operate/ingestion/) and [prove the first event arrived](/getting-started/vector-integration/#prove-the-first-event-arrived) |
+| Left services disabled at boot | Run `sudo systemctl enable --now trawld trawl-web` after configuring database DSNs |
 
-Nothing carries over. The installation starts with empty databases and an
-empty data directory. The trial's keys are unknown to it, its sample data is
-not imported, its self-signed certificate is not trusted by anyone, and its
-loopback-only addresses give way to the addresses you configure. Run
-`trawl trial down` when the installation is up, or keep the trial as a
-scratch server on your own machine.
+Nothing transfers from the trial to a real installation. Your new server starts with empty databases, an empty data directory, fresh keys, and your own TLS and network configuration. Delete the trial with `trawl trial down` once your server is running, or keep it around for local testing.
 
 ## What's next
 
-- [Build a query](/use/query-tutorial/) adds filters, columns, and summaries on the sample data.
-- [Search in the browser](/reference/web-ui/) explains the other search controls.
-- [Vector integration](/getting-started/vector-integration/) sends logs continuously to an installation.
-- [Query your own installation](/operate/deployment/#query-your-own-installation) runs the first queries on a server you installed.
+- [Build a query](/use/query-tutorial/) walks through filters, expressions, and aggregations on the trial sample data.
+- [Search in the browser](/use/browser/) covers browser filters, time ranges, live tail, and saved queries.
+- [Vector on Linux](/getting-started/vector-integration/) ships continuous logs from Linux hosts into Trawl.
+- [Verify the installation](/operate/deployment/#verify-the-installation) runs initial checks against a newly deployed server.

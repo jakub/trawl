@@ -1,45 +1,47 @@
 ---
-title: Know what your systems are saying.
-description: Collect, search, and operate your logs with Trawl.
+title: Single-node log search, backed by Parquet and DuckDB
+description: Collect, store, and query logs on one Linux node using Parquet, DuckDB, and a pipeline DSL from the browser, CLI, or TUI.
 tableOfContents: false
 ---
 
-<p class="lead">Trawl collects logs from your systems and searches them with a pipeline query language. It is for one person or a small team who wants answers about their own infrastructure from a browser, a terminal, or a script.</p>
+<p class="lead">Trawl collects structured logs on one Linux node, writes them to Parquet, and queries them in-process with DuckDB. Search from the browser, script from the CLI, or watch live streams in a terminal without operating a distributed cluster.</p>
 
-<div class="entry-paths">
-  <section>
-    <h2>Get an answer</h2>
-    <p>Fastest path first.</p>
-    <ul>
-      <li><a href="/start/connect/">Connect to a Trawl server</a>, about 2 minutes</li>
-      <li><a href="/start/local-parquet/">Query local Parquet files</a>, about 5 minutes</li>
-      <li><a href="/getting-started/first-query/">Run your first query</a> in a disposable Docker trial on Linux, about 5 minutes</li>
-      <li><a href="/getting-started/">Install Trawl</a> as a server</li>
-    </ul>
-  </section>
-  <section>
-    <h2>Run an installation</h2>
-    <p>Send logs, manage access, and keep storage healthy.</p>
-    <ul>
-      <li><a href="/operate/deployment/">Choose a deployment</a></li>
-      <li><a href="/operate/ingestion/">Connect your log sources</a></li>
-      <li><a href="/operate/health/">Diagnose an unhealthy server</a></li>
-    </ul>
-  </section>
-  <section>
-    <h2>Work on Trawl</h2>
-    <p>Find the code and run the right checks.</p>
-    <ul>
-      <li><a href="/getting-started/development/">Start local development</a></li>
-      <li><a href="/architecture/overview/">Understand the components</a></li>
-      <li><a href="/contribute/testing/">Test a change</a></li>
-    </ul>
-  </section>
+<div class="hero-actions">
+  <a class="btn-primary" href="/getting-started/first-query/">Quick start</a>
+  <a class="btn-secondary" href="/operate/deployment/">Deploy Trawl</a>
+  <a class="btn-secondary" href="/start/overview/">Explore features</a>
 </div>
 
-## Start with a question
+<div class="feature-grid">
+  <article class="feature-card">
+    <h3>Parquet and DuckDB on one node</h3>
+    <p><code>trawld</code> appends events to a write-ahead log, compacts them into Parquet files, and queries hot and cold data together in DuckDB. No cluster coordinator, sharding, or multi-tenancy.</p>
+  </article>
+  <article class="feature-card">
+    <h3>Pipeline DSL and live tail</h3>
+    <p>Filter events, extract fields with regex, compute counts and percentiles, and build timecharts in one pipeline language, or stream matching events as they arrive.</p>
+  </article>
+  <article class="feature-card">
+    <h3>Automatic typed field catalog</h3>
+    <p><code>trawld</code> pins field types at ingest, shelves conflicting values without dropping events while keeping the original text in <code>_raw</code>, and rewrites field types online through background repin jobs.</p>
+  </article>
+  <article class="feature-card">
+    <h3>Browser UI, CLI, and terminal UI</h3>
+    <p>Explore logs in the browser through <code>trawl-web</code>, automate repeatable checks with <code>trawl query</code>, or browse interactively in the Ratatui terminal UI.</p>
+  </article>
+  <article class="feature-card">
+    <h3>Scheduled reports and investigations</h3>
+    <p>Save queries to run on recurring time windows without rescanning raw events, and collect query captures, findings, and notes in shared investigations.</p>
+  </article>
+  <article class="feature-card">
+    <h3>MCP server and local Parquet mode</h3>
+    <p>Connect AI agents through <code>trawl mcp</code> with scoped read keys, or run the full DSL directly against Parquet files on disk using <code>trawl query --data</code>.</p>
+  </article>
+</div>
 
-Which services logged errors in the last hour?
+## Ask a question in one pipeline
+
+Find which services logged errors in the last hour, ordered by volume:
 
 ```text
 _severity>=error last=1h
@@ -48,21 +50,41 @@ _severity>=error last=1h
 ```
 
 <div class="query-result">
-The search selects the last hour's errors, <code>stats</code> counts them by service, and <code>sort</code> puts the largest first. Run it in the browser or with <code>trawl query</code>.
+The search stage selects errors from the last hour, <code>stats</code> groups and counts them by <code>service</code>, and <code>sort</code> puts the highest counts first. Run the same query in the browser, with <code>trawl query</code>, or inside the terminal UI.
 </div>
 
-[Build a query](/use/query-tutorial/) adds filters, columns, and summaries.
-The [DSL reference](/reference/dsl/) has the exact syntax.
-
-## Choose how much to run
-
-The `trawl` CLI reads local Parquet with no server. A log installation adds
-`trawld`, PostgreSQL, and `trawl-web` for browser access, on one node with no
-clustering or multi-tenancy. See [requirements and components](/start/overview/).
-
-## Keep these references nearby
-
-- [Event fields and repairs](/reference/events/): what ingest stores.
-- [CLI](/reference/cli/) and [HTTP API](/reference/api/): flags, routes, and responses.
-- [Configuration](/reference/configuration/): every setting and default.
-- [Catalog operations](/operate/catalog/): missing values, conflicts, and repin.
+<div class="entry-paths">
+  <section>
+    <h2>Get started</h2>
+    <p>Try Trawl locally or connect to an existing server.</p>
+    <ul>
+      <li><a href="/getting-started/first-query/">Quick start with Docker</a></li>
+      <li><a href="/getting-started/">Install the CLI and server</a></li>
+      <li><a href="/start/connect/">Connect to a server</a></li>
+      <li><a href="/start/local-parquet/">Query local Parquet files</a></li>
+      <li><a href="/use/query-tutorial/">Build your first queries</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>Deploy and operate</h2>
+    <p>Run Trawl in production and keep storage healthy.</p>
+    <ul>
+      <li><a href="/operate/deployment/">Deployment overview</a></li>
+      <li><a href="/operate/deploy-debian/">Deploy on Debian and systemd</a></li>
+      <li><a href="/operate/deploy-kubernetes/">Deploy on Kubernetes with Helm</a></li>
+      <li><a href="/operate/ingestion/">Collect logs with Vector or HTTP</a></li>
+      <li><a href="/operate/access/">Manage keys, roles, and TLS</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>Reference and internals</h2>
+    <p>Look up exact syntax, APIs, and architecture.</p>
+    <ul>
+      <li><a href="/reference/dsl/">Query language (DSL)</a></li>
+      <li><a href="/reference/cli/">CLI and TUI reference</a></li>
+      <li><a href="/reference/api/">HTTP API reference</a></li>
+      <li><a href="/reference/mcp/">MCP server for AI agents</a></li>
+      <li><a href="/architecture/overview/">System architecture</a></li>
+    </ul>
+  </section>
+</div>

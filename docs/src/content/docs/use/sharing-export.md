@@ -1,68 +1,45 @@
 ---
 title: Share searches and export results
-description: Pick between a search link, a saved query, and a downloaded file for the answer you need to pass on.
+description: Choose between a search link, a saved query, and a downloaded file when sharing log findings.
 ---
 
-A link describes a search. A saved query stores text. An export holds the rows
-one execution returned. Pick by what the other person needs: the question, the
-exact interval, or the data you saw.
+When you need to pass findings to a teammate, choose the format that matches what they need:
+
+- Share a **search link** when they need your exact interactive browser view, including filters and time range.
+- Create a **saved query** when your team wants to reuse or schedule the query text inside Trawl.
+- Download an **export file** when someone needs the concrete rows outside Trawl, or when results must outlive corpus retention.
 
 ## Share a browser search
 
-Run the search, then select **Copy search URL**. Expect `Search URL copied to clipboard.`
-The link carries the query, range, page, mode, and sidebar state, but no API
-key, so the recipient needs their own sign-in and permissions on the same
-server.
+Run your search in **Search**, then select **Copy search URL**. A confirmation message reads `Search URL copied to clipboard.` The link encodes your query, **Date range**, **Filters** panel state, page number, and mode, but never includes your API key. Recipients must sign in with their own key and permissions on the same server.
 
-Use an absolute range for incident review, because a relative `1h` means the
-hour before the recipient runs it. Even then, retention, late events, or a
-catalog change can alter the answer.
+Switch **Date range** to **Absolute** before copying a link for an incident review. A relative range such as `1h` resolves relative to when the recipient opens the link. Even with an absolute interval, retention expiration, late-arriving events, or a catalog repin can change what a later run returns.
 
-In the URL, `q` is the query, `r` is a quick range label or two UTC instants
-joined by `..` with `now` allowed on the right, and `f` is the sidebar state.
-Copy `f` intact. The [search-link contract](/reference/web-ui/#sharing-search-links)
-lists the limits.
+In the search URL, `q` stores the query text, `r` stores a quick range label or two UTC instants joined by `..` (with `now` allowed on the right), and `f` stores the opaque **Filters** panel payload. Copy `f` verbatim rather than editing it by hand. See the [search-link reference](/reference/web-ui/#sharing-search-links) for payload size and parameter limits.
 
-A malformed-link notice never runs a wider query instead. Use the repair it
-offers, such as **Drop filters** or **Start over**, and keep the original URL
-for the sender.
+If you open a link with a malformed parameter, the browser blocks execution instead of running an unintended broader query. Use the offered recovery action, such as **Drop filters** or **Start over**, and save the original URL for whoever sent it.
 
 ## Open a captured result in Search
 
-Two places build Search links for you from a captured result: the search URL
-at the end of an agent's answer from the [MCP server](/use/agents/), and
-**Open in Search** in an investigation's [evidence viewer](/reference/web-ui/#evidence-and-the-viewer).
-Both build the link one way, with the codec that **Copy search URL** uses, so
-a result gives the same link from either place.
+Two workflows generate Search links automatically from captured results: the search URL appended to an AI agent's answer from the [MCP server](/use/agents/), and the **Open in Search** button inside an investigation's [evidence viewer](/reference/web-ui/#evidence-and-the-viewer). Both use the same URL format as **Copy search URL**.
 
-The capture already resolved its time bounds on the server, so the link does
-not depend on when someone opens it. `q` carries the executed query with the
-capture's exact `earliest=` and `latest=` to the microsecond. `r` carries those
-bounds widened to whole seconds, because `r` takes no fractions. The range can
-only narrow what `q` selects, never widen it. The link has no `f` and no
-`mode`, and opens at page zero.
+Because the server resolved the capture's time bounds when it ran, these links stay anchored regardless of when you open them. The `q` parameter contains the executed query with exact microsecond `earliest=` and `latest=` clauses, while `r` widens those bounds to whole seconds so the **Date range** picker can display them without widening what `q` matches. These links omit `f` and `mode` and open on the first page.
 
-The link runs the query again over the corpus as it is now. Retention, late
-events, or a catalog change can alter its rows. The evidence viewer shows the
-rows the capture kept.
+Opening the link re-runs the query against the current corpus, so retention, late events, or catalog changes can still alter its rows. Use the investigation evidence viewer when you want to inspect the exact rows the capture stored.
 
 ## Export from the browser
 
-1. Run a bounded search.
-2. Select **Export** and check the query in the dialog.
-3. Choose **CSV**, **JSON**, or **Parquet** and download.
+1. Run a bounded search in **Search**.
+2. Select **Export** and review the query shown in the dialog.
+3. Pick **CSV**, **JSON**, or **Parquet** to start the download.
 
-Export runs the query again as a bounded snapshot, with your filters and the
-range a snapshot applies. A time clause in the query text still replaces a
-quick range. This applies in live mode too. The file can differ from the
-screen if events arrived in between. Set a fixed range and a `head` limit when the
-file must stay bounded. The export row limit can differ from the query limit.
-A failed download is not a complete dataset.
+Export runs your query again as a bounded snapshot using your active filters and snapshot **Date range**, even if you trigger it while in live tail mode. Any explicit time clause in the query text still overrides a quick preset. Because export runs a fresh snapshot, the downloaded rows can differ from what was on screen if new events arrived in between.
+
+Set an absolute **Date range** and add a `head` limit whenever the output size must stay bounded. The server's export row limit can differ from the interactive query limit, and an interrupted or failed download never represents a complete dataset.
 
 ## Export from the CLI
 
-Name the server. These commands assume a `lab` profile and a service called
-`nginx`:
+Specify the server profile explicitly when exporting from a script or terminal. These commands assume a `lab` profile and an `nginx` service:
 
 ```bash
 trawl --profile lab query 'service=nginx last=1h | head 1000' \
@@ -73,21 +50,16 @@ trawl --profile lab query 'service=nginx last=1h | head 1000' \
   --format parquet --output nginx.parquet
 ```
 
-Expect three files and nothing on stdout. Parquet requires `--output`. JSON is
-one object per line, so `jq` can stream it. CSV prefixes a string that starts
-with `=`, `+`, `-`, `@`, a tab, or `|` with an apostrophe so a spreadsheet does
-not run it as a formula. Choose JSON or Parquet when the exact text matters.
+Running these writes the three files and leaves stdout empty. Parquet output always requires `--output`. JSON writes one object per line (NDJSON), which streams cleanly into tools like `jq`.
 
-## Keep the context with the file
+CSV export prefixes any string value beginning with `=`, `+`, `-`, `@`, a tab, or `|` with an apostrophe so spreadsheets do not execute cells as formulas. Choose JSON or Parquet whenever you need exact, unaltered text values.
 
-Record the query, the absolute interval, the server, and the execution time
-next to an incident export. The CLI prints the degraded-pin notice only in
-table output, and a JSON, CSV, or Parquet file carries no warning. Run the
-same query as a table, or read `degraded_fields` in the [API response](/reference/api/),
-before you trust the file.
+## Preserve context and handle sensitive data
 
-An export can hold raw event text, identifiers, and secrets, and Trawl's
-permissions do not apply to it, so share only the rows and fields the
-recipient needs. [Query local Parquet](/start/local-parquet/) inspects a
-downloaded file without a server. [Saved reports](/use/saved-reports/) keep
-scheduled results in Trawl.
+Record the query text, absolute UTC interval, target server, and execution time alongside any incident export. The CLI prints degraded-pin warnings only in table output, and downloaded JSON, CSV, and Parquet files contain no warning metadata. Check the table view or inspect `degraded_fields` in the [query API response](/reference/api/query-ingest/) before relying on exported aggregations.
+
+:::caution
+Exported files can contain raw log payloads, user identifiers, and secrets, and Trawl's access controls no longer protect them once downloaded. Narrow your query to the specific rows and columns your recipient needs before exporting.
+:::
+
+Use [Query local Parquet](/start/local-parquet/) to inspect a downloaded Parquet file offline without a Trawl server, or [Saved queries and reports](/use/saved-reports/) to keep recurring results stored inside Trawl.

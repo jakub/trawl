@@ -1,60 +1,51 @@
 ---
 title: Query local Parquet
-description: Run queries against Parquet files on disk with the CLI and no server.
+description: Run Trawl pipeline queries directly against Parquet files on disk using the CLI with no server.
 ---
 
-`trawl query --data` runs a query against files you name, with no server,
-key, PostgreSQL, or hot buffer. Use it for an exported incident dataset or an
-archive on your laptop.
+`trawl query --data` executes the Trawl pipeline query language directly against local Parquet files through embedded DuckDB. It requires no running `trawld` server, API key, PostgreSQL database, or hot buffer. Use it to inspect an exported incident dataset, debug a log dump on your laptop, or query cold data offline.
 
-## Look at the first rows
+## Inspect the first rows
 
-Quote the glob so `trawl` expands it, not your shell.
+Pass a file path or glob to `--data`, quoted so `trawl` expands the glob itself rather than your shell:
 
 ```bash
 trawl query --data '/path/to/logs/*.parquet' '* | head 5'
 ```
 
-Expect up to five rows and a footer with the number returned, such as
-`5 row(s)`. The column names tell you what to
-filter on. Files from other tools have `_time` or `_severity` only if their
-writer added them.
+`trawl` prints up to five rows and a footer showing the row count, such as `5 row(s)`. Inspecting a sample first reveals the exact column names you can filter on. Parquet files written by other tools include `_time` or `_severity` only if their producer added those columns.
 
-## Count by a column
+## Aggregate across directories
 
-If the files have a `service` column:
+If your files contain a `service` column, count rows per service and sort the highest counts first:
 
 ```bash
 trawl query --data '/path/to/logs/*.parquet' \
   '* | stats count() by service | sort -count'
 ```
 
-Expect one row per service, largest first. A `**` glob includes nested
-directories:
+The output displays one row per service in descending order of count. Use a `**` glob to scan nested directories recursively:
 
 ```bash
-trawl query --data '/path/to/archive/**/*.parquet' \
+trawl query --data '/path/to/exports/**/*.parquet' \
   '* | head 20' --format json
 ```
 
-There is no server row cap here. Narrow the glob, add `head`, or aggregate
-before a large scan.
+Local queries do not enforce a server row limit. Before scanning a large directory, narrow the glob pattern, add `head`, or aggregate with `stats`.
 
 ## Query an exported Trawl dataset
 
-[Your first query](/getting-started/first-query/#query-the-export-without-a-server)
-creates a Parquet export. Its event time is `_time`. For an old export, use an
-absolute interval instead of `last=1h`:
+A Parquet file exported from Trawl, such as the one created in [Query the export without a server](/getting-started/first-query/#query-the-export-without-a-server), stores its event timestamp in `_time`. For historical exports, specify an absolute time range instead of a relative window like `last=1h`:
 
 ```text
 earliest="2026-09-01T00:00:00Z" latest="2026-09-02T00:00:00Z" | stats count() by service
 ```
 
-The start is inclusive and the end is exclusive. An export has no catalog, so
-`_severity>=error` may not read as it does on the server. `_severity>=17`
-compares the number and selects ERROR and above.
+`earliest` is inclusive and `latest` is exclusive. Because local mode runs without a server field catalog, named severity comparisons such as `_severity>=error` may not behave identically to a server query. Compare the numeric OpenTelemetry severity value directly instead, such as `_severity>=17` for ERROR and above.
 
-## Save the result to a file
+## Write results to JSON or CSV
+
+Save filtered rows or aggregations to disk with `--format` and `--output`:
 
 ```bash
 trawl query --data '/path/to/logs/*.parquet' \
@@ -63,15 +54,10 @@ trawl query --data '/path/to/logs/*.parquet' \
   '* | stats count() by service' --format csv --output services.csv
 ```
 
-Expect no output on success. JSON is one object per line with no HTTP
-envelope. [Share searches and export results](/use/sharing-export/) compares
-the formats.
+Both commands exit silently on success and write the result file. `--format json` writes newline-delimited JSON (one object per line) with no HTTP response wrapper. See [Share and export](/use/sharing-export/) for a comparison of export formats.
 
-## Know what a local query leaves out
+## Differences from server queries
 
-A local query reads files, not your server: no hot buffer, saved reports,
-permissions, or field catalog, and no `from saved`. Files with incompatible
-column types can fail to combine, and nothing rewrites them, so keep the
-originals of a damaged archive. Use [a server connection](/start/connect/) for
-events still in the hot buffer, catalog types, or live tail. The
-[CLI reference](/reference/cli/#embedded-mode) calls this embedded mode.
+Local Parquet mode reads only the files you pass to `--data`. It does not include the server's hot buffer, field catalog, saved queries, scheduled reports, permissions, or `from saved` pipelines.
+
+If multiple Parquet files store conflicting column types for the same field, DuckDB may fail to combine them. `trawl` never modifies input files, so keep clean backups of damaged datasets before experimenting. To query live hot-buffer events, rely on catalog type resolution, or run live tail, [connect to a Trawl server](/start/connect/). For complete CLI options, see the [CLI reference](/reference/cli/).

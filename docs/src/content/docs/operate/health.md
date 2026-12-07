@@ -1,599 +1,363 @@
 ---
-title: Check health and stalled work
-description: Confirm that a trawld server is serving, read what is degraded, read disk headroom and retention reach, and free capacity that a stalled query still holds.
+title: Health and troubleshooting
+description: Verify that trawld is serving, interpret health checks and retention reach, diagnose query timeouts and 5xx failures, and inspect server logs.
 ---
 
-These commands address one server. `TRAWL_URL` names its HTTPS API,
-`TRAWL_PROFILE` names the matching CLI profile, and `TRAWL_CURL_CONFIG` names
-an owner-only curl config file that holds the bearer header.
-[Keep a key in a curl config file](/operate/access/#keep-a-key-in-a-curl-config-file)
-shows how to write it. Keep the token in that file, not on the command line,
-and do not print the file. Server stats and the dashboard need
-`trawl:server_manage`. The `trawl query` commands and the list of running
-queries need `trawl:query`. Use a key with both the `trawl-reader` and
-`trawl-operator` roles, such as `alice-ops` from
-[Create roles and keys](/operate/access/#create-roles-and-keys).
+The commands on this page target a single server. Set `TRAWL_URL` to its HTTPS API address, `TRAWL_PROFILE` to the matching CLI profile, and `TRAWL_CURL_CONFIG` to an owner-only curl config file containing the bearer header. See [Keep a key in a curl config file](/operate/access/#keep-a-key-in-a-curl-config-file) to create that file without exposing tokens on the command line.
 
-The recipes on this page that search trawld's own telemetry filter on
-`service=trawld _producer=trawld`, not on `service=trawld` alone. Any HTTP
-sender can set `service=trawld` on the events it sends. Only trawld stamps
-`_producer=trawld`, so that filter keeps a forged event out of the answer. See
-the [event reference](/reference/events/#declared-fields).
+Server stats and dashboard routes require `trawl:server_manage`. Running queries and listing active queries require `trawl:query`. Use an operator key with both `trawl-reader` and `trawl-operator`, such as `alice-ops` from [Create roles and keys](/operate/access/#create-roles-and-keys).
+
+Queries on this page that inspect `trawld`'s own telemetry always filter on `service=trawld _producer=trawld`. Any HTTP sender can set `service=trawld`, whereas only `trawld` stamps `_producer=trawld`. See [Declared fields](/reference/events/#declared-fields).
 
 ## Check the server
 
-To check an installation from the server host, before or after the first start, run
-[`trawld --doctor`](/reference/configuration/#check-the-installation-with-trawld---doctor)
-as the service user. It checks the databases, the data root, the certificate,
-and the listener without changing anything. To check a running server from a
-client, run `trawl doctor` (see the [CLI reference](/reference/cli/#doctor-mode)).
+To validate an installation from the server host before or after startup, run [`trawld --doctor`](/reference/configuration/#check-the-installation-with-trawld---doctor) as the service user. It checks both databases, the data root, TLS certificates, and listener settings without modifying state. To check a running server remotely, run [`trawl doctor`](/reference/cli/#doctor-mode).
 
-For warnings about reported discards, persistence failures, compaction
-failures, and quarantined files, use [Respond to operational alerts](/operate/operational-alerts/).
-Those rules complement serving checks; they do not detect silent stalls or
-establish recovery when an alert resolves.
+For Prometheus alerts covering discards, persistence failures, compaction failures, and quarantined files, see [Operational alerts](/operate/operational-alerts/).
 
-1. Ask for health. `/api/v1/health` needs no key.
+1. Query the health endpoint. `/api/v1/health` requires no API key:
 
    ```bash
    curl --fail-with-body --config "$TRAWL_CURL_CONFIG" "$TRAWL_URL/api/v1/health"
    ```
 
-   A serving server answers 200 with `"status":"ok"` and six checks that read `ok`:
+   A healthy server returns HTTP 200 with `"status":"ok"` and six checks reporting `ok`:
 
    ```json
    {"status":"ok","checks":{"duckdb":"ok","auth_db":"ok","storage_db":"ok","data_path":"ok","ingest_capacity":"ok","corpus":"ok"},"version":"..."}
    ```
 
-2. Confirm that your key is accepted.
+2. Verify that `trawld` accepts your API key:
 
    ```bash
    curl --fail-with-body --config "$TRAWL_CURL_CONFIG" "$TRAWL_URL/api/v1/whoami"
    ```
 
-   A 200 confirms the key. A 401 means the token is invalid or revoked. A 403
-   means the key holds no Trawl permission.
+   HTTP 200 confirms the key. HTTP 401 means the token is invalid or revoked. HTTP 403 means the key has no Trawl permissions.
 
-3. Run a bounded query.
+3. Run a bounded query:
 
    ```bash
    trawl -p "$TRAWL_PROFILE" query 'last=15m | head 20'
    ```
 
-   You see a table of up to 20 events. An empty table means nothing arrived in
-   the last 15 minutes. A 503 or 504 means the query path is the problem. See
-   [Diagnose a 503 or 504 from a query](#diagnose-a-503-or-504-from-a-query).
+   This returns a table of up to 20 events, or an empty table if no events arrived in the last 15 minutes. If it returns HTTP 503 or 504, see [Diagnose a 503 or 504 from a query](#diagnose-a-503-or-504-from-a-query).
 
-On a packaged host, `systemctl status trawld trawl-web` and `journalctl -u trawld`
-show the process state. On Kubernetes, read the pod events and each container's
-log separately, including `init-auth`. Keep Secret contents out of incident notes.
+On Debian, check process state with `systemctl status trawld trawl-web` and read logs with `journalctl -u trawld`. On Kubernetes, inspect pod events and each container's logs separately, including `init-auth`, and keep Secret values out of incident notes.
 
 ## Read the checks
 
-`status` is `ok`, `degraded`, or `unavailable`. Only `duckdb` reading `error`
-makes the server `unavailable` and the response 503. Any other failing check,
-and `duckdb` reading `slow`, leaves the response at 200 with
-`"status":"degraded"`. Read every check, not the status alone. The response
-shape is in [the API reference](/reference/api/#health).
+The top-level `status` field is `ok`, `degraded`, or `unavailable`. Only `duckdb` reporting `error` makes `status` equal `unavailable` and returns HTTP 503. Every other failing check, including `duckdb` reporting `slow`, returns HTTP 200 with `"status":"degraded"`. Always inspect the individual `checks` fields rather than relying on the HTTP status code alone. See the [operations API reference](/reference/api/operations/) for the full response schema.
 
-| Check | Meaning when it fails | What to do |
+| Check | Failing values and meaning | First response |
 | --- | --- | --- |
-| `duckdb` | Reads `slow` or `error`. `slow` means the engine answered its latest sample past the 250 ms budget, or the queries had filled the query memory or spill budget when the sample ran. The response stays 200. `error` means the latest sample returned any other DuckDB error, no sample has succeeded in 60 seconds, or none has since boot. The response is 503, and queries fail. | For `slow`, do not restart. Look for host CPU starvation or one heavy query, then wait: the check returns to `ok` at the next sample that finishes in time. For `error`, read the trawld journal for engine errors, and restart trawld only if `error` persists. Never restart for `slow` or for a full query pool. See [the engine sample](#the-engine-sample). |
-| `auth_db` | The auth database did not answer within the probe timeout. Bearer checks fail and `trawl_auth_failures_total{reason="backend_unavailable"}` rises. | Check the auth database and the `[auth]` settings in `trawld.toml`. |
-| `storage_db` | The app-state database did not answer. Saved queries, history, and repin jobs fail. | Check the app-state database and the `[storage]` settings. |
-| `data_path` | `[data] path` is missing or is not a readable directory. Cold data is unreadable. | Check the mount and the directory permissions for the `trawl` user. |
-| `ingest_capacity` | Reads `refusing`, not `error`. The hot buffer is full, so ingest is refused until compaction drains it. Reads stay complete. | Follow [ingest admission refusing](/operate/operational-alerts/#ingest-admission-refusing). |
-| `corpus` | Reads `restart_backlog` or `rollup_pending`, not `error`. The server cannot yet count every stored event once, so searches, exports, manual runs, and repins answer 503 `corpus_recovering`. Live tail still works. `restart_backlog` means WAL from before a restart is not yet proven covered. `rollup_pending` means a daily rollup marker is unfinished. | Wait for compaction to clear it. If it stays, follow [corpus unsettled](/operate/operational-alerts/#corpus-unsettled). |
+| `duckdb` | `slow` (HTTP 200): the engine sample missed its 250 ms budget or hit memory or spill limits, while a sample succeeded within 60 seconds. `error` (HTTP 503): another DuckDB error occurred, or no sample succeeded for 60 seconds. | For `slow`, check host CPU load and heavy queries, then wait for recovery. For `error`, read the `trawld` journal and restart only if `error` persists. Never restart for `slow` or a full query pool. |
+| `auth_db` | Fleet keystore probe timed out. Bearer auth fails and `trawl_auth_failures_total{reason="backend_unavailable"}` rises. | Check PostgreSQL reachability and `[auth]` in `trawld.toml`. |
+| `storage_db` | App-state store probe failed. Saved queries, history, and repin jobs fail. | Check PostgreSQL reachability and `[storage]` in `trawld.toml`. |
+| `data_path` | `[data] path` is missing or unreadable. Cold data cannot be read. | Check the filesystem mount and directory permissions for the `trawl` user. |
+| `ingest_capacity` | `refusing`: the hot buffer is full, so `trawld` rejects new ingest until compaction drains it. Queries stay complete. | Follow [Ingest admission refusing](/operate/operational-alerts/#ingest-admission-refusing). |
+| `corpus` | `restart_backlog` or `rollup_pending`: searches, exports, manual runs, and repins return 503 `corpus_recovering`. Live tail still works. | Wait for compaction to drain the backlog. If it persists, follow [Corpus unsettled](/operate/operational-alerts/#corpus-unsettled). |
 
 ### The engine sample
 
-The `duckdb` check reads the **engine sample**, not a live probe. Every 10 seconds, a dedicated thread runs `SELECT 1` on a connection of its own to the query database. The connection takes no executor permit and never appears in the query list. Each sample has a 250 ms budget. When the budget runs out, trawld interrupts the probe and starts no new one until it returns. A health request reads the latest result and never waits. trawld takes the first sample before it serves anything, so health never answers `error` for want of a sample. That wait ends at the 250 ms budget at the latest.
+The `duckdb` health check reads a cached **engine sample** instead of running a live query per health request. Every 10 seconds, a dedicated thread runs `SELECT 1` on its own DuckDB connection without taking a query executor permit or appearing in `/api/v1/queries`. Each sample has a 250 ms budget. If the budget expires, `trawld` interrupts the probe and waits for it to return before starting the next one. `trawld` completes the first sample (within the 250 ms budget) before serving traffic.
 
-| Latest sample | Recent success | `duckdb` | HTTP |
+| Latest sample result | Sample succeeded in last 60s | `duckdb` | HTTP |
 | --- | --- | --- | --- |
-| Succeeded within 250 ms | | `ok` | 200 |
-| Ran past 250 ms | A sample succeeded in the last 60 seconds | `slow` | 200 |
-| Ran past 250 ms | None in the last 60 seconds | `error` | 503 |
-| Failed with `Out of Memory` | A sample succeeded in the last 60 seconds | `slow` | 200 |
-| Failed with `Out of Memory` | None in the last 60 seconds | `error` | 503 |
-| Returned any other DuckDB error | | `error` | 503 |
+| Succeeded within 250 ms | Any | `ok` | 200 |
+| Exceeded 250 ms | Yes | `slow` | 200 |
+| Exceeded 250 ms | No | `error` | 503 |
+| Failed with `Out of Memory` | Yes | `slow` | 200 |
+| Failed with `Out of Memory` | No | `error` | 503 |
+| Any other DuckDB error | Any | `error` | 503 |
 
-Saturation never fails health on its own. A full executor pool, permits held after a timeout, and live streams leave `duckdb` at `ok`, because the sample does not use the pool. The sample does share the query memory and spill budgets, so queries that fill them can make it fail with `Out of Memory`. That reads `slow`, not `error`, until 60 seconds pass with no sample succeeding. The pool is visible elsewhere: read `trawl_query_permits_in_use` against `trawl_query_pool_size`, and `trawl_engine_sample_age_seconds`, on `/metrics`. `trawl_engine_sample_age_seconds` counts the seconds since the latest probe started, or since the sampler started before the first probe. It resets every 10 seconds while probes finish, and it keeps growing while one is wedged. An age past a few multiples of 10 seconds means a probe is wedged. A sample that reads `error` answers 503 and records an `http_failure` event with `error_class=service_unavailable` and `cause_kind=engine_sample_failed`. The gauge `trawl_health_check{subsystem="duckdb"}` reads `1` for `ok` and `slow`, and `0` only for `error`.
+Query pool saturation does not fail `/api/v1/health`. A full executor pool, retained permits after timeouts, and open live streams leave `duckdb` at `ok` because the sampler bypasses the pool. The sampler does share DuckDB's memory and spill budgets, so heavy queries can trigger `Out of Memory` on a sample. That keeps `duckdb` at `slow` (HTTP 200) so Kubernetes probes do not restart a merely busy node, until 60 seconds pass without a successful sample.
 
-The sample exists so that a busy node does not look dead to its probes. Kubernetes readiness, liveness, and startup probes keep calling `/api/v1/health`. A node that is only busy stays ready while a sample has succeeded within the last 60 seconds. If queries hold the memory or spill budgets so long that no sample succeeds for 60 seconds, the sample reads `error` and the node answers 503 like a broken engine. The test `engine_sample_reads_error_after_sixty_seconds_of_exhausted_budgets` pins that rule. A node whose engine is broken goes 503, fails readiness, and, after the liveness threshold, restarts. Acknowledged ingest survives that restart in the WAL.
+If no sample succeeds for 60 seconds, `duckdb` changes to `error`, `/api/v1/health` returns HTTP 503, and `trawld` logs an `http_failure` event with `error_class=service_unavailable` and `cause_kind=engine_sample_failed`. Kubernetes then fails readiness and restarts the pod after its liveness threshold. Acknowledged ingest survives the restart in the WAL.
+
+Watch two metrics on `/metrics` to separate saturation from a wedged engine:
+
+- `trawl_engine_sample_age_seconds` resets every 10 seconds while probes finish. If it grows past several multiples of 10 seconds, a probe is wedged.
+- `trawl_health_check{subsystem="duckdb"}` reports `1` for both `ok` and `slow`, and `0` only for `error`.
 
 ## Inspect capacity
 
-1. Read the pool counters.
+1. Read the query pool counters from `/api/v1/stats`:
 
    ```bash
    curl --fail-with-body --config "$TRAWL_CURL_CONFIG" "$TRAWL_URL/api/v1/stats"
    ```
 
-   Compare `pool_capacity`, `pool_available`, `active_queries`, and
-   `pool_retained`. `pool_capacity` is `max_concurrent_queries`, which defaults
-   to the CPU count, capped at 8. It defaults to 4 when the CPU count is
-   unavailable. `pool_retained` counts permits held by work whose request
-   has already ended. Retained permits are a subset of the held permits, not an
-   extra count.
+   Compare `pool_capacity`, `pool_available`, `active_queries`, and `pool_retained`. `pool_capacity` equals `max_concurrent_queries` (defaulting to the CPU count capped at 8, or 4 if CPU count detection fails). `pool_retained` counts permits still occupied by work whose HTTP request already ended. Retained permits are a subset of in-use permits, not an additional total.
 
-2. List the work that holds those permits.
+2. List active and retained queries:
 
    ```bash
    curl --fail-with-body --config "$TRAWL_CURL_CONFIG" "$TRAWL_URL/api/v1/queries"
    ```
 
-   The response has three lists: `active`, `recent`, and `retained`. Each
-   `retained` entry carries `id`, `kind`, `started`, and `retained_ms`. `kind`
-   is one of `query`, `from_saved`, `export`, `scheduled`, `sample`, or
-   `capture`.
-   An entry for key-owned work also carries `user` and `query`. An entry for
-   `scheduled` work carries them only for a reader with `server_manage`.
+   The response returns `active`, `recent`, and `retained` lists. Each `retained` entry includes `id`, `kind` (`query`, `from_saved`, `export`, `scheduled`, `sample`, or `capture`), `started`, and `retained_ms`. Entries for key-owned work include `user` and `query`. Entries for `scheduled` work include them only for callers with `server_manage`.
 
-3. Watch `trawl_query_permits_retained` on `/metrics`. A value that stays above
-   zero means capacity is held by work that no request waits for. Alarm on that
-   gauge. `trawl_query_permits_in_use` against `trawl_query_pool_size` shows how
-   full the pool is. A full pool queues searches and does not fail health.
+3. Monitor `trawl_query_permits_retained` on `/metrics`. A value that stays above zero means orphaned work is occupying pool slots. Alert on this gauge. Compare `trawl_query_permits_in_use` with `trawl_query_pool_size` to measure normal pool utilization.
 
-4. Watch `trawl_query_preparation_in_use` against
-   `trawl_query_preparation_slots` on `/metrics`. Every request that takes
-   query text parses and prepares it in one of these slots before it runs.
-   The allowance is half the cores, at least 2 and at most
-   `max_concurrent_queries`. A slot stays held past its request's deadline
-   until its preparation stops. A value that stays at the size means
-   preparations queue: a request that finds no slot before its deadline gets
-   503 `query_resource_exhausted` with
-   `cause_kind=preparation_allowance_exhausted`. Health does not take a slot,
-   so a saturated allowance never fails health.
+4. Monitor `trawl_query_preparation_in_use` against `trawl_query_preparation_slots` on `/metrics`. Every request carrying DSL text parses and prepares its query in a preparation slot before execution (sized at half the CPU cores, between 2 and `max_concurrent_queries`). A slot stays occupied past a request's deadline until preparation finishes. If all slots remain full until a request's deadline, `trawld` returns 503 `query_resource_exhausted` with `cause_kind=preparation_allowance_exhausted`. Health checks do not use preparation slots.
 
-The events `query_permit_retained` and `query_permit_reclaimed` bracket each
-retained interval in the trawld log. They carry metadata, never DSL. Field
-details are in the API reference under [Running queries](/reference/api/#running-queries)
-and [Server info](/reference/api/#server-info).
+`trawld` logs `query_permit_retained` and `query_permit_reclaimed` around each retained interval with metadata only (never query text). See the [query API reference](/reference/api/query-ingest/) and [operations API reference](/reference/api/operations/) for field schemas.
 
 ## Inspect ingestion and storage
 
-1. Open **Health** with a key that has `server_manage`, or read the
-   shared dashboard snapshot:
+1. Open **Health** in the browser with a `server_manage` key, or fetch the dashboard snapshot:
 
    ```bash
    curl --fail-with-body --config "$TRAWL_CURL_CONFIG" "$TRAWL_URL/api/v1/dashboard"
    ```
 
-2. Check the stream label before using the browser readings. If it reports
-   **Stale; reconnecting** or **Live updates failed**, treat the displayed values
-   as a retained snapshot. Wait for a new stream snapshot to clear that label.
-   A live connection does not prove that a storage measurement succeeded.
+2. Check the browser stream status before trusting displayed numbers. If the page shows **Stale; reconnecting** or **Live updates failed**, the figures are a cached snapshot until a new stream message arrives. A live stream connection does not guarantee that the underlying storage scan succeeded.
 
-3. Read **Syslog configuration** before interpreting its counters. If syslog is
-   disabled, use the [syslog setup guidance](/operate/ingestion/#receive-syslog)
-   to check the intended configuration. If received counts increase, confirm
-   persistence with a bounded query as described in
-   [Confirm delivery over time](/operate/ingestion/#confirm-delivery-over-time).
-   HTTP readings exclude syslog, and receive counts alone do not prove persistence.
+3. Check **Syslog configuration** before reading syslog counters. If syslog is disabled, review [Receive syslog](/operate/ingestion/#receive-syslog). When received counts rise, confirm persistence with a bounded query as shown in [Confirm delivery over time](/operate/ingestion/#confirm-delivery-over-time). HTTP ingest metrics exclude syslog, and receive counts alone do not prove durability.
 
-4. Read each storage measurement's status and age before using its totals.
-   Treat **Awaiting measurement** and **Measurement unavailable** as unknown
-   storage usage. If collection failed after a successful scan, use the retained
-   totals only with their displayed age. Check the configured root and its mount
-   using [the data-path guidance](#read-the-checks). An absent query-only archive
-   is not a measured empty directory.
+4. Check each storage measurement's status and age before using its totals. Treat **Awaiting measurement** and **Measurement unavailable** as unknown usage, not zero. If a scan failed after a prior success, read the retained totals alongside their displayed age and inspect the mount (see [Read the checks](#read-the-checks)). An absent query-only data root is not a measured empty directory.
 
-5. Compare compaction readings across new snapshots. Use
-   [storage recovery](/architecture/recovery/) and
-   [retention guidance](/operate/retention/) when investigating storage behavior.
-   Do not infer a current incident from an error tally accumulated since startup.
-   Successful cycles can contain no eligible work, and error tallies can accompany
-   successful cycles. A missing last-success age means no successful cycle
-   reported since startup; an age of zero is a reported success.
+5. Compare compaction counters across fresh snapshots instead of inferring an active outage from cumulative startup error totals. Successful compaction cycles can have zero eligible files, and error counts can rise alongside successful cycles. A missing last-success age means no successful cycle has finished since startup, whereas an age of zero means a cycle just succeeded.
 
-The [dashboard reference](/reference/api/#dashboard-snapshot) defines the four
-measurement states and the scope of each count. In the terminal's **DATA
-PIPELINE** panel, `failed age 120s 7f/91 B` means seven files and 91 bytes from
-the last complete sample, aged 120 seconds at the displayed snapshot.
-`not configured`, `awaiting measurement`, and `failed; unavailable` do not
-represent measured zero. The browser and terminal keep the supplied sample age
-unchanged until they receive another dashboard snapshot.
+In the terminal's **DATA PIPELINE** panel, `failed age 120s 7f/91 B` shows seven files and 91 bytes from the last complete scan, recorded 120 seconds before the snapshot. The statuses `not configured`, `awaiting measurement`, and `failed; unavailable` never mean zero.
 
-If you use Prometheus, read the dashboard metadata when you need storage sample
-status or age. The four [storage gauges](/reference/api/#prometheus-metrics)
-retain last complete totals after collection failure and have no status or age
-signal. Flat values alone cannot confirm collector health.
+If you monitor storage through Prometheus, the storage gauges on `/metrics` retain the last complete totals after a scan failure without exposing status or age. Flat Prometheus lines do not prove scanner health. Check the [dashboard snapshot](/reference/api/operations/) when you need scan status and age.
 
 ## Read disk and retention
 
-The **Disk and retention** section of **Health** answers one question: will
-the data disk hold the retention you configured if the recent days repeat? It
-needs a key with `server_manage`, like the storage readings. The same data is
-the `capacity` object of the [dashboard snapshot](/reference/api/#capacity).
+The **Disk and retention** section of **Health** shows whether the data filesystem can keep your configured retention if recent daily volume repeats. It requires `server_manage` and displays the `capacity` object from the [dashboard snapshot](/reference/api/operations/).
 
-The section has three parts:
+The section reports three groups of facts:
 
-- **Headroom**: the free space on each filesystem that trawld writes to, and
-  the deletion floor on the data filesystem.
-- **Pressure-deletion evidence**: removal counters, pressure attempts, the last
-  sweep, and each environment's oldest date.
-- **Retention reach**: for each environment, how many days of its
-  `max_age_days` the disk is projected to hold.
+- **Headroom.** Free space on each filesystem `trawld` writes to and the deletion floor (`min_free_disk_bytes`) on the data filesystem.
+- **Pressure-deletion evidence.** Deletion counters by trigger, pressure attempts, the last sweep outcome, and each environment's oldest stored date.
+- **Retention reach.** For each environment, the projected range of days out of `max_age_days` that the disk can retain.
 
-[Manage retention](/operate/retention/#read-headroom) explains how to read
-headroom and the evidence. This section explains reach.
+See [Storage and retention](/operate/retention/) to configure retention limits and read headroom and pressure-deletion evidence. The subsections below explain retention reach.
 
-The section colours no value as good or bad and shows no "safe" state. Reach
-is a projection from seven days of data, and a green badge would read as a
-guarantee. Compare the projected days with the policy you need.
+`trawld` does not color reach values as good or bad and displays no "safe" badge. Because reach projects from a 7-day sample, compare the projected range directly against the history window you need.
 
 ### Read retention reach
 
-A reach of "about 38–52 of 90 days" means: if the observed days repeat,
-pressure deletion is projected to leave this environment between 38 and 52
-days of its 90-day policy. It is a conditional projection, not a guarantee.
+A reach reading such as `about 38 to 52 of 90 days` means that if the observed daily volumes repeat, pressure deletion is projected to keep between 38 and 52 days of that environment's 90-day policy.
 
-trawld computes reach from the Parquet already on disk:
+`trawld` computes reach from Parquet files already on disk:
 
-- **Observed days** are the UTC dates from 8 days ago through 2 days ago.
-  Today and yesterday are left out while rollup and late events settle them.
-  The section shows the dates it used.
-- A date in that window with no Parquet counts as a quiet day of 0 bytes, if
-  it is newer than the environment's oldest date. A date older than the oldest
-  date is not an observed day.
-- The oldest date is the oldest date directory that holds Parquet. An empty
-  date directory does not count.
-- The **budget** is the Parquet bytes in every environment's date directories,
-  plus the available bytes on the data filesystem, minus the floor.
-- Pressure deletion removes the dates closest to their expiry first. Under
-  sustained pressure, every environment with a finite `max_age_days` keeps
-  the same fraction of its policy. trawld solves for that fraction.
-- The low end uses the environment's largest observed day. The high end uses
-  its mean observed day.
+- **Observed days** are the UTC dates from 8 days ago through 2 days ago. Today and yesterday are excluded while rollup and late arrivals settle. The UI displays the exact dates used.
+- A date in that window with no Parquet files counts as a 0-byte quiet day if it is newer than the environment's oldest stored date. Dates older than the oldest date are excluded.
+- The **oldest date** is the oldest date directory containing Parquet files (empty date directories do not count).
+- The **disk budget** is total Parquet bytes across all environment date directories, plus available bytes on the data filesystem, minus `min_free_disk_bytes`.
+- Because pressure deletion removes dates closest to expiry first, sustained pressure converges every finite-retention environment to the same fraction of its `max_age_days`. `trawld` solves for that fraction.
+- The **low end** of the range uses each environment's peak observed day. The **high end** uses its mean observed day.
 
-Each end of the range reads in one of three ways:
+Each end of the range displays one of three states:
 
 | Reading | Meaning |
 | --- | --- |
-| A number of days | The disk is projected to hold this many whole days of the policy. |
-| The full policy | The projected fraction is 1 or more. The environment keeps every day of its policy. |
-| The disk fills before retention is reached | `min_free_disk_bytes` is 0, so pressure deletion is off. The full policy does not fit in the stored bytes plus the available bytes. No date is given. |
+| A number of days | The disk is projected to retain this many whole days of the policy. |
+| The full policy | Projected fraction is 1.0 or higher, so the full policy fits. |
+| The disk fills before retention is reached | `min_free_disk_bytes` is `0` (pressure deletion is disabled) and the full policy exceeds stored plus available bytes. |
 
-The two ends can read differently. For example, the full policy fits at the
-mean observed day but not at the largest.
+The two ends can differ. For instance, the full policy can fit at the mean daily rate while falling short at the peak daily rate.
 
-An environment with `max_age_days = 0` keeps its data forever. It shows its
-stored bytes and its mean observed daily growth, and makes no time claim.
-Pressure deletion removes its dates last, so the projection keeps all of its
-stored bytes. Its growth takes space from the other environments, so their
-reach shrinks over time even when their own volume stays the same.
+An environment with `max_age_days = 0` keeps data until disk pressure forces deletion. Its row shows stored bytes and mean daily growth without a day projection. Because pressure deletion deletes keep-forever dates last, the projection reserves all of its stored bytes. As that environment grows, it reduces the budget available to other environments, shrinking their reach even if their own ingest volume stays flat.
 
 ### Read an environment that is excluded from growth
 
-An environment with a finite `max_age_days` and fewer than 3 observed days has
-no daily rate. This happens to:
+An environment with a finite `max_age_days` and fewer than 3 observed days has no daily growth rate. This occurs for:
 
-- a new environment, until about four days after its first stored date;
-- an environment with `max_age_days` of 3 or less, which never has 3 observed
-  days;
-- an environment that pressure deletion has cut down to fewer than 3 observed
-  days.
+- A new environment during its first four days of data.
+- An environment with `max_age_days` of 3 or less.
+- An environment that pressure deletion has cut below 3 observed days.
 
-Its reach is withheld with the reason `insufficient_history`. The projection
-reserves its stored bytes, as it does for a keep-forever environment, and the
-section names it as excluded from growth. The other environments still get a
-projection. Their projection does not include the excluded environment's
-growth, so for a few days after a new environment appears, the others read
-higher than they will be.
+`trawld` withholds reach for that environment with reason `insufficient_history`, reserves its current stored bytes, and marks it as excluded from growth. Other environments still receive projections, though their projected reach reads slightly optimistic until the new environment accumulates 3 observed days.
 
 ### Act on a withheld reach
 
-A withheld reach shows a reason and no number.
+When `trawld` cannot calculate reach, it shows a reason code instead of a range. If multiple reasons apply, `measurement_unavailable` takes precedence over `retention_suppressed`, which takes precedence over `insufficient_history`.
 
 | Reason | Meaning | What to do |
 | --- | --- | --- |
-| `insufficient_history` | The environment has fewer than 3 observed days. A keep-forever environment gets this reason too. | Wait for a new environment to collect observed days. For a short policy, read headroom instead. If pressure deletion cut the environment down, add space. |
-| `retention_suppressed` | A repin job ran during the Parquet scan or the headroom sample, or repin staging is still on the data root. A repin holds two generations of files, so the sample can overstate stored bytes or understate free space. This holds for a job that was cancelled, or refused after it built its shadow, too. A dry run or a refusal at the scan gate writes no second generation and does not suppress. Every environment gets this reason. | Wait for the repin to finish and for the next samples. If the reason stays, follow [Clear suppressed retention](/operate/retention/#clear-suppressed-retention). |
-| `measurement_unavailable` | The Parquet measurement or the headroom measurement is not `complete`. Every environment gets this reason. A retained, failed sample never feeds a projection. The raw readings stay visible with their age. | After a start, wait for the first measurements. If a measurement failed, check the data path as described in [Read the checks](#read-the-checks). |
+| `insufficient_history` | Fewer than 3 observed days exist, or the environment uses `max_age_days = 0`. | Wait for new environments to accumulate history. For short policies, watch headroom instead. If pressure deletion caused it, add disk space. |
+| `retention_suppressed` | A repin job ran during scanning, or repin staging files remain on disk, so double-generation files skew totals. Applies to all environments. | Wait for the repin to finish and the next scan to run. If it persists, follow [Clear suppressed retention](/operate/retention/#clear-suppressed-retention). |
+| `measurement_unavailable` | Either the Parquet scan or headroom scan is not `complete`. Applies to all environments. | Wait after startup for the first complete scan. If scans fail, check `data_path` under [Read the checks](#read-the-checks). |
 
-When more than one reason applies, `measurement_unavailable` wins, then
-`retention_suppressed`, then `insufficient_history`.
+For `retention_suppressed`, cancelled repins and repins rejected after building shadow files also suppress reach until cleanup finishes. Dry runs and repins rejected at the scan gate write no shadow files and do not suppress reach. For `measurement_unavailable`, retained failed scans never drive projections, though their raw numbers stay visible with their age.
 
-### Why there is no countdown
+### Why there is no "days until full" countdown
 
-With a floor set, the data disk does not fill. When free space falls below the
-floor, pressure deletion removes the dates closest to their expiry. The loss
-lands on retention: an environment set to 90 days keeps 40. A "days until
-full" countdown would count down to an event that does not happen.
-
-Free space also misleads under pressure. While pressure deletion removes data,
-free space stays flat near the floor, so a trend on it reads as stable while
-history is lost. Reach states the cost in the unit you configured: days kept.
+When `min_free_disk_bytes` is non-zero, the data filesystem does not fill up. Instead, once free space drops below the floor, pressure deletion removes the oldest eligible partitions. A 90-day policy silently shrinks to 40 days while free space stays flat near the floor. A "days until full" countdown would predict an event that does not occur, and a free-space graph would look stable while history disappears. Retention reach reports the real trade-off directly in days kept.
 
 ### Read the terminal summary line
 
-In the terminal's **DATA PIPELINE** panel, the third line summarizes the data
-filesystem and retention:
+The third line of the terminal monitor's **DATA PIPELINE** panel (and the TUI **Dashboard** tab for keys with `server_manage`) summarizes disk headroom and retention:
 
 ```text
 free: age 2s 120.0 GB/500.0 GB  floor 1.0 GB  sweep: completed 12m 34s ago  pressure deletions: 3
 ```
 
-- `free:` shows the headroom status and age, then the data filesystem's
-  available and total bytes. `failed age 45s` marks a retained sample.
-  `awaiting measurement`, `not configured`, and `failed; unavailable` carry no
-  bytes.
-- `floor 1.0 GB` reads `pressure deletion off` when `min_free_disk_bytes` is 0.
-- `sweep:` shows the last sweep's outcome and age, or `none yet`.
-- `pressure deletions:` counts `disk_pressure` removals since process start.
+- `free:` shows headroom status, sample age, and available out of total bytes on the data filesystem. `failed age 45s` marks a retained sample. `awaiting measurement`, `not configured`, and `failed; unavailable` omit byte totals.
+- `floor` shows the configured `min_free_disk_bytes`, or `pressure deletion off` when set to `0`.
+- `sweep:` shows the outcome and age of the last retention sweep, or `none yet`.
+- `pressure deletions:` counts `disk_pressure` directory removals since `trawld` started.
 
-At 80 columns only the `free:` part and the floor fit. The sweep and the count
-appear from about 140 columns. The line never shows an environment's reach,
-because one environment's reach is not the answer for the installation. The
-**Dashboard** tab of the `trawl` terminal UI shows the same line to a key with
-`server_manage`.
+At 80 terminal columns, only `free:` and `floor` appear. The sweep outcome and deletion count appear starting around 140 columns. The line omits per-environment reach because no single environment represents the whole installation.
 
 ## Diagnose a 503 or 504 from a query
 
-`timeout_secs`, 30 seconds by default, starts one deadline right after
-authentication, and that deadline covers admission, queueing, and execution.
-Where it expires decides the status code. Five other 503s refuse a query
-whose answer could not be complete, that went over its resource budgets, or
-that found no preparation slot.
+`[server] timeout_secs` (30 seconds by default) starts a single deadline right after authentication covering admission, queueing, and execution. Where the deadline expires determines whether `trawld` returns 503 or 504. `trawld` also returns 503 when results would be incomplete, when query resource budgets are exhausted, or when preparation slots are full.
 
-| Symptom | Meaning | What to do |
+| Symptom | Meaning | Action |
 | --- | --- | --- |
-| 503 with `server at capacity: the query was not started` | The deadline expired before any database work started. Nothing ran, and query history has no row. | Read `pool_retained` and the `retained` list. Cancel retained work, or raise `max_concurrent_queries`. |
-| 504 with `query timed out` | The deadline expired after work started. The bind or scan can still hold its permit. | Find the id in `retained` and cancel it. |
-| `trawl_query_permits_retained` stays above zero | Finished requests still occupy the pool. | Cancel each retained id. |
-| 503 `corpus_recovering` | The corpus is unsettled after a restart or an interrupted rollup. Nothing ran. | Read `checks.corpus` in `/api/v1/health`. If it stays unsettled, follow [corpus unsettled](/operate/operational-alerts/#corpus-unsettled). |
-| 503 `query_resource_exhausted` | The query needed more spill or memory than the query database may use. The message is `query could not complete with the available query resources; narrow the time range or simplify the query`. There is no `Retry-After`. The `http_failure` event has `cause_kind=duckdb_resource_exhausted`. The server keeps serving. | Narrow the time range or simplify the query. If ordinary searches hit it, raise `[server] query_memory_limit` or `query_spill_max_bytes`, and the container memory limit with them. See [query scratch and budgets](/reference/configuration/#query-scratch-and-budgets). |
-| 503 `query_resource_exhausted` with `cause_kind=regex_budget_exhausted` or `regex_reservation_exhausted` | The query's regex work did not fit trawld's regex memory bounds. The message and the missing `Retry-After` are the same as above. The regex reservation is 1.25 GiB that every query and live stream shares. A live stream fills it with its patterns' compiled state for as long as it stays open. A batch query or export fills it with an RE2 allowance for each regex call DuckDB binds or runs, every copy included, on each query thread, until its work ends, even past its deadline. `regex_budget_exhausted`: the query needs more than one query may hold (32 MiB of compiled patterns, or 512 MiB of the reservation), so it fails the same way every time. `regex_reservation_exhausted`: others hold the reservation now. The server keeps serving. | There is no config key for these bounds. For `regex_budget_exhausted`, use fewer or simpler patterns, or split the query. For `regex_reservation_exhausted`, retry later, or close live streams you no longer need. Read `retained` for batch work that still holds an allowance past its deadline, and cancel it. See [query resource exhausted](/reference/api/#query-resource-exhausted). |
-| 503 `query_resource_exhausted` with `cause_kind=preparation_allowance_exhausted` | Every query preparation slot stayed in use until the deadline, so the query was never parsed. The message is `trawld is at its query preparation allowance; the query was not started; retry later with backoff`. There is no `Retry-After`. | Retry with backoff. Read `trawl_query_preparation_in_use` against `trawl_query_preparation_slots`. The allowance has no config key. If it stays full, look for clients that send many heavy queries at once. See [query resource exhausted](/reference/api/#query-resource-exhausted). |
-| 503 with `recent events could not be read for this query` | The hot buffer's snapshot could not be built, so the server refused the query rather than answer without the newest events. | Read the `http_failure` event's `cause_kind`, then the trawld journal for the I/O error. See [Trace a server failure](#trace-a-server-failure). |
+| 503 `server at capacity: the query was not started` | Deadline expired in the pool queue before execution started. No query history row is written. | Check `pool_retained` and `/api/v1/queries`. Cancel retained work or raise `max_concurrent_queries`. |
+| 504 `query timed out` | Deadline expired after execution began. The worker may still keep its permit. | Find the ID in `retained` from `/api/v1/queries` and cancel it. |
+| `trawl_query_permits_retained` stays above `0` | Finished or timed-out requests still occupy executor permits. | Cancel each retained query ID. |
+| 503 `corpus_recovering` | Corpus is unsettled after a restart or interrupted rollup. | Check `checks.corpus` in `/api/v1/health` and follow [Corpus unsettled](/operate/operational-alerts/#corpus-unsettled). |
+| 503 `query_resource_exhausted` (`cause_kind=duckdb_resource_exhausted`) | Query exceeded DuckDB memory or spill budget. No `Retry-After` header is sent. | Narrow the time range or simplify the query. Raise `query_memory_limit` or `query_spill_max_bytes` (plus container memory) if normal queries hit it. |
+| 503 `query_resource_exhausted` (`cause_kind=regex_budget_exhausted` or `regex_reservation_exhausted`) | Query exceeded per-query or shared regex memory bounds. No `Retry-After` header is sent. | Simplify or split patterns for `regex_budget_exhausted`. Retry later, close idle live streams, or cancel retained work for `regex_reservation_exhausted`. |
+| 503 `query_resource_exhausted` (`cause_kind=preparation_allowance_exhausted`) | All query preparation slots stayed busy until the deadline. No `Retry-After` header is sent. | Retry with backoff and check `trawl_query_preparation_in_use` against `trawl_query_preparation_slots` for bursts of heavy queries. |
+| 503 `recent events could not be read for this query` | `trawld` could not snapshot the hot buffer and rejected the query rather than omit recent events. | Inspect `cause_kind` on the `http_failure` event and check the `trawld` journal for I/O errors. |
 
-To cancel, send `DELETE /api/v1/queries/{id}` with `server_manage`, or with
-`query_cancel` when your key submitted the query. The response
-`{"cancelled":true,"query_id":N}` acknowledges the request without proving that
-the work stopped, and a repeated cancel changes nothing. trawld records a cancel
-that arrives during the bind and checks it again before execution. A bind
-already inside DuckDB cannot be interrupted, so its permit returns only when the
-bind returns.
+**Regex memory bounds.** All batch queries, exports, and live streams share a fixed 1.25 GiB regex memory reservation with no configuration key. Open live streams occupy part of that pool with their compiled patterns for as long as they stay connected. Batch queries and exports reserve RE2 memory per regex call per thread until the worker finishes (even past a request timeout). `regex_budget_exhausted` means one query requested more than the single-query ceiling (32 MiB of compiled patterns or 512 MiB of the shared reservation) and will fail identically on retry. `regex_reservation_exhausted` means concurrent work currently occupies the shared pool. See the [query API reference](/reference/api/query-ingest/) and [query scratch and budgets](/reference/configuration/#query-scratch-and-budgets).
+
+**Canceling queries.** Send `DELETE /api/v1/queries/{id}` using a key with `server_manage` (or `query_cancel` if the same key submitted the query). The response `{"cancelled":true,"query_id":N}` acknowledges the request, and repeated cancellations are harmless. If a query is already inside DuckDB's bind phase, DuckDB cannot interrupt the bind, so the permit returns only once bind finishes.
 
 ## Find the slow phase of a query
 
-Symptom: a query is slow or timed out, and you need to know where its time went.
+Use `query_timing` telemetry events to locate where a slow or timed-out query spent its time. `trawld` emits one `query_timing` event for every DSL query that reaches validation, including interactive queries, `from saved` queries, exports, captures, scheduled runs, manual runs, validation errors, and capacity rejections. Live tail and field sampling emit none.
 
-trawld writes one `query_timing` event for each DSL query that reaches its DSL
-check. That covers interactive queries, `from saved` queries, exports,
-captures, and scheduled and manual report runs, including the ones refused at
-the DSL check or for capacity. Live tail and field sampling write none. The
-event splits the query's time into phases. Each phase is an integer number of
-microseconds in a field named `query_<phase>_us`, such as `query_bind_us`.
-[Query timing](/architecture/reports-telemetry/#query-timing) lists the phases
-and the other fields.
+Each phase duration is an integer in microseconds named `query_<phase>_us` (such as `query_bind_us`). See [Query timing](/architecture/reports-telemetry/#query-timing) for the full phase list.
 
-1. Read the `X-Request-Id` header of the slow response, and find its timing
-   event.
+1. Read the `X-Request-Id` response header from the slow request and query its timing event:
 
    ```bash
    trawl -p "$TRAWL_PROFILE" query 'service=trawld _producer=trawld event_type=query_timing request_id=01K5EXAMPLE0000000000000000 last=24h | table _time, query_id, kind, outcome, timing_complete, query_observed_us, query_pool_wait_us, query_source_us, query_bind_us, query_execute_us, query_other_us'
    ```
 
-   If you know the query ID instead, from `/api/v1/queries` or an
-   `http_failure` event, filter on it. Keep the time bound, because query IDs
-   restart at 0 each time trawld starts.
+   If you have a `query_id` from `/api/v1/queries` or an `http_failure` event instead, filter on `query_id` with a tight time bound because query IDs reset to `0` on every `trawld` restart:
 
    ```bash
    trawl -p "$TRAWL_PROFILE" query 'service=trawld _producer=trawld event_type=query_timing query_id=4182 last=1h | table query_bind_us, query_execute_us, query_pool_wait_us'
    ```
 
-   A scheduled or manual run has no request. Its events carry `run_id`, the
-   `id` of its [report run](/reference/api/#report-runs), instead of
-   `request_id`.
+   Scheduled and manual report runs have no HTTP request and carry `run_id` (matching the [report run](/reference/api/reports/) ID) instead of `request_id`.
 
-2. Compare the phases. The largest one is where the query spent its time.
+2. Compare the phase durations to find the bottleneck:
 
-   - An absent field means the query never entered that phase. A query without
-     `from saved` has no `query_saved_lookup_us`, and only a capture has
-     `query_write_us`. `query_probe_us` is present when the query ran a
-     `timechart` or needed the
-     [input-column probe](/architecture/query-execution/#input-columns).
-   - A [captured result](/reference/api/#captured-results) that is refused
-     before it runs still writes its event. A bounds refusal has
-     `outcome=error` and `work_started=false`, with `query_dsl_check_us` and
-     no `query_pool_wait_us`. A refusal at the admission gates has
-     `outcome=capacity_refused` and `work_started=false`.
-   - A present `0` is a measurement: the phase ran for less than one
-     microsecond.
-   - `query_observed_us` is the whole window. It starts at the same instant as
-     the response's `execution.duration_ms`. An export has no
-     `execution.duration_ms`: its window starts before `dsl_check`, earlier
-     than `export_complete.duration_ms` starts, and runs through `render`.
-   - `query_other_us` is the observed time that no phase measured. On a
-     complete event, the present phases plus `query_other_us` add up exactly to
-     `query_observed_us`. A large `query_other_us` is a gap in trawld's
-     measurement, so report it.
-   - `duckdb_attempts` counts how many times DuckDB bound the main statement.
-     When it is more than 1, `fallback` says why: `hot_only`.
-     `query_bind_us` and `query_execute_us` add up every attempt.
+   - **Absent fields** mean the query never entered that phase (for example, `query_saved_lookup_us` appears only for `from saved`, `query_write_us` only for captures, and `query_probe_us` only for `timechart` or [input-column probes](/architecture/query-execution/#input-columns)).
+   - **A `0` value** is a real measurement of less than 1 microsecond.
+   - **`query_observed_us`** covers the full window from request entry (matching `execution.duration_ms` on standard queries, and starting before `dsl_check` through `render` on exports).
+   - **`query_other_us`** is unattributed time. On a complete event, the present phases plus `query_other_us` equal `query_observed_us`. Report a large `query_other_us` as a measurement gap.
+   - **`duckdb_attempts`** counts main-statement bind attempts. When it exceeds `1`, `fallback` reports `hot_only`, and `query_bind_us` and `query_execute_us` sum across all attempts.
+   - **Rejected captures** still write timing events: bounds rejections emit `outcome=error` and `work_started=false` with `query_dsl_check_us`, while admission-gate rejections emit `outcome=capacity_refused` and `work_started=false`.
 
-3. To see which phase is slow across many queries, aggregate the phases.
+3. Aggregate phases across queries to spot systemic slowdowns:
 
    ```bash
    trawl -p "$TRAWL_PROFILE" query 'service=trawld _producer=trawld event_type=query_timing outcome=success last=24h | stats count(), p95(query_observed_us), p95(query_pool_wait_us), p95(query_source_us), p95(query_hot_snapshot_us), p95(query_bind_us), p95(query_execute_us), p95(query_other_us) by kind'
    ```
 
-   A high `query_pool_wait_us` means queries waited for an executor permit.
-   See [Inspect capacity](#inspect-capacity). A high `query_bind_us` or
-   `query_execute_us` means DuckDB itself was slow for that query shape.
+   High `query_pool_wait_us` indicates executor pool contention (see [Inspect capacity](#inspect-capacity)). High `query_bind_us` or `query_execute_us` points to DuckDB cost for that query shape.
 
-`outcome` is `success`, `error`, `capacity_refused`, `timeout`, or `abandoned`.
-An `error` event carries `error_class`, never the error text. A
-`capacity_refused` event has `work_started=false` and no worker phase. It
-carries the wait that ran out: `query_pool_wait_us` or
-`query_publication_wait_us`, or `query_saved_lookup_us` when the deadline cut a
-`from saved` lookup before the pool was reached. It is the 503 in
-[Diagnose a 503 or 504 from a query](#diagnose-a-503-or-504-from-a-query).
-`abandoned` with `work_started=false` means the client went away before any
-work started, and nothing is left to report.
+The `outcome` field is `success`, `error`, `capacity_refused`, `timeout`, or `abandoned`. An `error` event records `error_class` without error text. A `capacity_refused` event has `work_started=false` and records whichever wait expired (`query_pool_wait_us`, `query_publication_wait_us`, or `query_saved_lookup_us`). `abandoned` with `work_started=false` means the client disconnected before work started.
 
 ### Join a timed-out query to its final totals
 
-When a query times out, or its client goes away while its work runs, trawld
-writes `query_timing` at once. It does not wait for the worker. That event
-carries `timing_complete=false`, and it is partial:
+When a query times out or its client disconnects while executing, `trawld` writes a partial `query_timing` event immediately with `timing_complete=false`:
 
-- It carries the phases that finished. The time of the unfinished iteration is
-  not booked. A phase with no earlier completed iteration has no
-  `query_<phase>_us` field. A phase that also ran to completion earlier keeps
-  those earlier iterations in its field. For example, on the second bind of a
-  `hot_only` fallback, `query_bind_us` holds the first bind only.
-- `active_query_phase` names the phase still running, and `active_elapsed_us`
-  says how long its current iteration had run.
-- `query_observed_us` equals the finished phases, plus `active_elapsed_us`,
-  plus `query_other_us`.
+- Completed phases are recorded, while the active unfinished iteration is not recorded. If a phase completed an earlier iteration (such as the first bind before a `hot_only` fallback), its field contains only the completed iteration.
+- `active_query_phase` identifies the running phase and `active_elapsed_us` reports how long its current iteration ran.
+- `query_observed_us` equals the finished phases plus `active_elapsed_us` plus `query_other_us`.
 
-When the worker finishes and returns its permit, trawld writes
-`query_permit_reclaimed` with the same `query_id`, and the same `request_id` or
-`run_id`. That event carries the worker's final phase totals,
-`duckdb_attempts`, `fallback`, and `physical_outcome`: `completed`, `failed`,
-`cancelled`, `panicked`, or `not_started`. A `not_started` reclaim follows a
-capacity refusal where trawld had handed the work to a worker, but the deadline
-expired before the work started. It carries no phases, because no work ran. A worker that never finishes writes no reclaim event.
+Once the worker finishes and releases its permit, `trawld` emits `query_permit_reclaimed` with the same `query_id` and `request_id` (or `run_id`), carrying the final phase totals, `duckdb_attempts`, `fallback`, and `physical_outcome` (`completed`, `failed`, `cancelled`, `panicked`, or `not_started`). A `not_started` reclaim occurs when a capacity rejection handed work to a worker just as its deadline expired, and it includes no phase timings. If the worker had already finished when the deadline fired, `trawld` emits one complete `query_timing` event with `outcome=timeout` and `timing_complete=true`, with no reclaim event.
 
-If the worker had already finished and released its permit when the deadline
-expired, no work is left running. trawld then writes one complete event with `outcome=timeout` and
-`timing_complete=true`, and no reclaim follows.
-
-Join the two events on `request_id`, or on `run_id` for a report run. A
-`query_id` alone can match a query from before a restart.
+Join both events on `request_id` (or `run_id`) rather than `query_id` alone:
 
 ```bash
 trawl -p "$TRAWL_PROFILE" query 'service=trawld _producer=trawld event_type=query_timing,query_permit_reclaimed request_id=01K5EXAMPLE0000000000000000 last=24h | table _time, event_type, query_id, outcome, timing_complete, active_query_phase, active_elapsed_us, physical_outcome, retained_ms, query_bind_us, query_execute_us'
 ```
 
-To see which phase timeouts stop in, count the partial events.
+To see which phase timeouts stall in across the server:
 
 ```bash
 trawl -p "$TRAWL_PROFILE" query 'service=trawld _producer=trawld event_type=query_timing timing_complete=false last=24h | stats count() by outcome, active_query_phase'
 ```
 
-Timing events are best-effort telemetry. When the telemetry buffer is full,
-trawld drops them and counts the loss in
-`trawl_telemetry_events_dropped_total`. A missing `query_timing` event does not
-prove that the query did not run.
+Timing events are best-effort telemetry. If the telemetry buffer fills, `trawld` drops them and increments `trawl_telemetry_events_dropped_total`, so a missing `query_timing` event does not prove a query did not run.
 
 ## Trace a server failure
 
-Symptom: a client received a 5xx, and you need to know which request failed,
-where, and why.
+Every HTTP 5xx response from `trawld` (including `/api/v1/health`) emits one `http_failure` event. It logs explicit structured fields without raw request paths, user agents, or error text so generated SQL, event values, and query DSL stay out of shared telemetry.
 
-Every 5xx that trawld returns, `/api/v1/health` included, emits one event with
-`event_type=http_failure`. The event names its request with explicit fields. It
-does not inherit them from the request span, so it never carries the raw path or
-the user agent. It never carries error text either, because that text can hold
-generated SQL, event values, and the caller's DSL.
-
-| Field | Value |
+| Field | Description |
 | --- | --- |
-| `request_id` | The ULID that the response returned in its `X-Request-Id` header. |
-| `method` | A standard HTTP method name, or `OTHER`. |
-| `route` | The matched route template, such as `/api/v1/query`. `<unmatched>` when no route matched. Never the raw path. |
-| `status` | The status code sent. |
-| `latency_ms` | Time from the start of the request to the response. |
-| `stage` | How far the request got. See the next table. |
-| `reached` | On `stage=unrecorded` only: `pre_admission`, `admitted`, or `handler`, the last point the request passed. |
-| `error_class` | The server's closed error class. `panic` for a caught panic, `unknown` when nothing was recorded. |
-| `cause_kind` | A closed kind taken from the typed error beneath the class: an I/O error kind such as `io_storage_full`, a DuckDB kind such as `duckdb_failure` or `duckdb_resource_exhausted` (a query over its spill or memory budget), `regex_budget_exhausted` or `regex_reservation_exhausted` (a query over a regex memory bound), `engine_sample_failed` (a health request that answered 503 because the engine sample read `error`), a Postgres kind such as `pg_pool_timed_out`, `auth_worker`, `hot_buffer_full` for an ingest request that the hot buffer had no room for, `request_limit_reached` for a request that trawld refused because its [request limit](/reference/configuration/#the-request-limit) was full, or `restart_backlog` or `rollup_pending` for a read refused as `corpus_recovering`. `unknown` when a server fault kept no typed source: an `internal` error or a `service_unavailable` other than a capacity refusal, including the 500 and 503 that the authentication layer answers, such as the auth backend being down. `none` when the class is the whole cause, as for `timeout`, `panic`, or a capacity refusal, and when nothing was recorded. |
-| `query_id` | Present when the request allocated a query ID. |
-| `key_id` | Present when a rate limiter metered the request. Names the key it metered. |
-| `peer_addr` | Present when no rate limiter metered the request. The client address, the only lead when no key is known. |
+| `request_id` | ULID returned in the response's `X-Request-Id` header. |
+| `method` | Standard HTTP method name, or `OTHER`. |
+| `route` | Matched route template (such as `/api/v1/query`), or `<unmatched>`. Never the raw path. |
+| `status` | HTTP status code returned. |
+| `latency_ms` | Elapsed request duration in milliseconds. |
+| `stage` | Request stage reached: `pre_admission`, `admitted`, `handler_error`, `panicked`, or `unrecorded`. |
+| `reached` | Present only when `stage=unrecorded`: `pre_admission`, `admitted`, or `handler`. |
+| `error_class` | Closed server error class (`panic` for a caught panic, `unknown` if unrecorded). |
+| `cause_kind` | Closed typed cause beneath `error_class` (see categories below), `unknown`, or `none`. |
+| `query_id` | Query ID, if the request allocated one. |
+| `key_id` | Rate-limited API key ID, if metered. |
+| `peer_addr` | Client IP address, present only when the request was not metered by a rate limiter. |
+
+Common `cause_kind` values group by subsystem:
+
+- **I/O and storage.** OS error kinds such as `io_storage_full` or `io_permission_denied`.
+- **Query engine.** `duckdb_failure`, `duckdb_resource_exhausted`, `regex_budget_exhausted`, `regex_reservation_exhausted`, `preparation_allowance_exhausted`, and `engine_sample_failed`.
+- **Database and auth.** PostgreSQL pool kinds such as `pg_pool_timed_out`, plus `auth_worker`.
+- **Admission and recovery.** `hot_buffer_full`, `request_limit_reached`, `restart_backlog`, and `rollup_pending`.
+- **Fallback values.** `unknown` when a server fault kept no typed source (such as an `internal` error or an auth-layer 500 or 503). `none` when `error_class` is the full cause (`timeout`, `panic`, capacity rejection, or unrecorded).
+
+The `stage` field narrows where the failure happened:
 
 | `stage` | Meaning |
 | --- | --- |
-| `pre_admission` | The request failed before any rate limiter admitted it, for example with the auth backend down or with trawld at its request limit. |
-| `admitted` | The request failed after the rate limiter admitted it, before the handler. |
-| `handler_error` | The handler returned a typed error. |
-| `panicked` | trawld caught a panic while it served the request. |
-| `unrecorded` | The response is a 5xx, but its producer recorded no failure. `reached` points at that producer. |
+| `pre_admission` | Failed before rate limiting (for example, auth database down or request limit reached). |
+| `admitted` | Failed after rate limiting, before reaching the handler. |
+| `handler_error` | The route handler returned a typed error. |
+| `panicked` | `trawld` caught a panic while serving the request. |
+| `unrecorded` | Returned a 5xx without recording a failure. Check `reached` to locate the bug. |
 
-A 503 or 504 logs at WARN, because both are expected pressure outcomes. See
-[Diagnose a 503 or 504 from a query](#diagnose-a-503-or-504-from-a-query).
-Every other 5xx logs at ERROR.
+HTTP 503 and 504 responses log at `WARN` because both are expected load outcomes. All other 5xx responses log at `ERROR`.
 
-A request that trawld refuses at its [request limit](/reference/configuration/#the-request-limit)
-leaves one failure event with `error_class=service_unavailable`,
-`cause_kind=request_limit_reached`, and `stage=pre_admission`. It logs at WARN
-and is unmetered, so it shares the cap of 60 events per minute below. The cap
-covers all three allowances, so a flood hides most refusals from the failure
-log. Count them with the counter instead:
-`trawl_http_requests_refused_total{allowance="regular"}`,
-`trawl_http_requests_refused_total{allowance="probe"}`, and
-`trawl_http_requests_refused_total{allowance="control"}` on `/metrics`.
-`trawl_http_requests_in_progress{allowance}` shows the load now.
-The label `allowance` is `regular`, `probe`, or `control`.
-`trawl_http_request_allowance{allowance}` reports the size of each count: the
-configured value for `regular`, and 3 and 4 for the fixed `probe` and
-`control` allowances.
+### Trace a request by ID
 
-The probe allowance serves `GET` and `HEAD` on `/api/v1/health` and
-`/metrics`. The chart's probes, a scrape, a doctor
-run and a browser health read all use it. The control allowance serves query
-list and cancel. A rising `probe` counter means health or `/metrics` requests
-arrived faster than they ended. A rising `control` counter with `401` answers
-in the same window points at junk tokens. trawld cannot tell them from valid
-ones before the key check, so the control allowance holds them for that whole
-check. List and cancel are not promised during such a flood. Block the source
-at the network. Any caller who can reach the listener can also fill the probe
-allowance, and no network policy can fence health alone, because health shares
-the API port.
-
-To trace one failure:
-
-1. Read the `X-Request-Id` header of the failed response, or ask the client
-   for it.
-2. Find the failure event and the events logged inside the same request.
+1. Read the `X-Request-Id` header from the failed response.
+2. Query the `http_failure` event and sibling request events:
 
    ```bash
    trawl -p "$TRAWL_PROFILE" query 'service=trawld _producer=trawld request_id=01K5EXAMPLE0000000000000000 last=24h | table _time, event_type, _severity, route, stage, reached, error_class, cause_kind, query_id'
    ```
 
-3. If the failure event carries a `query_id`, find the query lifecycle events
-   for that ID. `query_failed` names the query ID and its own `error_class`.
+3. If `query_id` is present, inspect the query lifecycle events (`query_failed` includes `query_id` and `error_class`):
 
    ```bash
    trawl -p "$TRAWL_PROFILE" query 'service=trawld _producer=trawld query_id=4182 last=24h | table _time, event_type, _severity, error_class, duration_ms'
    ```
 
-4. For a failure with `stage=unrecorded`, read `reached`. The producer that
-   sent the 5xx without recording why sits after that point, and that
-   producer is the bug to report.
+4. If `stage=unrecorded`, report a bug noting the `route`, `status`, and `reached` value.
 
-Not every failure event persists:
+### Request-limit rejections and unmetered caps
 
-- A metered failure event has no rate cap of its own. The per-key rate limiter
-  already bounds how many of them one client can cause. Like every
-  self-telemetry event, it persists only if the log filter keeps it and the
-  telemetry buffer budget has room for it.
-- An unmetered 5xx persists under one process-wide cap of 60 events per
-  minute. The cap is fixed in code and has no setting. Past the cap, the event
-  goes to stdout only, and `trawl_telemetry_events_dropped_total` counts it under
-  `reason="unmetered_cap"`. The `telemetry_dropped` event in stored telemetry
-  reports the same count as `dropped_events_unmetered_cap`. When that is its
-  only loss, at most one such event is stored per minute, and it reports every
-  drop since the previous one.
-- An unmetered 401, 403, or TLS rejection never persists. See
-  [Find authentication failures](#find-authentication-failures).
+Requests rejected at `[server]`'s [request limit](/reference/configuration/#the-request-limit) emit `http_failure` at `WARN` with `error_class=service_unavailable`, `cause_kind=request_limit_reached`, and `stage=pre_admission`. Because they are unmetered, they share a fixed process-wide telemetry persistence cap of 60 events per minute. Excess events write to stdout only and increment `trawl_telemetry_events_dropped_total{reason="unmetered_cap"}` (and emit at most one `telemetry_dropped` summary per minute with `dropped_events_unmetered_cap`).
 
-A panic also produces one ERROR event with `event_type=panic` on the target
-`trawl_server::panic`. It carries the source `file`, `line`, `column`, and the
-`thread` name, never the panic message. It goes to stdout, and to `log_file`
-when file logging is active. It never persists. The failure event of the caught request is the stored
-record, with `stage=panicked`.
+During a flood, count rejections with Prometheus metrics rather than logs:
 
-trawld runs its terminal monitor when stdout is a terminal and you start it
-without `--no-monitor`. The monitor owns stdout, so stdout carries no log
-lines. If trawld also writes no `log_file`, nothing records the panic event.
-Nothing records it either when `RUST_LOG` filters out the
-`trawl_server::panic` target, for example `RUST_LOG=trawld=debug`. In either
-case trawld also writes one line to stderr, with the location and no message:
+- `trawl_http_requests_refused_total{allowance}` counts rejections across `regular`, `probe`, and `control` allowances.
+- `trawl_http_requests_in_progress{allowance}` shows current concurrency, and `trawl_http_request_allowance{allowance}` reports each limit (configured value for `regular`, fixed at `3` for `probe` and `4` for `control`).
+
+The `probe` allowance serves `GET` and `HEAD` on `/api/v1/health` and `/metrics`. The `control` allowance serves query listing and cancellation. A rising `control` rejection counter alongside `401` responses indicates invalid-token floods occupying the control allowance during key verification. Block offending clients at the network layer. `/api/v1/health` shares the API listener port, so network policies cannot isolate health traffic from API traffic on that port.
+
+### Panic diagnostics
+
+A caught panic emits one `ERROR` log line with `event_type=panic` on target `trawl_server::panic`, reporting `file`, `line`, `column`, and `thread` without the panic message. This event writes to stdout (and `log_file` when enabled) and never enters stored telemetry. The request's `http_failure` event with `stage=panicked` is the stored record.
+
+If `trawld` runs with its interactive terminal monitor enabled (stdout attached to a terminal without `--no-monitor`) or if `RUST_LOG` filters out `trawl_server::panic`, `trawld` still writes one summary line to stderr:
 
 ```text
 trawld: panicked at FILE:LINE:COLUMN on thread 'NAME'
@@ -601,147 +365,94 @@ trawld: panicked at FILE:LINE:COLUMN on thread 'NAME'
 
 ## Restore missing log lines
 
-Symptom: expected `trawl_server` or `fleet_auth` lines are absent from the
-journal or from stored telemetry.
+If expected `trawl_server` or `fleet_auth` log lines are missing from the journal or stored telemetry:
 
-Check:
-
-1. Look for a parse warning.
+1. Check for a `RUST_LOG` parse warning:
 
    ```bash
    journalctl -u trawld | grep config_warning
    ```
 
-   `RUST_LOG is set but could not be parsed` means trawld ignored the value and
-   used its default. It does not log the raw value.
+   `RUST_LOG is set but could not be parsed` means `trawld` ignored the variable and fell back to its default without logging the invalid string.
 
-2. Compare the current `RUST_LOG` against the default:
+2. Compare your `RUST_LOG` value against `trawld`'s default filter:
 
    ```text
    trawl_server=info,trawld=info,fleet_auth=info,auth.backend=info,storage.backend=info,preauth.transport=info
    ```
 
-Fix: set a valid `RUST_LOG` that keeps these six targets, then restart trawld.
-On Debian the variable lives in `/etc/default/trawld`. On Helm it is `logLevel`.
-The same filter feeds stdout and
-[`internal_telemetry`](/reference/configuration/#ingest).
+Set a valid `RUST_LOG` that retains all six targets, then restart `trawld` (edit `/etc/default/trawld` on Debian or `logLevel` in Helm values). The same filter controls both stdout and [`internal_telemetry`](/reference/configuration/#ingest).
 
-| Target | Diagnostics |
+| Target | Scope |
 | --- | --- |
-| `trawl_server` | Handlers, ingestion, and compaction |
+| `trawl_server` | HTTP handlers, ingestion, and compaction |
 | `trawld` | Startup, configuration warnings, and task panics |
 | `fleet_auth` | Authentication middleware |
-| `auth.backend` | Authentication database failures |
-| `storage.backend` | App-state database failures |
-| `preauth.transport` | TLS handshakes and connection failures |
+| `auth.backend` | Fleet keystore failures |
+| `storage.backend` | App-state store failures |
+| `preauth.transport` | TLS handshakes and connection errors |
 
-A global `info` filter also enables dependency logs.
+Setting a bare global `info` filter also enables verbose dependency logs.
 
-The browser proxy reads its own `RUST_LOG`. Its default is
-`trawl_web=info,fleet_auth=info`, set in `/etc/default/trawl-web` on Debian and
-`web.logLevel` on Helm. A filter copied from trawld omits `trawl_web` and
-silences the proxy's session, origin, and upstream diagnostics.
+`trawl-web` uses its own `RUST_LOG` defaulting to `trawl_web=info,fleet_auth=info` (`/etc/default/trawl-web` on Debian, `web.logLevel` on Helm). Copying `trawld`'s filter to `trawl-web` omits `trawl_web` and silences proxy session, origin, and upstream diagnostics.
 
-A configuration-file failure happens before tracing starts. It appears on
-stderr with the resolved config path and never in stored telemetry.
+Configuration-file parse errors happen before tracing initializes. They print directly to stderr with the resolved config path and never enter stored telemetry.
 
 ## Read the error text of a failure
 
-Every key with the `query` permission can read stored telemetry. So an event
-at INFO or above never carries the text of an error that trawl did not write,
-such as a driver message or an operating-system error with its path. It names
-the failure by its closed `cause_kind`, for example `io_permission_denied` or
-`io_storage_full`, and by `error_class` when the failure is a server error.
-`unknown` means that the code kept no typed cause. The text goes to a DEBUG
-event with the same `event_type` and target.
+Every API key with `trawl:query` can query stored telemetry. To avoid exposing OS paths, driver messages, or raw SQL to all query readers, events at `INFO` and above omit third-party error text and report only the closed `cause_kind` (such as `io_permission_denied` or `io_storage_full`) and `error_class`.
 
-To read that text, raise the event's own target to `debug` in `RUST_LOG`,
-restart trawld, and wait for the failure to recur. Each line names its target.
-Most events are on `trawl_server`, so add `trawl_server=debug`. Startup and
-boot events are on `trawld`, and app-state database failures are on
-`storage.backend`. The same filter feeds
-[`internal_telemetry`](/reference/configuration/#ingest), so while it is set,
-every key with `query` can read the text in `service=trawld`. Restore the
-default filter when you are done.
+Full error text is logged at `DEBUG` on the same `event_type` and target. To capture it:
+
+1. Raise the target to `debug` in `RUST_LOG` (most events use `trawl_server=debug`, startup events use `trawld=debug`, and app-state store errors use `storage.backend=debug`).
+2. Restart `trawld` and wait for the error to recur.
+3. Restore the default `RUST_LOG` filter when done.
+
+:::caution
+Because `RUST_LOG` feeds both stdout and [`internal_telemetry`](/reference/configuration/#ingest), every key with `trawl:query` can read `DEBUG` error text in `service=trawld` while `debug` logging is active.
+:::
 
 ## Find authentication failures
 
-Symptom: a client reports 401 or 403, and a query for `service=trawld _producer=trawld`
-shows no rejection event.
+If a client receives HTTP 401 or 403 and `service=trawld _producer=trawld` shows no matching event, check stdout (the systemd journal or `kubectl logs`) or Prometheus instead. Events from `fleet_auth`, `auth.backend`, `preauth.transport`, `trawl_server::policy::unmetered`, `trawl_server::panic`, and child targets beneath `trawl_server::transport::failure::unmetered` never enter stored telemetry regardless of `RUST_LOG`. Only the exact `trawl_server::transport::failure::unmetered` target persists under the 60-event-per-minute cap.
 
-Check: events from the targets `fleet_auth`, `auth.backend`,
-`preauth.transport`, `trawl_server::policy::unmetered`, and
-`trawl_server::panic` never enter stored telemetry, whatever `RUST_LOG` says.
-Targets beneath `trawl_server::transport::failure::unmetered` never enter
-stored telemetry either. That exact target is the one exception. It persists
-under a cap, as [Trace a server failure](#trace-a-server-failure) describes.
-The excluded events print to stdout, and to `log_file`
-when file logging is configured and either `[ingest] enabled` or
-`internal_telemetry` is false. With both enabled, `log_file` is not opened.
-Read these events in the daemon output, or read
-`trawl_auth_failures_total` on `/metrics`. Its `reason` label has five values.
+These stdout-only events also write to `log_file` if `log_file` is configured and either `[ingest] enabled` or `internal_telemetry` is `false`. When both are enabled, `trawld` does not open `log_file`.
+
+For aggregate counts, read `trawl_auth_failures_total{reason}` on `/metrics`:
 
 | `reason` | Meaning | Fix |
 | --- | --- | --- |
-| `unauthorized` | The bearer token is missing, invalid, or revoked. The client sees 401. | Issue a key or re-enable the key. |
-| `no_trawl_grant` | The key is valid but holds no Trawl permission. The client sees 403. | Grant a Trawl role to the key. |
-| `forbidden` | The key lacks the permission the route needs. The client sees 403. | Grant the route permission. |
-| `backend_unavailable` | The auth database did not answer. | See `auth_db` under [Read the checks](#read-the-checks). |
-| `internal` | The middleware failed. | Read the trawld journal. |
+| `unauthorized` | Bearer token missing, invalid, or revoked (HTTP 401). | Issue or update the client key. |
+| `no_trawl_grant` | Key is valid but has no Trawl permissions (HTTP 403). | Assign a Trawl role to the key. |
+| `forbidden` | Key lacks the permission required by the route (HTTP 403). | Grant the required permission. |
+| `backend_unavailable` | Fleet keystore probe failed. | Check `auth_db` under [Read the checks](#read-the-checks). |
+| `internal` | Authentication middleware error. | Inspect the `trawld` journal. |
 
-The metric carries no key name and no request path. Ship the stdout stream
-through your log pipeline when you need those details.
+`trawl_auth_failures_total` omits key names and request paths. Ship `trawld`'s stdout stream through your collector when you need those fields.
 
-trawld and `trawl-web` colour their stdout lines only on a terminal, and never
-when `NO_COLOR` is set, so the journal and `kubectl logs` hold plain text. When
-a collector ships the trawld journal back into the same Trawl, as the
-[Debian Vector configuration](/getting-started/vector-integration/) does, each
-line that stored telemetry also keeps arrives twice: once with
-`_producer=trawld` and once with `_producer=http`. Query
-`service=trawld _producer=trawld` for stored telemetry, and
-`service=trawld _producer=http` for the stdout-only events above.
-
-The copy with `_producer=http` duplicates stored telemetry, including one
-`ingest_complete` line for each ingest request. Do not drop all of trawld's
-stdout to remove the duplicates, because some diagnostics reach stdout only.
+`trawld` and `trawl-web` color stdout only on interactive terminals (and never when `NO_COLOR` is set), so journald and `kubectl logs` receive plain text. When Vector ships the `trawld` journal back into the same Trawl server (as in [Vector on Linux](/getting-started/vector-integration/)), telemetry events appear twice: once as `_producer=trawld` and once as `_producer=http`. Filter on `service=trawld _producer=trawld` for structured telemetry and `service=trawld _producer=http` for stdout-only auth and transport diagnostics. Do not drop `trawld`'s stdout completely just to remove duplicates, or you will lose stdout-only diagnostics.
 
 ## Enable the query debug log
 
-Use this log when you need the raw DSL, the generated SQL with its parameter
-values, the source paths, and sample rows for one query. Each entry names the
-authenticated identity. The file can expose more than the event corpus.
+Enable the query debug log when you need raw DSL, generated SQL with bound parameter values, source paths, and sample rows for a query. Each entry includes the authenticated identity and can expose more data than the event corpus.
 
-1. Set `server.query_log` in `trawld.toml`, or `TRAWL_QUERY_LOG`, or pass
-   `--query-log` to trawld. Point it at a directory only trawld can write, such
-   as `/var/lib/trawl`.
-2. Restart trawld. The journal shows one `query_log_enabled` warning that names
-   the path.
-3. Tail the file.
+1. Set `[server] query_log` in `trawld.toml`, set `TRAWL_QUERY_LOG`, or pass `--query-log` pointing inside a directory writable only by `trawld` (such as `/var/lib/trawl`).
+2. Restart `trawld` and confirm the `query_log_enabled` warning in the journal.
+3. Tail the JSON log:
 
    ```bash
    tail -f /var/lib/trawl/query-debug.log | jq
    ```
 
-trawld creates the file with mode `0600`, tightens an existing looser file, and
-refuses a symlink at the path. At `server.query_log_max_bytes`, 100 MiB by
-default, it renames the file to `<path>.1` and starts a new one. One rollover
-file is kept. `0` disables rollover.
+`trawld` creates the file with mode `0600`, tightens looser existing files, and rejects symlinks at that path. When the file reaches `[server] query_log_max_bytes` (100 MiB by default, or `0` to disable rotation), `trawld` renames it to `<path>.1` and opens a fresh file, retaining one rolled-over file.
 
 ## Remove the query debug log
 
-1. Unset `server.query_log`, `TRAWL_QUERY_LOG`, and `--query-log`.
-2. Stop trawld.
-3. Delete the log and its `.1` sibling.
-4. Start trawld.
+1. Unset `[server] query_log`, `TRAWL_QUERY_LOG`, and `--query-log`.
+2. Stop `trawld`.
+3. Delete the active log file and its `.1` rollover file.
+4. Start `trawld`.
 
-Do not delete the active file while trawld runs. trawld keeps writing to the
-unlinked inode, the space is not reclaimed, and the next rollover rename fails.
-After a failed rename trawld retries after another `query_log_max_bytes` of
-output, with one warning per attempt. If a rename succeeds but the reopen fails,
-trawld undoes the rename. If the undo also fails, trawld closes the log until
-restart.
+Do not delete the active file while `trawld` is running. Deleting it leaves `trawld` writing to an unlinked inode without freeing disk space and causes the next rollover rename to fail. After a failed rename, `trawld` retries once another `query_log_max_bytes` has been written, logging one warning per attempt. If a rename succeeds but opening the new file fails, `trawld` reverses the rename. If reversing also fails, `trawld` closes the query log until restart.
 
-Default telemetry for queries, exports, and streams carries `query_id`,
-`query_len`, the actor, the outcome, timing, and `error_class`, never raw query
-text. Raw text is in query history, in this log, and in the DEBUG events
-`query_text` and `query_error_text`.
+Default telemetry for queries, exports, and streams records `query_id`, `query_len`, actor, outcome, timing, and `error_class`, never raw DSL. Raw query text appears only in query history, this debug log, and the `DEBUG` events `query_text` and `query_error_text`.

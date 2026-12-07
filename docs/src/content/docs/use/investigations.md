@@ -1,103 +1,68 @@
 ---
-title: Work an investigation from the browser
-description: Follow an agent's investigation from your phone, keep a row as evidence, send a search into it, and close it.
+title: Work an investigation in the browser
+description: Follow an agent's investigation in the browser, keep rows as evidence, send your own searches, and close or reopen it.
 ---
 
-An agent such as Claude works a question in an
-[investigation](/reference/api/#investigations) through
-[`trawl mcp`](/use/agents/). Each search it attaches is a step, and its rows
-are kept as evidence. The board in the browser shows that work while it
-happens, and lets you add to it under your own key. The agent reads what you
-add in its next attached result.
+When an AI agent such as Claude investigates a question through [`trawl mcp`](/use/agents/), it records its work in a server-side [investigation](/reference/api/investigations/). Each search or correlation read the agent attaches becomes a step, and its captured rows stay stored as evidence.
 
-You need a browser sign-in on the same server, with a key of its own. To
-follow and read, the key needs `query`, `schema_read`, and
-`investigation_read`. To keep rows, send searches, and close the
-investigation, it also needs `investigation_write`.
-[Create a key for an agent](/operate/access/#create-a-key-for-an-agent) has
-a reader role and a writer role for a person. Without `investigation_write`, the controls on this
-page are absent and the rest works the same.
+You can follow that investigation live in the browser (on desktop or mobile) and contribute findings under your own API key. Any rows you keep or searches you send appear in the agent's next attached tool response.
+
+Sign in to the browser UI on the same server with your own key:
+
+- Following and reading an investigation requires `query`, `schema_read`, and `investigation_read`.
+- Keeping rows, sending searches, and closing or reopening an investigation also requires `investigation_write`.
+
+See [Create a key for an agent](/operate/access/#create-a-key-for-an-agent) for ready-to-use reader and writer roles. Without `investigation_write`, write controls stay hidden while every read feature works normally.
 
 ## Follow an agent's investigation
 
-1. Open the link from the agent's answer, or open **Investigations** in the
-   sidebar and select the investigation. Open ones are listed first.
-2. Read the top of the board: the question and scope, then
-   **Latest finding**, then **Activity**.
-3. Leave the tab open. Expect **Live** in the header, and **checked** with a
-   time that advances every few seconds.
+1. Open the investigation link from the agent's reply, or select **Investigations** in the sidebar and choose the investigation (open ones appear first).
+2. Read the board from top to bottom: the question and scope, **Latest finding**, and **Activity**.
+3. Leave the tab open to watch progress arrive. The header shows **Live** and updates the **checked** timestamp every few seconds.
 
-New entries appear within a few seconds while the tab is visible, and what you
-are reading stays where it is on screen. When you switch away from the tab,
-the board reads nothing and shows **Paused**. When you switch back, it reads
-at once. **Retrying** means a check failed. The board keeps what it shows and
-tries again.
+New entries appear automatically while the tab is visible, and the board adjusts scroll position so the section you are reading never jumps. When you switch away from the tab, polling pauses and the header shows **Paused** until you return. If a poll fails, the header switches to **Retrying** while keeping the loaded board intact.
 
-To see what a step ran, open it under **Steps**. To see the rows it captured,
-select **View rows**.
+Expand any item under **Steps** to see the exact query it ran, or select **View rows** to inspect the rows it captured.
 
-## Look at the evidence
+## Inspect captured evidence
 
-1. Under **Findings**, find the row a finding cites, and select
-   **Open result**. Under **Steps**, select **View rows** instead.
-2. Read the rows in the viewer. A cited row opens at its page, marked.
-3. To run the same search over the current data, select **Open in Search**
-   below the rows.
+1. Under **Findings**, select **Open result** on any cited row to jump straight to that row in the evidence viewer, or select **View rows** on a step under **Steps**.
+2. Browse the stored rows in the viewer drawer. When opened from a citation, the viewer jumps to the matching page and highlights the cited row.
+3. Select **Open in Search** below the table if you want to re-run that query against current logs.
 
-The viewer shows the rows as the agent captured them, even after the source
-logs have left retention. Search runs the query again, so its rows can differ.
-A result that reads **Pruned** has lost its rows to the evidence retention
-clock. The finding still cites them.
+The evidence viewer displays the exact rows captured when the step ran, even if the underlying logs have aged out of corpus retention. Re-running the query in **Search** reads live corpus data, so its rows can differ. Once the evidence retention window expires, the viewer shows **Pruned** instead of the rows, though findings keep their citations.
 
-## Keep a row
+## Keep a row as evidence
 
-1. In the viewer, select **Keep row N** on the row.
-2. Enter a reason the agent can act on, such as
-   `this is the first 502 after the deploy`. The limit is 1024 bytes.
-3. Press Enter. Expect `Kept row N. The board shows it in the activity.`
+1. Open a step's rows in the evidence viewer and select **Keep row N** on the row you want to flag.
+2. Enter a concise, actionable reason for the agent, such as `this is the first 502 after the deploy` (up to 1024 bytes).
+3. Press Enter. A confirmation message reads `Kept row N. The board shows it in the activity.`
 
-The keep appears in **Activity** under your key's name. The agent sees it in
-the result of its next attached call. If the viewer says the outcome is
-unknown, select **Refresh the board** and look for the keep in **Activity**
-before you keep the row again.
+Your keep appears in **Activity** attributed to your API key, and the agent sees it on its next attached call. If a network drop leaves the outcome unknown, select **Refresh the board** and check **Activity** before submitting the keep again.
 
 ## Send a search to the investigation
 
-Send a search when you found something the agent did not look at.
+Send a search from **Search** whenever you uncover relevant logs the agent has not examined yet.
 
-1. Open Search, run the query, and check the rows.
+1. Run your query in **Search** and verify the returned rows.
 2. Select **Send to investigation** beside **Export**.
-3. Choose the investigation. The dialog has no default choice.
-4. Optionally, enter a purpose, such as `errors on the other node`.
-5. Send.
+3. Pick the open investigation from the list (nothing is selected by default).
+4. Optionally add a short **Purpose**, such as `errors on the other node`.
+5. Submit the dialog.
 
-If the range moves, such as **15m**, the dialog offers to pin it to the
-instant your search started on the server. Select **Pin and re-run**. Search runs again
-over that fixed range, and the dialog sends that search once the run is
-accepted, so the rows on screen are the rows sent. A fixed range sends at
-once.
+How the dialog handles your **Date range** depends on whether the window is fixed:
 
-If the query sets its own moving range, such as `last=1h`, the dialog sends
-nothing. Remove the time clause from the query, pick the range in the range
-control, run the search, and send it again. A range longer than one capture
-may cover, 7 days by default, is not sent either: pick a shorter range.
+- **Fixed absolute range.** The dialog captures and sends the search immediately.
+- **Moving preset (such as `15m`) or range ending at `now`.** Select **Pin and re-run** to lock the window to the server's **Started** timestamp, re-run the snapshot over that exact range, and attach those rows once accepted.
+- **Moving time clause in the query text (such as `last=1h`).** The dialog cannot pin a clause inside query text. Remove the clause from the editor, pick a window in **Date range**, re-run the search, and send it again.
+- **Range exceeding the capture span limit (7 days by default).** Shorten the **Date range** and re-run before sending.
 
-Expect a toast that names the new step, such as **Step 7 in Disk pressure on
-node-2**, with an **Open the board** link. The search is a new step
-under your key, and its rows are kept evidence. The control is absent in live
-mode and for a search that reads `from saved`.
+When `trawld` accepts the capture, a toast reports the new step (such as **Step 7 in Disk pressure on node-2**) with an **Open the board** link. The search attaches under your key with its rows stored as evidence. **Send to investigation** is unavailable in live tail mode and on queries reading `from saved`.
 
-## Close the investigation
+## Close or reopen the investigation
 
-Close the investigation when the question has its answer.
+When you finish investigating, select **Close** beside the status badge in the board header. The board confirms `You closed the investigation.` and switches the status to **Closed**.
 
-1. In the board's header, select **Close** beside the status.
-2. Expect `You closed the investigation.` and the status **Closed**.
+A closed investigation rejects new steps, keeps, findings, and notes. Select **Reopen** if you need to resume work. If a teammate or agent updated the investigation right before you clicked, the board makes no change, reloads the latest state, and lets you confirm the current status before acting again.
 
-A closed investigation takes no new steps, keeps, findings, or notes.
-**Reopen** opens it again. If someone changed the investigation first, the
-board says nothing changed and reads it again. Check the status, then press
-the control again if you still mean to.
-
-The [web UI reference](/reference/web-ui/#investigations) describes every
-control and state.
+See the [Web UI reference](/reference/web-ui/#investigations) for every board control, polling state, and error notice.

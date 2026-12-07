@@ -32,36 +32,44 @@ use trawl_server::ingest::envelope::{RejectReason, RepairCode};
 use trawl_server::investigations::service::{ACTIVITY_LIMIT, READ_DEFAULT_LIMIT, READ_MAX_LIMIT};
 use trawl_server::results::service::GoneReason;
 
-const API: &str = include_str!("../../../docs/src/content/docs/reference/api.md");
+const API_PAGES: &[&str] = &[
+    include_str!("../../../docs/src/content/docs/reference/api/index.md"),
+    include_str!("../../../docs/src/content/docs/reference/api/query-ingest.md"),
+    include_str!("../../../docs/src/content/docs/reference/api/captures.md"),
+    include_str!("../../../docs/src/content/docs/reference/api/investigations.md"),
+    include_str!("../../../docs/src/content/docs/reference/api/schema.md"),
+    include_str!("../../../docs/src/content/docs/reference/api/reports.md"),
+    include_str!("../../../docs/src/content/docs/reference/api/operations.md"),
+];
+
+fn extract_heading(level: &str, heading: &str, kind: &str) -> &'static str {
+    let marker = format!("\n{level} {heading}\n");
+    let mut matches = API_PAGES.iter().filter_map(|page| {
+        let start = page.find(&marker)? + marker.len();
+        let rest = &page[start..];
+        let end = ["\n## ", "\n### "]
+            .iter()
+            .filter_map(|next| rest.find(next))
+            .min()
+            .unwrap_or(rest.len());
+        Some(&rest[..end])
+    });
+    let found = matches
+        .next()
+        .unwrap_or_else(|| panic!("the API reference has a {heading:?} {kind}"));
+    assert!(
+        matches.next().is_none(),
+        "the API reference has duplicate {heading:?} {kind}s"
+    );
+    found
+}
 
 fn section(heading: &str) -> &'static str {
-    let marker = format!("\n### {heading}\n");
-    let start = API
-        .find(&marker)
-        .unwrap_or_else(|| panic!("the API reference has a {heading:?} section"))
-        + marker.len();
-    let rest = &API[start..];
-    let end = ["\n## ", "\n### "]
-        .iter()
-        .filter_map(|next| rest.find(next))
-        .min()
-        .unwrap_or(rest.len());
-    &rest[..end]
+    extract_heading("###", heading, "section")
 }
 
 fn chapter_intro(heading: &str) -> &'static str {
-    let marker = format!("\n## {heading}\n");
-    let start = API
-        .find(&marker)
-        .unwrap_or_else(|| panic!("the API reference has a {heading:?} chapter"))
-        + marker.len();
-    let rest = &API[start..];
-    let end = ["\n## ", "\n### "]
-        .iter()
-        .filter_map(|next| rest.find(next))
-        .min()
-        .unwrap_or(rest.len());
-    &rest[..end]
+    extract_heading("##", heading, "chapter")
 }
 
 fn json_blocks(text: &str) -> Vec<&str> {

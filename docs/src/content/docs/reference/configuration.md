@@ -1,11 +1,55 @@
 ---
-title: Configuration
-description: Every trawld and trawl client configuration key, with its type, default, and effect.
+title: Configuration reference
+description: Reference for trawld, trawl-web, and trawl client configuration keys, environment variables, limits, and diagnostics.
 ---
+
+`trawld` and `trawl-web` read one shared TOML configuration file, located at `~/.trawl/trawld.toml` by default or `/etc/trawl/trawld.toml` in packaged installations. The `trawl` CLI and TUI read `~/.config/trawl/config.toml`.
+
+## Sections at a glance
+
+| File | Section | Purpose |
+|------|---------|---------|
+| `trawld.toml` | [`[server]`](#server) | HTTPS listener, query limits, TLS, rate limits, and logging |
+| `trawld.toml` | [`[data]`](#data) | Parquet corpus directory |
+| `trawld.toml` | [`[auth]`](#auth) | Fleet keystore connection and audit polling |
+| `trawld.toml` | [`[ingest]`](#ingest) | HTTP ingest, WAL, hot buffer, compaction, and derivation sources |
+| `trawld.toml` | [`[retention]`](#retention) | Age-based and disk-pressure retention policies |
+| `trawld.toml` | [`[scheduler]`](#scheduler) | Scheduled query polling, retention, and catch-up limits |
+| `trawld.toml` | [`[capture]`](#capture) | Captured result size, TTL, and concurrency limits |
+| `trawld.toml` | [`[investigation]`](#investigation) | Investigation evidence retention and byte budgets |
+| `trawld.toml` | [`[syslog]`](#syslog) | Native UDP and TCP syslog listener |
+| `trawld.toml` | [`[web]`](#web) | `trawl-web` session proxy, TLS verification, and browser origins |
+| `trawld.toml` | [`[storage]`](#storage) | Trawl app-state database connection |
+| `config.toml` | [`[server]`](#default-connection-server) | Default CLI and TUI server connection |
+| `config.toml` | [`[profiles.<name>]`](#profilesname) | Named CLI, TUI, and MCP server profiles |
+| `config.toml` | [`[ui]`](#ui) | Terminal UI appearance and display time zone |
+| `config.toml` | [`[tail]`](#tail) | Live tail buffer size |
+
+## Minimal server configuration
+
+Only four settings have no working default: `[data] path`, a Fleet keystore URL, an app-state database URL, and `[web] public_origins`.
+
+```toml
+[server]
+http_addr = "0.0.0.0:5514"
+
+[data]
+path = "/var/lib/trawl/data"
+
+[auth]
+database_url = "postgres://fleet:CHANGE_ME@db.example.com:5432/fleet"
+
+[storage]
+database_url = "postgres://trawl:CHANGE_ME@db.example.com:5432/trawl"
+
+[web]
+public_origins = ["https://trawl.example.com"]
+cookie_secret_path = "/var/lib/trawl/web.cookie"
+```
 
 ## Server configuration
 
-`trawld` reads one TOML file, at `~/.trawl/trawld.toml` by default.
+Pass a configuration file to `trawld` with `--config` or `TRAWL_CONFIG`:
 
 ```bash
 trawld --config /etc/trawl/trawld.toml
@@ -17,593 +61,247 @@ trawld --config /etc/trawl/trawld.toml
 trawld --check-config --config /etc/trawl/trawld.toml
 ```
 
-Check mode requires an explicit `--config` path or `TRAWL_CONFIG`. It checks
-TOML syntax, supported setting names and types, config constraints, ingest
-derivation settings, the syslog peer settings, and the presence of both
-database URLs. It exits with
-code 0 for valid configuration or a nonzero code for an error.
+Check mode requires an explicit `--config` path or `TRAWL_CONFIG`. It validates TOML syntax, setting names and types, config constraints, ingest derivation settings, syslog peer settings, and the presence of both database URLs. It exits with code `0` when valid and a nonzero code on error.
 
-Check mode does not connect to databases, bind listeners, generate keys or
-certificates, start crash capture, or write data and log files. It does not
-verify database credentials, network reachability, certificate contents, or
-filesystem permissions. Environment overrides apply as they do at startup.
+Check mode applies environment overrides the same way startup does, but it performs no I/O outside reading the configuration file. It does not connect to databases, bind listeners, generate keys or certificates, start crash capture, write data or log files, or verify credentials, network reachability, certificate contents, or filesystem permissions.
 
-All typed sections reject unknown settings, including nested sections.
-Dynamic tables such as `retention.env.<name>`, `syslog.source_service_map`, and
-`syslog.sender_timezones` accept operator-defined names; each retention entry
-still requires supported fields, and each syslog key must be an IP address. Error messages identify the setting path without printing its value
-or the surrounding configuration text.
-
-### Check the installation with `trawld --doctor`
-
-```bash
-trawld --doctor --config /etc/trawl/trawld.toml
-trawld --doctor --config /etc/trawl/trawld.toml --format json
-```
-
-`--doctor` checks, from the server host, whether trawld will start and serve
-with this configuration. It reads the configuration file and the process
-environment, connects to the two databases and to trawld's own listener, and
-prints one row per check. `--format` takes `table` or `json`. Without
-`--format`, the doctor prints a table when standard output is a terminal and
-JSON otherwise. Both formats carry the same facts, and the JSON form is
-versioned.
-
-The command requires `--config PATH` on the command line. `TRAWL_CONFIG` alone
-is a usage error and exits with code 2. `--doctor` does not read another
-process's environment and does not source a systemd `EnvironmentFile`. Run it
-as the service user and with the service's environment, as
-[Verify the installation](/operate/deployment/#verify-the-installation) shows
-for each install channel. To check a server from a client host, use
-[`trawl doctor`](/reference/cli/#doctor-mode).
-
-#### Checks
-
-A check runs only when its prerequisite completed. Otherwise the check is
-`not_sampled` with the reason `blocked`, and its row names the prerequisite in
-`blocked_by`. The checks run in the order below.
-
-| Check | Asserts | Prerequisite |
-|-------|---------|--------------|
-| `server.config` | The file loads and validates as `--check-config` checks it. | none |
-| `server.identity` | Names the effective user and uid of the run. | none |
-| `server.fleet.connect` | A connection to the Fleet database authenticates. | `server.config` |
-| `server.fleet.schema` | The Fleet migration ledger is current. | `server.fleet.connect` |
-| `server.app.connect` | A connection to the app-state database authenticates. | `server.config` |
-| `server.app.schema` | trawld's boot admits the app-state migration ledger. | `server.app.connect` |
-| `server.app.writer` | Reports whether a session holds trawld's writer lock. A held lock does not prove that trawld runs on this host. | `server.app.connect` |
-| `server.data.root` | The data root exists and is a directory, or boot creates it, and the running user can use it. On an ingest node, the same holds for the WAL directory, even when `[ingest] wal_dir` names a path inside the data root: the running user can read and write it, or create it in the nearest directory above it that exists. On every node, the same holds for the results root (`[server] results_dir`), which every start makes and every capture writes. The access check covers the directories trawld writes and the directory where it creates them. It does not cover every parent directory that boot opens to sync. The check also predicts how boot closes the storage roots to their owner: the data root, a WAL directory the data root does not hold, and the repin siblings and the results root when they exist. A WAL directory under the data root is held only when it is a real directory reached without a symlink or a mount on the way, and the kernel reports mount IDs; otherwise it is a root of its own. A root with group or other permissions is `complete` with the reason `will_tighten`. A root that is a symlink, a WAL directory, repin sibling, or results root that is not a directory, a root that another user owns, and a root that needs closing on a read-only filesystem fail. | `server.config` |
-| `server.data.epoch` | The data root's `EPOCH` is current, or boot initializes it. | `server.data.root` |
-| `server.data.identity` | The data root belongs to the catalog in the app-state database. | `server.data.epoch`, `server.app.schema` |
-| `server.data.conformance` | Conformance is recorded for this catalog and data root, or boot runs the pass. A query-only node reports `not_configured`. | `server.data.identity` |
-| `server.recovery.repin` | There is no repin marker, or one whose phase boot completes. | `server.data.epoch` |
-| `server.recovery.publication` | The publication and rollup markers are readable and well-formed, and boot's recovery can finish every rollup marker. A rollup marker that recovery cannot prove, including one an older release wrote, fails the row, which names its environment, day, service and failed proof. A rollup marker that recovery can finish is pending. The boot of the ingest node that writes the data root finishes it. A query-only node does not, and refuses corpus reads until the ingest node has. See [resolve an unresolved rollup marker](/architecture/recovery/#resolve-an-unresolved-rollup-marker). | `server.data.epoch` |
-| `server.tls.material` | The certificate and key parse, match, and are in date, or boot generates them. A directory at `tls/key.pem`, where an older trawld kept its key, fails the check, because boot cannot remove it. When boot would generate the pair, the check also fails if the running user cannot create `tls/` or `tls-key/` in the directory above it, or if either directory is on a read-only filesystem. | `server.config` |
-| `server.listener.identity` | The listener presents exactly the certificate on disk. | `server.tls.material` |
-| `server.listener.health` | The health endpoint answers, and trawld does not report itself `unavailable`. An `unavailable` answer fails this row, whatever the reported checks say. One row per reported check follows as `server.listener.health.<key>`. Only the checks trawld reports get a row. Any other check names share one `failed` `server.listener.health._invalid` row, which does not show them. A 503 `request_limit_reached` answer is `not_sampled` with the reason `request_limit_reached` and no per-check rows: trawld was at its request limit. Run the doctor again later, with backoff. | `server.listener.identity` |
-
-The listener checks connect to trawld's own listener without sending an API
-key. They accept only the certificate that the configuration names or that
-trawld generated, and they make no claim about host names. `trawl doctor`
-proves host names from a client.
-
-#### Outcomes
-
-| Outcome | Meaning |
-|---------|---------|
-| `complete` | The doctor observed the assertion hold. |
-| `failed` | The doctor observed evidence against the assertion. Fix it before you start trawld. |
-| `not_configured` | The configuration turns off what the check needs, such as conformance on a query-only node. |
-| `not_sampled` | The doctor could not look. The `reason` field says why. |
-
-A `not_sampled` row is neither a pass nor a failure. Its reason is one of the
-stable codes, among them `blocked`, `permission_denied`, `timed_out`,
-`not_listening`, `migration_in_progress`, `unproven`, `request_limit_reached`, and
-`ran_as_root`. Only
-`trawld --doctor` reports these codes:
-
-| Reason | Meaning |
-|--------|---------|
-| `session_not_read_only` | The database session did not start read-only with the doctor's timeouts, so the doctor sent no other query. Check the URL's `options` and `PGOPTIONS`. Connect to the database server directly, not through a pooler that drops startup options. |
-| `connection_lost` | A database connection broke after it authenticated, or before the server answered the doctor's startup message. |
-| `query_failed` | A read-only database query returned an error after the connection authenticated. |
-| `protocol_error` | The database server sent a message the database driver could not decode. The doctor dropped that connection and still ran the other checks. Check that the URL names a PostgreSQL server. |
-| `not_postgres` | With `failed`: under `sslmode=disable` or `allow`, the server that a database URL names did not answer the doctor's startup message as a PostgreSQL server does, so the doctor did not connect. Check the database URL's host and port. |
-| `interrupted` | The listener closed or reset the connection before the TLS handshake or the health answer was whole. |
-| `ambiguous_address` | The listener address resolves to more than one address, and none of them served the certificate on disk. Set `[server] http_addr` to the one IP address and port that trawld listens on. |
-
-Some state exists only because trawld's first start creates it: an empty or
-behind app-state schema, an absent or empty data root on an ingest node, and
-an absent generated certificate. For that state the doctor asks whether the
-boot will accept it. When it will, the check is `complete` with the reason
-`will_initialize`. Every state the boot refuses is `failed`: an empty or behind
-Fleet schema (run `fleet-admin migrate`), an unsupported epoch, an owned root
-without an epoch, and a dirty, ahead, or foreign migration ledger.
-
-trawld closes its storage roots to their owner at every start. When a root has
-group or other permissions, `server.data.root` is `complete` with the reason
-`will_tighten`. trawld removes those permissions at its next start and changes
-nothing beneath the root. This is a prediction, and the doctor changes no mode.
-The start can still refuse a root, for example when an immutable attribute
-blocks the change. The check fails for each root that the start refuses:
-
-- The root itself is a symlink. A symlink in a directory above the root is
-  followed.
-- A WAL directory, repin sibling, or results root is not a directory. A data
-  root that is not a directory fails the structural check instead.
-- Another user owns the root, even when trawld runs as root.
-- The root needs closing and is on a read-only filesystem.
-
-The failed row names the root by kind, never by path or owner. trawld's
-refusal at start names the path, owner, and mode.
-
-A fresh installation that has not started yet reports `will_initialize` rows,
-and its listener is `not_sampled` with the reason `not_listening`. It exits
-with code 3. It exits with code 1 only when something must change before the
-first start.
-
-A migrator that holds its lock while a schema is fresh or behind gives
-`not_sampled` with the reason `migration_in_progress`. A current schema is
-`complete` even while a migrator holds its lock. A dirty ledger is always
-`failed`.
-
-A catalog mismatch is `failed` on every node type. The data root belongs to
-another catalog than the app-state database. Choose one way out:
-
-- Point the app-state database at the catalog that owns the archive.
-- Restore the app-state dump and the data archive from the same backup.
-- Point `[data] path` at a new root.
-- Start trawld to adopt the archive on purpose. This is lossy when the catalog
-  already pins fields.
-
-On an ingest node the boot adopts the archive through its conformance pass
-instead of refusing it, so the doctor is stricter than the boot here. Adopting
-is a decision for you to make, not for the doctor.
-
-#### Exit codes
-
-| Code | Meaning |
-|------|---------|
-| `0` | `pass`: every check is `complete` or `not_configured`. |
-| `1` | `fail`: at least one check is `failed`. |
-| `2` | Usage error, such as a missing `--config`. |
-| `3` | `incomplete`: no check failed, but at least one was `not_sampled`. |
-
-A failure outweighs a check that could not look. The same codes apply to
-`trawl doctor`.
-
-#### Run as root
-
-Root reads what the service user may not, so a root run cannot prove that the
-service user has access. An access check, `server.data.root`, is `not_sampled`
-with the reason `ran_as_root`. It still fails when the data root, or a WAL
-directory outside it, is not a directory, or is absent and cannot be created
-there. It does not ask what the running user may do with either directory, and
-so does not report a read-only filesystem. It does not judge the owner or mode
-of a storage root, because trawld compares the owner with the service user, but
-a root that is a symlink still fails. In a root run, `server.tls.material`
-does not ask whether the running user can create or write `tls/` and
-`tls-key/`. It reports `ran_as_root` when a generated directory or the key
-belongs to another uid, because a root run cannot know which user trawld runs
-as. Content checks still report what they read: a certificate parses, an epoch
-is current. A check that waits on the access check still runs. A root run never exits `0`. Run the doctor as the service user to
-get an answer about access.
-
-#### Side effects
-
-The doctor writes nothing and takes no lock. It runs no migration and starts
-no crash-dump capture, even when `TRAWL_CRASH_DUMP_DIR` is set. It opens
-database sessions as read-only and reads only bounded amounts of data in
-bounded time. It never sends an API key and never sends an event. It reads
-each database TLS file once and passes its contents to the database driver.
-
-The doctor trusts what the configuration selects, as trawld does: the database
-servers that the URLs name, and the credential files that you selected. The
-database driver does not bound what a server sends, so a hostile database
-server can make the doctor reserve a large amount of memory, as it can with
-trawld. The password-file check guards against mistakes, not against a file
-that someone replaces while the doctor runs.
-
-A URL can name the wrong kind of server by mistake, such as an HTTP or SSH
-service. With `sslmode=disable` or `allow`, the database driver would read that
-server's first answer as the length of a very large message. So under those
-two modes the doctor first opens its own connection to the same address and
-sends the startup message that the driver sends, with no password. A server
-of the wrong kind receives the user and database names, as it would from the
-driver. The doctor reads the first 5 bytes of the answer. If the message type
-is not `R`, `E`, or `v`, or the length is more than 8 KiB, the connect check
-fails with the reason `not_postgres`. Otherwise the doctor reads the rest of
-the answer, closes its side of the connection, and waits for the server to
-close. Under every other `sslmode`, the driver sends an `SSLRequest` itself and
-refuses such a server.
-
-On a real PostgreSQL server, this check is one more login attempt, with the
-same user, database, and read-only settings as the doctor's session:
-
-- With a method that sends a challenge first, such as SCRAM, the server logs
-  only the connection, and only when `log_connections` is on.
-- With `trust` or `peer`, the server opens a brief read-only session and logs
-  it as it logs any session.
-- With PAM, a lockout module such as `pam_faillock` can count one failed
-  login each time the doctor checks the database this way.
-
-One other side effect remains. A probe that makes the running trawld answer
-503 emits that server's `http_failure` telemetry event
-([ADR-0040](https://github.com/jakub/trawl/blob/main/docs/adr/0040-every-server-failure-names-its-request-and-stage.md)).
-
-#### What the output never contains
-
-Rows name sources such as `FLEET_DATABASE_URL from the environment`, never
-values. The output has no URLs, host names, passwords, certificate details,
-catalog identifiers, listener addresses, or driver and operating-system error
-text. It may name the configuration and credential files the run selected, and
-the running user and uid.
-
-### Check the web proxy with `trawl-web --doctor`
-
-```bash
-trawl-web --doctor --config /etc/trawl/trawld.toml
-trawl-web --doctor --config /etc/trawl/trawld.toml --format json
-```
-
-`--doctor` checks, from where the web proxy runs, whether `trawl-web` can
-start with this configuration, keep browser sessions across a restart, and
-reach trawld with a verified certificate. It reads the configuration file and
-the process environment, sends one health request to trawld through the
-proxy's own client, and prints one row per check. `--format` takes `table` or
-`json`. Without `--format`, the doctor prints a table when standard output is
-a terminal and JSON otherwise. The JSON form is the versioned report that
-`trawld --doctor` prints, with `vantage` set to `web`.
-
-The command requires `--config PATH` on the command line. `TRAWL_CONFIG`
-alone is a usage error and exits with code 2. `--doctor` does not read another
-process's environment and does not source a systemd `EnvironmentFile`. Run it
-as the service user and with the service's environment, as
-[Verify the installation](/operate/deployment/#verify-the-installation) shows
-for each install channel. `trawl-web --doctor` does not check trawld's
-databases, data, or listener certificate. `trawld --doctor` checks those.
-
-#### Checks
-
-A check runs only when its prerequisites completed. Otherwise the check is
-`not_sampled` with the reason `blocked`, and its row names the prerequisite in
-`blocked_by`. The checks run in the order below.
-
-| Check | Asserts | Prerequisite |
-|-------|---------|--------------|
-| `proxy.config` | The file reads and parses as the whole `trawld.toml` schema, and the listen address is a `host:port` that resolves, as at startup. A file that does not parse, or a listen address that does not resolve, fails this check and exits with code 1, not 2. | none |
-| `proxy.identity` | Names the effective user and uid of the run. | none |
-| `proxy.public_origins` | A non-empty list of valid browser origins resolves. The row says whether the list came from `[web] public_origins` or from `FLEET_SESSION_PUBLIC_ORIGINS`, and whether the variable replaced the file's list. An empty list or an invalid entry fails. | `proxy.config` |
-| `proxy.cookie_settings` | The session cookie's domain, path, `Secure` flag, and lifetime resolve. The row names the source of each. With `Secure` off, the check fails when any public origin is not loopback. Loopback hosts are `localhost`, `127.0.0.0/8`, and `[::1]`. | `proxy.config`, `proxy.public_origins` |
-| `proxy.cookie_key` | A persistent cookie key source is selected and usable. The row names the source: `FLEET_SESSION_AEAD_KEY`, the variable that `cookie_secret_env` names, or the `cookie_secret_path` file. A `cookie_secret_path` file of exactly 32 bytes that the running user can read is `complete`. A file of another length, or a variable that is unset or does not hold a base64 key, fails. A file that the running user cannot read is `not_sampled` with the reason `permission_denied`. With no source, the check is `not_configured` with the reason `ephemeral_each_start`. | `proxy.config` |
-| `proxy.upstream.trust` | The upstream URL is `https` and carries no user name or password, `upstream_connect_addr` suits it, and the trust resolves. The trust is the platform trust store, or the `upstream_ca_path` file when it parses as PEM certificates. A CA file that does not exist yet is `not_sampled` with the reason `ca_not_present`. A CA file that the running user cannot read is `not_sampled` with the reason `permission_denied`. | `proxy.config` |
-| `proxy.upstream.health` | `GET /api/v1/health` to trawld, through the proxy's own client and `upstream_connect_addr`, verifies trawld's certificate and returns trawld's health answer. An `unavailable` answer fails this row, whatever the reported checks say. One row per reported check follows as `proxy.upstream.health.<key>`. Only the checks trawld reports get a row. Any other check names share one `failed` `proxy.upstream.health._invalid` row, which does not show them. | `proxy.upstream.trust` |
-
-The health request takes the same path from `trawl-web` to trawld as a
-signed-in browser request. It trusts only what `proxy.upstream.trust` resolved,
-and it checks the host name in `upstream_url`. The doctor reports each way the
-request can fail:
-
-- The connection is refused: `failed` with the reason `connection_refused`.
-- trawld's certificate does not verify: `failed` with the reason
-  `certificate_not_trusted`.
-- The answer is a redirect: `failed` with the reason `redirect_refused`.
-- The TLS handshake fails for another reason: `failed`, with a sentence that
-  says so.
-- The answer has another HTTP status, such as 502 from a proxy in between:
-  `failed`, naming the status. The doctor never reports such an answer as a
-  certificate problem.
-- The connection or the answer takes too long: `not_sampled` with the reason
-  `timed_out`.
-- trawld's corpus is still recovering after a restart: `not_sampled` with the
-  reason `recovering`.
-- trawld is at its request limit: `not_sampled` with the reason
-  `request_limit_reached`, and no per-check rows. The health read uses the
-  [probe allowance](#the-request-limit). Run the doctor again later, with
-  backoff.
-
-#### Outcomes
-
-| Outcome | Meaning |
-|---------|---------|
-| `complete` | The doctor observed the assertion hold. |
-| `failed` | The doctor observed evidence against the assertion. |
-| `not_configured` | The configuration selects no persistent cookie key, so sessions end at each restart of `trawl-web`. |
-| `not_sampled` | The doctor could not look. The `reason` field says why. |
-
-A `not_sampled` row is neither a pass nor a failure. Its reason is one of the
-stable codes, among them `blocked`, `permission_denied`, `timed_out`,
-`too_large`, `interrupted`, `unreadable`, `recovering`,
-`request_limit_reached`, `ca_not_present`, and `ran_as_root`.
-Only `trawl-web --doctor` reports these codes:
-
-| Reason | Meaning |
-|--------|---------|
-| `ca_not_present` | With `not_sampled`: the `upstream_ca_path` file does not exist yet. trawld writes its certificate at its first start. Start trawld, then run the doctor again. Until the file appears, `trawl-web` answers requests that need trawld with 503. |
-| `ephemeral_each_start` | With `not_configured`: no cookie key source is selected, so `trawl-web` generates a new key at each start and every earlier session ends. Set `cookie_secret_path` so sessions survive restarts. |
-| `connection_refused` | With `failed`: the upstream address refused the connection, as when trawld does not run or listens elsewhere. Check that trawld runs, and check `upstream_url` and `upstream_connect_addr`. |
-| `certificate_not_trusted` | With `failed`: trawld's certificate did not verify under the trust that `proxy.upstream.trust` resolved. The CA does not sign it, or it does not name the host in `upstream_url`. The doctor does not retry. |
-| `redirect_refused` | With `failed`: the upstream answered with a redirect. The doctor does not follow it and sends nothing to its target. trawld's health endpoint does not redirect, so `upstream_url` or `upstream_connect_addr` reaches another server. |
-
-A run with no cookie key source can exit with code 0, because
-`not_configured` is not a failure. When `upstream_ca_path` names the
-certificate that trawld generates, as the Debian package configures, the file
-does not exist before trawld's first start. `proxy.upstream.trust` is then
-`not_sampled` with the reason `ca_not_present`, `proxy.upstream.health` is
-`blocked`, and the run exits with code 3.
-
-#### Exit codes
-
-| Code | Meaning |
-|------|---------|
-| `0` | `pass`: every check is `complete` or `not_configured`. |
-| `1` | `fail`: at least one check is `failed`. |
-| `2` | Usage error, such as `--config` missing from the command line. |
-| `3` | `incomplete`: no check failed, but at least one was `not_sampled`. |
-
-A failure outweighs a check that could not look. The same codes apply to
-`trawld --doctor` and `trawl doctor`.
-
-#### Run as root
-
-Root reads what the service user may not, so a root run cannot prove that
-`trawl-web`'s user can read its files. In a root run, `proxy.identity` is
-`not_sampled` with the reason `ran_as_root`. This differs from
-`trawld --doctor`, whose identity row stays `complete`. So a root run of
-`trawl-web --doctor` never exits `0`, even when the key comes from the
-environment and the trust is the platform trust store.
-
-With a `cookie_secret_path` file, a root run reports `proxy.cookie_key` as
-`not_sampled` with the reason `ran_as_root` where it would be `complete`. The
-check still fails when the file's content is wrong, such as a key that is not
-32 bytes. A key from the environment is content, so its row does not change.
-Run the doctor as the service user to get an answer about access.
-
-#### Side effects
-
-The doctor never binds the listen address, never generates a session key, and
-writes nothing. It logs no configuration value, touches no database, and
-reads each file once: the configuration, the cookie key file, and the CA file.
-Each read has a size limit and a time limit. A host name in the listen address
-resolves through the system resolver, as at startup, within a time limit.
-Because the doctor never binds the listen address, an address that another
-process holds passes here and still stops `trawl-web` at startup.
-
-It sends one request to trawld, `GET /api/v1/health`, with no API key, no
-`Authorization` header, and no cookie. It follows no redirect, does not retry,
-and ignores proxy variables such as `HTTPS_PROXY`. It reads at most 64 KiB of
-the answer, and the connection and the answer each have a time limit. When
-`upstream_url` carries a user name or password, `proxy.upstream.trust` fails
-and the doctor sends no request.
-
-One other side effect remains. A health request that makes the running trawld
-answer 503 emits that server's `http_failure` telemetry event
-([ADR-0040](https://github.com/jakub/trawl/blob/main/docs/adr/0040-every-server-failure-names-its-request-and-stage.md)).
-
-#### What the output never contains
-
-Rows name sources such as `FLEET_SESSION_PUBLIC_ORIGINS` or the config file,
-never values. The output has no origins, host names, upstream URL, listen
-address, certificate subjects or alternative names, key bytes, or TOML and
-operating-system error text. It may name the configuration, cookie key, and CA
-files the run selected, and the running user and uid. It names the variable
-that `cookie_secret_env` selects only when that name is a plain variable name
-that does not decode as a key.
+All typed sections reject unknown keys, including nested sections. Dynamic tables (`retention.env.<name>`, `syslog.source_service_map`, and `syslog.sender_timezones`) accept operator-defined keys, but retention entries still reject unknown fields and syslog keys must be valid IP addresses. Validation errors identify the setting path without printing values or surrounding configuration text.
 
 ### Server environment variables
 
 | Variable | Description |
 |----------|-------------|
-| `TRAWL_CONFIG` | Config file path. Same as `--config` |
-| `TRAWL_QUERY_LOG` | ndjson query debug log path. Overrides `[server] query_log` |
+| `TRAWL_CONFIG` | Config file path. Equivalent to `--config` |
+| `TRAWL_QUERY_LOG` | NDJSON query debug log path. Overrides `[server] query_log` |
 | `TRAWL_HTTP_ADDR` | HTTPS listen address. Overrides `[server] http_addr` |
-| `FLEET_DATABASE_URL` | Fleet keystore postgres URL. Overrides `[auth] database_url` |
-| `TRAWL_DATABASE_URL` | Trawl app-state postgres URL. Overrides `[storage] database_url` |
-| `RUST_LOG` | Tracing filter. An unset or invalid value selects the packaged filter, and an invalid value also logs one warning. See [logging and authentication signals](/operate/health/#restore-missing-log-lines) |
+| `FLEET_DATABASE_URL` | Fleet keystore PostgreSQL URL. Overrides `[auth] database_url` |
+| `TRAWL_DATABASE_URL` | Trawl app-state PostgreSQL URL. Overrides `[storage] database_url` |
+| `RUST_LOG` | Tracing filter. Unset or invalid values use the packaged filter, and an invalid value logs one warning. See [restore missing log lines](/operate/health/#restore-missing-log-lines) |
 
-`trawld` does not read `DATABASE_URL`. That variable belongs to `fleet-admin`.
+`trawld` ignores `DATABASE_URL`, which is used by `fleet-admin`.
 
 ### Value syntax
 
-A byte size accepts an integer count of bytes, or a string with a 1024-based
-suffix: `B`, `K`, `M`, `G`, or `T`. The `KB`, `KIB`, and lowercase spellings
-mean the same thing, and a decimal such as `"1.5G"` is legal.
+Byte-size keys accept an integer byte count or a string with a 1024-based suffix (`B`, `K`, `M`, `G`, or `T`). Variants such as `KB`, `KiB`, and lowercase forms mean the same thing, and decimals such as `"1.5G"` are valid.
 
 ```toml
 max_body_bytes = "16M"   # 16 * 1024 * 1024 = 16777216
 ```
 
-A path expands a leading `~/` to `$HOME/` at startup.
+Path keys expand a leading `~/` to `$HOME/` at startup.
 
 ### `[server]`
 
-The HTTPS listener, query limits, TLS, and logging.
+Configures the HTTPS listener, query limits, TLS, and logging.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `http_addr` | string | `"127.0.0.1:5514"` | HTTPS listen address |
-| `timeout_secs` | integer | `30` | Absolute query deadline in seconds, counted from authentication and including queue waits |
-| `max_concurrent_queries` | integer | *(CPU count, at most 8)* | DuckDB executor pool size. The default is the CPU count up to 8, or 4 when trawld cannot read the count. Every permit shares `query_memory_limit`, so a large host does not get one permit per core. Must be greater than 0 |
-| `query_scratch_dir` | path | `<data.path>.query-scratch` | Where queries spill, where hot-buffer query snapshots live, and where exports and captures stage. The default is a sibling of the data root. See [query scratch and budgets](#query-scratch-and-budgets) |
-| `results_dir` | path | `<data.path>.results` | Where [captured results](/reference/api/#captured-results) live. The default is a sibling of the data root. See [the results root](#the-results-root) |
-| `link_origin` | string | *(none)* | The origin trawld puts in front of every link to Search that it hands out, such as `"https://trawl.example.com"`. The [MCP server](/reference/mcp/#the-search-url) reads it to build the search URLs it prints. It is the one address you choose for humans. trawld never derives it from the `Host`, `X-Forwarded-*` or `Forwarded` headers of a request, and with none set it emits no link. A value is an origin: `https`, or `http` on a loopback host (`localhost`, `127.0.0.0/8`, `::1`), then a host and an optional port. Userinfo, a path, a query and a fragment are refused, and one trailing `/` is dropped. On Helm, `config.server.linkOrigin` sets it |
-| `query_spill_max_bytes` | byte size | `"4GiB"` | The most spill the query database writes into the scratch directory at once, shared by every query. A query that needs more fails with 503 `query_resource_exhausted`. Zero is refused |
-| `query_memory_limit` | byte size | `"2GiB"` | DuckDB memory limit of the query database. It bounds DuckDB-managed memory, not the process. Zero is refused |
-| `query_threads` | integer | `4` | DuckDB worker threads of the query database. Independent of `max_concurrent_queries`. Zero is refused |
-| `max_result_rows` | integer | `100000` | Rows a query may return before trawld rejects it |
-| `max_export_rows` | integer | `1000000` | Rows an export may return. Exports do not use `max_result_rows` |
-| `max_request_body_bytes` | byte size | `"128K"` | Request body limit on every route except `/api/v1/ingest`, which has `[ingest] max_body_bytes`. `/api/v1/health` and `/metrics` read no body, so no body limit applies to them. trawld judges the route's own permission before it reads the body. A key without it gets 403 and its body is never read, so only a key with the route's permission can make one request hold up to this many bytes |
-| `max_concurrent_requests` | integer | `32` | Requests in progress across trawld's HTTPS listener, 1 to 65,536. A request over the count is refused at once with 503 `request_limit_reached`. See [the request limit](#the-request-limit) |
-| `shutdown_drain_secs` | integer | `30` | Graceful shutdown budget for in-flight requests |
-| `log_file` | path | *(none)* | JSON log file. Opened when `[ingest] enabled` or `internal_telemetry` is false. When both are true, server events use the ingest pipeline and this path is not opened. File logging starts after database and storage admission; earlier JSON events go to stderr. Must not name or alias the data root's `EPOCH`, `CATALOG`, or `REPIN` marker. Owner-only: trawld creates it 0600 and tightens an existing looser file when it opens it. A symlink at the path, or a file that trawld does not own or cannot make owner-only, refuses the start |
-| `tls_cert_path` | path | *(generated)* | PEM certificate |
-| `tls_key_path` | path | *(generated)* | PEM private key |
-| `tls_reload_interval_secs` | integer | `300` | How often trawld polls the certificate files for changes. `0` disables reloading |
-| `query_log` | path | *(none)* | ndjson debug log, one entry per query execution. See [the query debug log](#the-query-debug-log) |
-| `query_log_max_bytes` | byte size | `"100M"` | Size cap for the query debug log, with one retained `<path>.1` generation. `0` disables rollover |
-| `cors_allowed_origins` | string array | `[]` | CORS origins. An empty list sends no CORS headers |
-| `schema_cache_ttl_secs` | integer | `60` | Cache lifetime for unscoped `GET /schema` reads, `/schema/values` samples, and the background schema refresh. A `?service=` read is always fresh. Must be greater than `0` |
-| `max_query_history` | integer | `1000` | Completed queries kept in the in-memory ring buffer |
-| `max_sse_connections` | integer | `32` | Concurrent SSE streams. Past it trawld answers 429 |
-| `monitor_refresh_ms` | integer | `1000` | Monitor dashboard refresh interval. Used only when trawld runs on a TTY. Must be greater than `0` |
+| `timeout_secs` | integer | `30` | Query deadline in seconds, measured from authentication and including queue waits |
+| `max_concurrent_queries` | integer | *(CPU count, max 8)* | DuckDB executor pool size (defaults to 4 if CPU count is unreadable). Must be greater than `0` |
+| `query_scratch_dir` | path | `<data.path>.query-scratch` | Directory for query spill, hot-buffer snapshots, and export or capture staging. See [query scratch and budgets](#query-scratch-and-budgets) |
+| `results_dir` | path | `<data.path>.results` | Directory for [captured results](/reference/api/captures/). See [the results root](#the-results-root) |
+| `link_origin` | string | *(none)* | Browser origin prepended to Search links (for example, `"https://trawl.example.com"`). Set by `config.server.linkOrigin` on Helm |
+| `query_spill_max_bytes` | byte size | `"4GiB"` | Shared spill cap in `query_scratch_dir` across all queries. Must be greater than `0` |
+| `query_memory_limit` | byte size | `"2GiB"` | DuckDB memory limit for the query database. Must be greater than `0` |
+| `query_threads` | integer | `4` | DuckDB worker threads for the query database, independent of `max_concurrent_queries`. Must be greater than `0` |
+| `max_result_rows` | integer | `100000` | Maximum rows returned by a single query |
+| `max_export_rows` | integer | `1000000` | Maximum rows returned by an export (independent of `max_result_rows`) |
+| `max_request_body_bytes` | byte size | `"128K"` | Request body limit on all routes except `/api/v1/ingest`, `/api/v1/health`, and `/metrics` |
+| `max_concurrent_requests` | integer | `32` | Maximum in-flight requests on the HTTPS listener (`1` to `65536`). See [the request limit](#the-request-limit) |
+| `shutdown_drain_secs` | integer | `30` | Graceful shutdown wait time in seconds for in-flight requests |
+| `log_file` | path | *(none)* | Owner-only JSON log file, opened only when `[ingest] enabled` or `internal_telemetry` is `false` |
+| `tls_cert_path` | path | *(generated)* | Path to PEM certificate file |
+| `tls_key_path` | path | *(generated)* | Path to PEM private key file |
+| `tls_reload_interval_secs` | integer | `300` | Interval in seconds to poll certificate files for updates. `0` disables reloading |
+| `query_log` | path | *(none)* | NDJSON query debug log path. See [the query debug log](#the-query-debug-log) |
+| `query_log_max_bytes` | byte size | `"100M"` | Size cap for `query_log`, retaining one `<path>.1` rollover file. `0` disables rollover |
+| `cors_allowed_origins` | string array | `[]` | Allowed CORS origins. An empty list sends no CORS headers |
+| `schema_cache_ttl_secs` | integer | `60` | Cache lifetime for unscoped `GET /schema`, `/schema/values`, and background schema refresh. Must be greater than `0` |
+| `max_query_history` | integer | `1000` | Completed queries retained in the in-memory ring buffer |
+| `max_sse_connections` | integer | `32` | Maximum concurrent SSE streams before `trawld` returns `429` |
+| `monitor_refresh_ms` | integer | `1000` | Refresh interval for the TTY monitor dashboard. Must be greater than `0` |
 
-Notes:
+Behavior details for `[server]` keys:
 
-- `tls_cert_path` and `tls_key_path` must both be set or both omitted. With both omitted, trawld generates a self-signed ECDSA P-256 certificate at startup, with SANs for `localhost`, `127.0.0.1`, and `::1`. The certificate is `{state_dir}/tls/cert.pem`, mode 0644, in a 0755 directory, and the key is `{state_dir}/tls-key/key.pem`, in a 0700 directory. `state_dir` is the parent of `[data] path`.
-- `timeout_secs` covers queue waits, execution, and best-effort history writes, but not request-body reading or response delivery. Expiry before work starts is 503, and after work starts it is 504. A timed-out worker can hold its permit until it finishes. See [the query deadline](/operate/health/#diagnose-a-503-or-504-from-a-query).
-- `0` disables a limit only where the row says so.
+- **Zero values.** `0` disables a limit only where the table explicitly says so.
+- **TLS generation.** Set both `tls_cert_path` and `tls_key_path`, or omit both. When omitted, `trawld` generates a self-signed ECDSA P-256 certificate at startup with SANs for `localhost`, `127.0.0.1`, and `::1`. Using `state_dir` as the parent of `[data] path`, `trawld` writes the certificate to `{state_dir}/tls/cert.pem` (mode `0644` in a `0755` directory) and the private key to `{state_dir}/tls-key/key.pem` (in a `0700` directory).
+- **Query timeouts.** `timeout_secs` covers queue waits, execution, and best-effort history writes, but not request-body reading or response delivery. Expiry before execution starts returns `503`, and expiry after execution starts returns `504`. A timed-out worker keeps its executor permit until it finishes. See [diagnose a 503 or 504 from a query](/operate/health/#diagnose-a-503-or-504-from-a-query).
+- **Search link origin.** `link_origin` is used by the [MCP server](/reference/mcp/#the-search-url) to build clickable Search URLs. `trawld` never derives an origin from `Host`, `X-Forwarded-*`, or `Forwarded` headers, and emits no link when `link_origin` is unset. Valid values use `https` (or `http` for loopback hosts `localhost`, `127.0.0.0/8`, and `::1`), a host, and an optional port. `trawld` strips one trailing `/` and rejects userinfo, paths, queries, and fragments.
+- **Request body limits.** `trawld` checks route permissions before reading a request body, so an unauthorized key receives `403` without consuming body memory. `/api/v1/ingest` uses `[ingest] max_body_bytes`, while `/api/v1/health` and `/metrics` read no body.
+- **Log file.** When both `[ingest] enabled` and `internal_telemetry` are `true`, `trawld` sends server events through the ingest pipeline and does not open `log_file`. File logging begins after database and storage admission, and earlier JSON events go to stderr. `log_file` must not alias the data root's `EPOCH`, `CATALOG`, or `REPIN` markers. `trawld` creates it with mode `0600`, tightens looser permissions on open, and fails startup if the path is a symlink, owned by another user, or cannot be restricted to its owner.
+- **Schema cache.** A `?service=` schema read always bypasses `schema_cache_ttl_secs`.
+- **Shared query memory.** Every permit in `max_concurrent_queries` shares `query_memory_limit` and `query_spill_max_bytes`. A query that exceeds either limit fails with `503` `query_resource_exhausted`.
 
 #### The request limit
 
-`max_concurrent_requests` counts requests in progress on trawld's HTTPS listener. It spans every route and every method. trawld speaks HTTP/1.1 only, so each request on a connection counts once. Unmatched paths and `405` method fallbacks count. Syslog and `trawl-web` are separate services with their own limits. The value must be 1 to 65,536, and trawld refuses to start outside that range with a message that names `server.max_concurrent_requests`.
+`max_concurrent_requests` limits in-flight requests across all routes and methods on `trawld`'s HTTPS listener, including unmatched paths and `405` responses. `trawld` uses HTTP/1.1 only, so each request on a connection counts once. Syslog and `trawl-web` have separate limits. Values outside `1` to `65536` fail startup with an error referencing `server.max_concurrent_requests`.
 
-A request over the count is refused at once. trawld does not queue it. The answer is 503 with the code `request_limit_reached` and the message `trawld is at its HTTP request limit ([server] max_concurrent_requests); the request was not processed; retry later with backoff`. It carries `Cache-Control: no-store` and no `Retry-After`, because nothing predicts when a request in progress ends. The handler never ran, so nothing was ingested or changed. trawld does not read the request body. A client that is still uploading can see a connection reset instead of the 503. While the count is full, the refusal comes before `401`, `403`, `404`, `405`, `413`, and `429`.
+When the limit is full, `trawld` rejects new requests immediately without queuing, reading the body, or running the handler. It returns `503` with error code `request_limit_reached`, `Cache-Control: no-store`, no `Retry-After` header, and the message:
 
-Two more allowances sit beside the count. Each is its own count of requests in progress. They are fixed, so no setting changes them. No allowance borrows from another, and the regular count does not borrow from them.
+```text
+trawld is at its HTTP request limit ([server] max_concurrent_requests); the request was not processed; retry later with backoff
+```
 
-- The probe allowance is fixed at 3. It serves only `GET` and `HEAD` on `/api/v1/health` and `/metrics`, so a probe and a scrape can still reach trawld when the count is full. Three covers the chart's liveness probe, its readiness probe, and one scrape. A doctor run and a browser health read use the probe allowance too.
-- The control allowance is fixed at 4. It serves only `GET` and `HEAD` on `/api/v1/queries` and `DELETE` on `/api/v1/queries/{id}`, so an operator can still list and cancel queries when the count is full.
+Because `trawld` closes or rejects the request before reading the body, an uploading client may observe a connection reset instead of `503`. This check runs before `401`, `403`, `404`, `405`, `413`, and `429`.
 
-Authentication, rate limits, and ownership checks still apply to these routes. trawld decides membership from the route it matched and the method, never from the raw path, the query string, or a header. A route that is in neither list uses the regular count. A request over the probe allowance gets the same 503 and code, with the message `trawld is at its HTTP probe allowance; the request was not processed; retry later with backoff`. A request over the control allowance gets them too, with the message `trawld is at its HTTP control allowance; the request was not processed; retry later with backoff`.
+Two fixed allowances operate alongside `max_concurrent_requests`. Neither can be configured, and no allowance borrows from another:
 
-Both allowances are taken before authentication. trawld cannot tell a junk token from a valid one until the key check ends, and that check is what the count must cover. Two limits follow:
+- **Probe allowance (3 requests).** Covers `GET` and `HEAD` on `/api/v1/health` and `/metrics` so liveness probes, readiness probes, Prometheus scrapes, doctor checks, and browser health reads can reach `trawld` under load. Exhausting it returns `503` `request_limit_reached` with the message `trawld is at its HTTP probe allowance; the request was not processed; retry later with backoff`.
+- **Control allowance (4 requests).** Covers `GET` and `HEAD` on `/api/v1/queries` and `DELETE` on `/api/v1/queries/{id}` so operators can list and cancel queries under load. Exhausting it returns `503` `request_limit_reached` with the message `trawld is at its HTTP control allowance; the request was not processed; retry later with backoff`.
 
-- Any caller who can reach the listener can fill the probe allowance with requests to health or `/metrics`. Health shares the API port, so no network policy can fence it without also fencing ingest and queries.
-- The control allowance keeps list and cancel reachable while admitted work fills the regular count. It does not keep them reachable while callers with junk tokens fill the control allowance. During such a flood, list and cancel are not promised. Block the source at the network.
+`trawld` assigns each request to an allowance based on the matched route and method, never raw paths, query strings, or headers. Authentication, rate limits, and ownership checks still apply. Because allowances are acquired before authentication (to bound token verification work), callers with invalid tokens can fill the probe or control allowances. Mitigate floods at the network layer.
 
-A request counts from its arrival until trawld produces its response head, or until the client hangs up. Response bodies and established SSE streams do not count. Three kinds of work keep the count until they end, even after the client hangs up: decoding and parsing an ingest body, writing and finalizing the ingest WAL, and building the [ingest preview](/reference/api/#preview-ingest) report. They hold the request's body, so they stay counted. Two investigation writes keep the count after the client hangs up too: an attached capture's step admission, with the `aborted` outcome it then writes, and the promotion of a cited result into an investigation. Each gives the count back when it ends, and no later than its deadline, whatever it is waiting on then. Until its commit, each write stops at the deadline: its wait for a database connection, the start of its transaction, each of its statements, and its rollback end there, and it writes nothing. A write that stops while an answer from the database is still owed closes its connection, and so does a write that has no time left to roll back. trawld sends a commit only before the deadline and never cuts one short, so a commit sent before the deadline still lands. Some work can end after the deadline, outside the count: the removal of evidence files that the admission pruned, and an `aborted` outcome that the writer below takes over. trawld writes every step outcome that no request waits for one at a time, on at most one database connection. Each attempt is bounded by `[capture] deadline_secs`, except for a commit it has already sent, which is awaited as above. An attempt that runs out is cut short or refused at that bound, and its connection is closed when an answer from the database is still owed. The attempt is then tried again after the others until it is written, and the attempts queued behind a commit still awaiting its answer wait with it. Each key has at most `[capture] per_key_running + queue_depth` steps whose outcome is not yet written, the size of its lane, because an attached capture takes one of that many places in its key's share before it appends its step and keeps it until the outcome is written. Past that, the key's attached captures answer 429 `capture_busy` with `Retry-After: 1` at once and append no step. They do not wait for one of the key's outcomes to be written, so they hold no request count past their refusal. A key whose outcome writes stall holds no more than its share and leaves every other key its own. The installation's bound is that share for each key that writes. Query and export work does not keep the count.
+Request counting follows four lifecycle rules:
 
-The count bounds the body memory of those components, not the process. At the defaults, each counted ingest request can hold `[ingest] max_body_bytes` as sent plus its decoded body, so `32 × (16 MiB + 16 MiB)` is 1 GiB. Token checks add a separate ceiling: at most 4 Argon2id checks run at once, each at 128 MiB, which is 512 MiB. Parse structures, the hot buffer, DuckDB, and response buffers come on top of both figures. Size `max_concurrent_requests` from `[ingest] max_body_bytes` and the memory you can give the ingest path.
+- **Standard requests.** A request occupies a slot from arrival until `trawld` produces response headers or the client disconnects. Response streaming, established SSE streams, queries, and exports do not occupy slots after response headers or disconnect.
+- **Ingest work after disconnect.** Decoding an ingest body, writing and finalizing the ingest WAL, and building an [ingest preview](/reference/api/query-ingest/#preview-ingest) report keep their slot until finished, even if the client disconnects, because they still retain the request body in memory.
+- **Investigation writes after disconnect.** Attached capture step admission (including writing an `aborted` outcome) and promoting a cited result into an investigation also keep their slot until finished, up to `[capture] deadline_secs`. Before commit, database waits, transaction starts, statements, and rollbacks stop at the deadline, closing any connection with an unanswered query or no time to roll back. A commit already sent before the deadline finishes normally. Removing pruned evidence files runs outside the request slot.
+- **Background step outcomes and per-key lanes.** `trawld` writes detached step outcomes sequentially on at most one database connection, bounding each attempt by `[capture] deadline_secs` (except an in-flight commit) and retrying stalled attempts in rotation. Each API key may have at most `[capture] per_key_running + queue_depth` pending step outcomes. Additional attached captures from that key immediately return `429` `capture_busy` with `Retry-After: 1` without appending a step or occupying a request slot, isolating stalled keys from other keys.
 
-`/metrics` reports each count with a label `allowance` of `regular`, `probe`, or `control`:
+`max_concurrent_requests` bounds in-flight body memory rather than total process memory. At the defaults, 32 ingest requests can buffer up to `32 * (16 MiB + 16 MiB)` = `1 GiB` for wire and decoded bodies. Token verification adds a separate ceiling of 4 concurrent Argon2id checks at 128 MiB each (`512 MiB`). Size `max_concurrent_requests` alongside `[ingest] max_body_bytes` and available memory.
+
+`/metrics` exposes all three allowances with `allowance` set to `regular`, `probe`, or `control`:
 
 | Metric | Meaning |
 |--------|---------|
-| `trawl_http_requests_in_progress{allowance}` | Requests in progress now |
-| `trawl_http_requests_refused_total{allowance}` | Requests refused with `request_limit_reached` |
-| `trawl_http_request_allowance{allowance}` | The size of the allowance: `[server] max_concurrent_requests` for `regular`, 3 for `probe`, and 4 for `control` |
+| `trawl_http_requests_in_progress{allowance}` | Requests currently in progress |
+| `trawl_http_requests_refused_total{allowance}` | Requests rejected with `request_limit_reached` |
+| `trawl_http_request_allowance{allowance}` | Configured capacity (`max_concurrent_requests`, `3`, or `4`) |
 
-Each refusal also logs one `http_failure` event with the `cause_kind` `request_limit_reached`. The failure log is capped at 60 events a minute across all three allowances, so during a flood it undercounts. Read the rate from `trawl_http_requests_refused_total{allowance="regular"}`, `{allowance="probe"}`, and `{allowance="control"}`. See [Trace a server failure](/operate/health/#trace-a-server-failure).
+Each rejection logs an `http_failure` event with `cause_kind="request_limit_reached"`, capped at 60 events per minute across all allowances. During floods, read exact rates from `trawl_http_requests_refused_total`. See [trace a server failure](/operate/health/#trace-a-server-failure).
 
 #### Query scratch and budgets
 
-Searches, exports, and field samples all run on one query database. A big query can need more memory than the database may hold, and DuckDB then writes the excess to disk, which is called spilling. Three settings bound that database. A directory you control receives everything it writes.
+Searches, exports, and field samples share one DuckDB query database. When a query needs more memory than `query_memory_limit`, DuckDB spills temporary data to `query_scratch_dir`.
 
-**The four keys.** All four sit under `[server]`.
+| Key | DuckDB setting | Default | Rejected at startup |
+|-----|----------------|---------|---------------------|
+| `query_scratch_dir` | *(none)* | `<data.path>.query-scratch` | Empty, relative, or `..` paths, glob metacharacters (`*`, `?`, `[`, `]`, `{`, `}`), or any overlap with the data root, WAL directory, or repin staging roots |
+| `query_spill_max_bytes` | `max_temp_directory_size` | `"4GiB"` | `0`, values overflowing 64 bits, or values DuckDB rejects |
+| `query_memory_limit` | `memory_limit` | `"2GiB"` | `0`, values overflowing 64 bits, or values DuckDB rejects |
+| `query_threads` | `threads` | `4` | `0` or values overflowing 32 bits |
 
-| Key | DuckDB setting | Default | Refused at startup |
-|-----|----------------|---------|--------------------|
-| `query_scratch_dir` | none | `<data.path>.query-scratch` | An empty path. An explicit path that is relative or has a `..` component. A path with a glob metacharacter (`*`, `?`, `[`, `]`, `{`, `}`). A path equal to, inside, or above the data root, the WAL directory, or a repin staging root (`<data.path>.repin-next`, `<data.path>.repin-aside`) |
-| `query_spill_max_bytes` | `max_temp_directory_size` | `"4GiB"` | Zero. A value that overflows 64 bits. A value DuckDB rejects |
-| `query_memory_limit` | `memory_limit` | `"2GiB"` | Zero. A value that overflows 64 bits. A value DuckDB rejects |
-| `query_threads` | `threads` | `4` | Zero. A value that overflows 32 bits |
+Startup rejections identify the offending key (for example, `server.query_scratch_dir must not be inside the data root (data.path)`), and `trawld --check-config` catches lexical errors before launch. `trawld` applies the three DuckDB budgets once at startup before cloning executor connections, so all queries, exports, and field samples share them. `trawld` does not check `query_spill_max_bytes` against free disk space, so size the volume using [the disk arithmetic](#the-disk-arithmetic).
 
-Each refusal names the key, such as `server.query_scratch_dir must not be inside the data root (data.path)`. `trawld --check-config` reports the config-level refusals without starting the daemon. Byte sizes use the same suffixes as the other byte-size keys. trawld applies the three budgets to the query database once, before it clones the connections the executor pool uses, and reads each one back from a clone at startup. Every query, export, and field sample shares them, so two queries together cannot spill more than `query_spill_max_bytes`. trawld does not compare `query_spill_max_bytes` with the free space of the filesystem. The value is a maximum, not a reservation, and free space changes after any check. Size the volume for it yourself, and see [the disk arithmetic](#the-disk-arithmetic) for how it sits beside `[retention] min_free_disk_bytes`.
+##### Contents of the scratch directory
 
-**What lands in the scratch directory.** Four things: each query database's private spill directory (`trawl-spill-*`, mode 0700), the hot-buffer query snapshots (`trawl-snapshot-*.ndjson`), the Parquet export staging files (`trawl-export-*.parquet`), and the rows a capture stages before it writes its file (`trawl-stage-*.ndjson`). trawld writes nothing large to `TMPDIR` for a query, a snapshot, an export, or a capture. The capture's own file goes to the [results root](#the-results-root), never to scratch, because boot empties scratch. Compaction, rollup, conform, and repin spill under the data root, and they have their own `[ingest] compaction_memory_limit`.
+`trawld` writes four categories of temporary files to `query_scratch_dir` and never writes large query data to `TMPDIR`:
 
-The spill cap counts the bytes DuckDB accounts. On disk, DuckDB can hold a little more: it counts a temp file as its highest block in use, but keeps one more block in a file that shrinks. So each live temp file can hold up to one block it does not count, of the size of its class: 32, 64, 96, 128, 160, 192, 224 or 256 KiB. A size class keeps one file until it passes 4000 blocks, about 1000 MiB at 256 KiB blocks, and then adds files whose capacities double (4000 × 2^n blocks, on DuckDB 1.5.5). While every class stays within one file, the overshoot is at most one block per class, 1,179,648 bytes in total. At the 4GiB default a class can hold several files, and each can overshoot by up to one block, so the total is one block per live file and has no fixed figure. Snapshots and export staging files have no budget of their own. At most `max_concurrent_queries + 1` snapshot files exist, each no larger than the serialized hot buffer. Export staging is bounded in count by `max_concurrent_queries`, not in size, so a large export can still fill the filesystem. `max_export_rows` limits it indirectly. Capture staging files are bounded by the capture caps: at most `[capture] installation_running` of them exist, each holding at most `[capture] max_rows` rows.
+- **DuckDB spill directories** (`trawl-spill-*`, mode `0700`)
+- **Hot-buffer snapshots** (`trawl-snapshot-*.ndjson`), at most `max_concurrent_queries + 1` files, each up to the serialized hot-buffer size
+- **Parquet export staging files** (`trawl-export-*.parquet`), at most `max_concurrent_queries` files, bounded indirectly by `max_export_rows`
+- **Capture staging files** (`trawl-stage-*.ndjson`), at most `[capture] installation_running` files, each up to `[capture] max_rows` rows
 
-**Where the directory sits.** The default is a sibling of the data root, so it lands on the same volume on every channel:
+Finalized capture files go to [the results root](#the-results-root) rather than scratch because startup empties scratch. Compaction, rollup, conformance, and repin spill under the data root under `[ingest] compaction_memory_limit`.
 
-| Install | Scratch directory | Notes |
-|---------|-------------------|-------|
-| Helm | `/var/lib/trawl/data.query-scratch`, on the PVC | `config.server.queryScratchDir` must be an absolute path below `/var/lib/trawl`. The chart refuses to render a path or a `config.data.path` that would put scratch off the data volume. With `crashDump.enabled`, it also refuses a `crashDump.mountPath` at, under, or above the scratch directory. The `/tmp` emptyDir is never used |
-| Debian | `/var/lib/trawl/data.query-scratch` | Inside the unit's `StateDirectory` and `ReadWritePaths`. A path elsewhere needs `ReadWritePaths=` extended in a drop-in |
-| `trawl trial` | `/var/lib/trawl/data.query-scratch`, on the `trawld` volume | The trial config pins it |
-| Tarball | `<data.path>.query-scratch` | trawld creates it. The service user needs write access to the data root's parent |
+`query_spill_max_bytes` caps DuckDB-accounted bytes. Because DuckDB accounts each temp file by its highest block in use while keeping up to one extra block when shrinking, each live temp file can overshoot by one block of its size class (32, 64, 96, 128, 160, 192, 224, or 256 KiB). While each class stays within one file (under 4,000 blocks), total overshoot is at most 1,179,648 bytes. At larger spill sizes, a class adds more files and total overshoot scales by one block per live file.
 
-A query-only node with a read-only data root must set `query_scratch_dir` to a writable directory. With the default on a read-only mount, startup refuses, and the message names `[server] query_scratch_dir`.
+##### Default scratch locations by channel
 
-**The lock and boot cleanup.** trawld makes the directory 0700, opens its final component without following a symlink, and takes an exclusive `flock` on it for the life of the process. Before it takes the lock, it compares the opened directory, and each directory above it, with the data root, the WAL directory, and the repin staging roots by device and inode. An overlap refuses the start however the path spells it, through a symlink included. On Linux, trawld also compares directories that sit in different mounts by their paths within the filesystem, so a bind mount that places the directory inside, above, or at the data root, the WAL directory, or a repin staging root refuses too. An overlap found this way names the mount: `... through the mount at <mount point>, as the filesystem resolves them`. When trawld cannot make that comparison, it refuses the start and names the key. Restore Linux 5.8 or later, `statx` allowed, and a readable procfs. Other platforms keep the walk over the directory's parents alone. [The operator rules](#the-operator-rules-for-mounts) list what the comparison does not cover. A second trawld that finds the lock held refuses to start with `the query scratch directory ... is locked by another trawld`. Give each trawld on one host its own directory. Distinct `[data] path` values already give distinct defaults.
+Because the default is a sibling of `[data] path`, it lands on the data volume in every installation channel:
 
-Under the lock, boot reads the whole directory and then removes what an earlier trawld left behind, such as after a SIGKILL or an eviction:
+| Install channel | Default path | Notes |
+|-----------------|--------------|-------|
+| Helm | `/var/lib/trawl/data.query-scratch` | `config.server.queryScratchDir` must stay under `/var/lib/trawl` and not overlap `crashDump.mountPath`. `/tmp` is never used |
+| Debian | `/var/lib/trawl/data.query-scratch` | Covered by `StateDirectory` and `ReadWritePaths`. Other paths require a systemd drop-in extending `ReadWritePaths=` |
+| `trawl trial` | `/var/lib/trawl/data.query-scratch` | Pinned on the `trawld` volume |
+| Tarball | `<data.path>.query-scratch` | Created by `trawld`. Requires write access to the parent of `[data] path` |
 
-- spill directories named `trawl-spill-*` that hold only DuckDB's own files (`duckdb_temp_storage_*.tmp` and `duckdb_temp_block-*.block`);
-- snapshot files named `trawl-snapshot-*.ndjson`;
-- export staging files named `trawl-export-*.parquet`, and the `tmp_`-prefixed copy that DuckDB writes beside one;
-- capture staging files named `trawl-stage-*.ndjson`;
-- nothing else.
+A query-only node with a read-only data root must set `query_scratch_dir` to a writable path, or startup fails with an error referencing `[server] query_scratch_dir`.
 
-Any other entry refuses the start: a different name, a symlink, a special file, a file owned by another user, a directory on another mount, or anything inside a spill directory that DuckDB does not name. The message names the entry and `[server] query_scratch_dir`, and trawld has removed nothing. Move the entry out, or point the key at a directory of its own. A Linux kernel before 5.8 cannot report mount ids, so the comparison above cannot run and trawld refuses the start, before any cleanup and whatever the directory holds. Restore what that paragraph names. A directory owned by another user, or one that keeps group or other bits after trawld clears them, also refuses the start. The Postgres sole-writer lock does not authorize this cleanup, because it guards a database, not a directory.
+##### Scratch locking and boot cleanup
 
-**When a query goes over budget.** The query fails with 503 `query_resource_exhausted`, and the server keeps serving. DuckDB reports the spill cap and the memory limit with the same error type, so one response covers both. The response is not a 4xx, because the budgets are shared and the same query can finish on an idle server. See [query resource exhausted](/reference/api/#query-resource-exhausted) for the contract. To let queries use more, raise `query_memory_limit` first, then `query_spill_max_bytes`, and check the [memory arithmetic](#the-memory-arithmetic). A query over a regex memory bound gets the same 503 with a regex cause in its `http_failure` event. Those bounds have no key; see [query resource exhausted](/reference/api/#query-resource-exhausted).
+At startup, `trawld` sets `query_scratch_dir` to mode `0700`, opens its final component without following symlinks, checks for overlaps against the data root, WAL directory, and repin staging roots (by device, inode, and Linux mount table), and acquires an exclusive `flock`. A second `trawld` instance sharing the same directory fails startup with `the query scratch directory ... is locked by another trawld`. Give every `trawld` instance on a host its own scratch directory.
+
+Under the lock, `trawld` cleans up leftovers from prior crashes:
+
+- `trawl-spill-*` directories containing only DuckDB temp files (`duckdb_temp_storage_*.tmp` and `duckdb_temp_block-*.block`)
+- `trawl-snapshot-*.ndjson` files
+- `trawl-export-*.parquet` files and adjacent `tmp_`-prefixed DuckDB files
+- `trawl-stage-*.ndjson` files
+
+If `query_scratch_dir` contains any unexpected file, symlink, special file, foreign-owned file, nested mount, or unknown file inside a spill directory, `trawld` deletes nothing and fails startup with an error naming the entry and `[server] query_scratch_dir`. Startup also fails if the directory is owned by another user, keeps group or other permission bits, or runs on Linux without mount-ID inspection (requires Linux 5.8 or later, `statx`, and readable procfs).
+
+##### Budget exhaustion
+
+When a query exceeds `query_memory_limit`, `query_spill_max_bytes`, or regex memory bounds, `trawld` returns `503` `query_resource_exhausted` and continues serving other traffic. See [query resource exhausted](/reference/api/#query-resource-exhausted). To increase query capacity, raise `query_memory_limit` first, then `query_spill_max_bytes`, and update container memory limits accordingly.
 
 ##### The memory arithmetic
 
-DuckDB limits bound DuckDB-managed memory only. They do not bound the process resident set. The Helm chart gives the `trawld` container an 8Gi limit and a 1Gi request, and the Debian unit sets `MemoryMax=8G`. The limit is the ceiling the kernel enforces, so it has to hold the sum of the components that can peak together:
+DuckDB limits bound DuckDB-managed memory, not the process resident set. The Helm chart gives `trawld` an `8Gi` memory limit (`1Gi` request), and the Debian unit sets `MemoryMax=8G`. That ceiling must cover all components that can peak together:
 
-| Component | Ceiling at the defaults |
-|-----------|------------------------|
-| Query database: `query_memory_limit` | 2 GiB |
-| Maintenance databases: `compaction_memory_limit` each, at most two at once (the compaction and rollup pass beside a repin; the conformance pass runs at boot, before either) | 2 × 1 GiB = 2 GiB |
-| Ingest request bodies: `max_concurrent_requests` × (`[ingest] max_body_bytes` as sent + decoded) | 32 × 2 × 16 MiB = 1 GiB |
-| Token checks: 4 Argon2id checks at 128 MiB | 512 MiB |
-| Regex reservation: live streams' compiled patterns and batch queries' RE2 allowances, a fixed size with no config key | 1.25 GiB |
-| Total of the above | 6.75 GiB |
+| Component | Ceiling at defaults |
+|-----------|---------------------|
+| Query database (`query_memory_limit`) | 2 GiB |
+| Maintenance databases (`compaction_memory_limit`, at most 2 concurrent: compaction or rollup alongside repin) | 2 GiB |
+| Ingest request bodies (`max_concurrent_requests` × 2 × `[ingest] max_body_bytes`) | 1 GiB |
+| Token verification (4 concurrent Argon2id checks × 128 MiB) | 512 MiB |
+| Regex reservation (compiled live-stream patterns and batch RE2 allowances, fixed and not configurable) | 1.25 GiB |
+| **Subtotal** | **6.75 GiB** |
 
-The hot buffer (`hot_buffer_max_bytes` is its serialized size, and its resident size is larger), the self-telemetry buffer, parse structures, response buffers, DuckDB allocations outside its limit, and allocator overhead come on top. DuckDB's RE2 regex engine allocates outside `query_memory_limit`, so trawld counts it in the regex reservation instead: each batch query holds an allowance for its regexes before DuckDB binds them. Memory the allocator keeps after regex work is at most what that work held, so it sits inside the reservation too. With everything on top, the worst case at the defaults is about 7.35 to 7.85 GiB of the 8 GiB limit. That is a sizing, not a measured bound. The 1Gi request is what the scheduler reserves for the pod; an idle trawld uses well under it. If you raise `max_concurrent_requests`, `query_memory_limit`, or `compaction_memory_limit`, raise the container limit by the same amount.
+The hot buffer, self-telemetry buffer, parse structures, response buffers, DuckDB overhead outside its limit, and allocator overhead add on top (DuckDB's RE2 engine is accounted inside the 1.25 GiB regex reservation). At the defaults, worst-case peak sizing is roughly 7.35 to 7.85 GiB within the 8 GiB limit. An idle `trawld` runs well below the 1 GiB pod request. If you raise `max_concurrent_requests`, `query_memory_limit`, or `compaction_memory_limit`, raise the container or unit memory limit by the same amount.
 
 ##### The disk arithmetic
 
-Query spill, snapshots, export staging, and capture staging use ordinary headroom on the data filesystem, and pressure deletion compares the real free space with `[retention] min_free_disk_bytes`. The default floor of 6 GiB covers the 4 GiB spill budget, `max_concurrent_queries + 1` hot-buffer snapshots (9 × 100 MiB at 8 permits), and some export staging. A large query can therefore start pressure deletion early, but it does not eat the room the WAL needs. trawld does not check the floor against the spill budget, and a floor of `0` stays valid. If you raise `query_spill_max_bytes`, raise the floor by the same amount.
+Query spill, snapshots, export staging, and capture staging consume free space on the data volume, which `[retention] min_free_disk_bytes` monitors. The default 6 GiB floor covers the 4 GiB spill budget, `max_concurrent_queries + 1` hot-buffer snapshots (900 MiB at 8 permits), and export staging. Heavy queries can trigger disk-pressure retention early without starving the WAL. If you raise `query_spill_max_bytes`, raise `min_free_disk_bytes` by the same amount.
 
-The results root sits on the data filesystem too, by default, and holds at most `[capture] installation_bytes` (512 MiB) of capture files. Pressure deletion never deletes a capture, so count that quota as used space when you size the volume.
+By default, the results root shares the data volume and can store up to `[capture] installation_bytes` (512 MiB) plus `[investigation] evidence_installation_bytes` (1 GiB). Disk-pressure retention never deletes captures or evidence, so count those quotas as reserved space.
 
 #### The results root
 
-`[server] results_dir` names the directory where [captured results](/reference/api/#captured-results) live: one Parquet file per capture, `<id>.parquet`, mode 0600. The default is a sibling of the data root, `<data.path>.results`, so it lands on the data volume on every channel: `/var/lib/trawl/data.results` on Helm, on Debian, and in `trawl trial`. On Helm, `config.server.resultsDir` sets it, and the chart refuses to render a path off the data volume, one that overlaps the scratch directory, or one at, under, or above `crashDump.mountPath`. On Debian, a path outside `/var/lib/trawl` needs the unit's `ReadWritePaths=` extended in a drop-in.
+`[server] results_dir` stores [captured results](/reference/api/captures/) as mode-`0600` Parquet files (`<id>.parquet`). Its default `<data.path>.results` lands on the data volume across all install channels (`/var/lib/trawl/data.results` on Helm, Debian, and `trawl trial`). On Helm, `config.server.resultsDir` must stay under `/var/lib/trawl` and not overlap `query_scratch_dir` or `crashDump.mountPath`. On Debian, paths outside `/var/lib/trawl` require extending `ReadWritePaths=` in a systemd drop-in.
 
-A capture must survive a restart until it expires, so the results root is not query scratch, and boot never empties it.
+Unlike query scratch, captures must survive restarts until expiry, so startup reconciles `results_dir` rather than emptying it.
 
-| Refused at startup | Checked |
-|--------------------|---------|
-| An empty path. An explicit path that is relative or has a `..` component. A path with a glob metacharacter | As written, by `trawld --check-config` too |
-| A path equal to, inside, or above the data root, the WAL directory, a repin staging root, or the query scratch directory | As written, and again at startup by device and inode, so a symlink cannot hide an overlap. On Linux the startup check also compares directories in different mounts by their paths within the filesystem, so a bind mount cannot hide one either. The refusal names the mount with `through the mount at <mount point>`. When that comparison cannot be made, the start is refused. Other platforms keep the walk over parents. See [the operator rules](#the-operator-rules-for-mounts) |
-| A final path component that is a symlink, or a directory that another user owns | At startup |
-| A directory that another trawld holds | At startup, with `the results root ... is locked by another trawld` |
+| Condition rejected at startup | When checked |
+|-------------------------------|--------------|
+| Empty, relative, or `..` path, or glob metacharacters | Config parse and `trawld --check-config` |
+| Equal to, inside, or above the data root, WAL directory, repin staging roots, or `query_scratch_dir` | Config parse and startup (device, inode, and Linux mount table) |
+| Final path component is a symlink, or directory is owned by another user | Startup |
+| Directory is locked by another `trawld` process | Startup (`the results root ... is locked by another trawld`) |
 
-Each refusal names the key, such as `server.results_dir must not be inside the query scratch directory (server.query_scratch_dir)`. Give each trawld on one host its own results root. Distinct `[data] path` values already give distinct defaults. A query-only node with a read-only data volume must set `results_dir` to a writable directory, as it sets `query_scratch_dir`.
+A query-only node with a read-only data volume must set `results_dir` to a writable directory.
 
-At startup, trawld makes the directory 0700 if it is missing, opens its final component without following a symlink, removes any group or other permission, and takes an exclusive `flock` on it for the life of the process. It is one of the owner-only roots that every start closes, and that [`trawld --doctor`](#check-the-installation-with-trawld---doctor) checks in `server.data.root`. Every file in it is 0600:
+At startup, `trawld` creates `results_dir` with mode `0700` if absent, opens it without following symlinks, removes group and other permissions, and takes an exclusive `flock`. [`trawld --doctor`](#check-the-installation-with-trawld---doctor) checks this root under `server.data.root`.
 
-| Entry | What it is |
-|-------|------------|
-| `<id>.parquet` | A captured result. `id` is 32 lowercase hex digits |
-| `.stage-*.parquet` | A capture file being written. trawld renames it to `<id>.parquet` once it is complete and synced |
+| Entry | Purpose |
+|-------|---------|
+| `<id>.parquet` | Completed captured result (`id` is 32 lowercase hex digits) |
+| `.stage-*.parquet` | In-progress capture file renamed to `<id>.parquet` once synced |
 
-trawld leaves any other entry alone and logs it as `results_root_foreign_entry`.
+`trawld` leaves unknown entries untouched and logs `results_root_foreign_entry`.
 
-After it admits the app-state database, and before it serves a request, trawld matches the files against the capture records:
+After admitting the app-state database and before serving traffic, `trawld` reconciles `results_dir` against database records:
 
-- it removes every `.stage-*.parquet` file;
-- it removes every `<id>.parquet` file that no live capture names;
-- it marks every live capture whose file is missing, so a read answers 409 `result_unavailable`;
-- it expires every temporary capture past its `expires_at`, and removes its file;
-- it prunes the oldest temporary captures of each key over `[capture] per_key_results` or `per_key_bytes`, then of the installation over `installation_results` or `installation_bytes`, and removes their files. A read of a pruned capture answers 410 `result_gone`.
+- Removes leftover `.stage-*.parquet` files and orphaned `<id>.parquet` files
+- Marks live captures whose files are missing so reads return `409` `result_unavailable`
+- Expires temporary captures past `expires_at` and deletes their files
+- Prunes the oldest temporary captures exceeding `[capture] per_key_*` or `installation_*` quotas so reads return `410` `result_gone`
 
-A failure in that pass stops the start. While trawld runs, a sweep expires due captures, deletes their records past `[capture] tombstone_secs`, and removes files that no live capture names once they are older than `[capture] deadline_secs`. See [captured result outcomes](/reference/api/#captured-result-outcomes).
+Reconciliation failures abort startup. While running, a background sweep expires due captures, removes tombstone records past `[capture] tombstone_secs`, and deletes orphaned files older than `[capture] deadline_secs`. See [captured result outcomes](/reference/api/captures/#captured-result-outcomes).
 
 #### The operator rules for mounts
 
-The query scratch directory and the results root are held apart from the data root, the WAL directory, and the repin staging roots. On Linux, trawld reads the mount ID of each pair of directories. Directories in one mount are compared by device and inode through their parents. Directories in different mounts are compared by their paths within the filesystem, but only when both mounts are on the same filesystem. The comparison needs Linux 5.8 or later, `statx` allowed, and a readable procfs. When it cannot be made, trawld refuses the start, and the message names the held directory, its setting, and the reason. Other platforms keep the walk over parents. On every platform, a root path that trawld cannot look up, such as one through a directory that the service user may not search, refuses the start with `cannot look up <root> <path> to prove the <directory> <path> apart from it`, unless the lookup fails only because part of the path does not exist yet or is not a directory.
+`trawld` verifies at startup that `query_scratch_dir` and `results_dir` do not overlap the data root, WAL directory, or repin staging roots. On Linux, it reads mount IDs to compare paths within the same mount (by device and inode) and across mounts on the same filesystem (by source path).
 
-The comparison guards against a configuration mistake. It does not stop an operator who has `CAP_SYS_ADMIN` and changes the layout later. These rules stay with the operator:
+This check requires Linux 5.8 or later, `statx`, and readable procfs. Startup fails if the check cannot run or if a root path cannot be traversed (unless the missing component does not exist yet or is not a directory). Non-Linux platforms walk parent directories only.
 
-- Two bind mounts of sibling directories of one filesystem are fine. A compose file with one bind per directory, such as `data` and `results`, compares as siblings and starts.
-- Do not make a mount inside a root. Retention deletes a date directory with `remove_dir_all`, which reaches through a mount made below it, so a bind mount under a data date directory exposes the mounted files to deletion.
-- Do not alias a root through an overlayfs layer, or through a second mount of one network export. The comparison does not see either.
-- Do not change mounts after startup. trawld checks the layout once, when it admits the roots.
-- Do not move a directory that a bind mount comes from while trawld starts or runs. The comparison takes each mount's source path from the mount table. A source moved into a root after trawld last reads that table goes unseen.
-- `trawld --check-config` and the doctor keep the lexical rule: they compare the paths as written and do not predict the mount comparison. Only the startup refusal sees a bind alias.
+Keep these mount rules when operating `trawld`:
+
+- **Sibling bind mounts are safe.** Mounting separate sibling directories (such as `data` and `results`) from one filesystem passes validation.
+- **Do not mount inside a root.** Retention deletes date directories recursively and will traverse mounts placed beneath them.
+- **Do not alias roots through overlayfs or duplicate network mounts.** Startup checks cannot detect those aliases.
+- **Do not change mounts or move bind-mount sources after startup.** Layout verification runs once at boot.
+- **Expect lexical checks offline.** `trawld --check-config` and `trawld --doctor` check path strings only. Bind-mount overlaps are caught at startup.
 
 #### `[server.rate_limit]`
 
-Every API key gets an independent token bucket per route class.
+Each API key receives an independent token bucket per route class.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `default_rpm` | integer | `100` | Requests per minute per key on the interactive API routes. `0` disables |
+| `default_rpm` | integer | `100` | Requests per minute per key on interactive API routes. `0` disables |
 | `ingest_rpm` | integer | `1000` | Requests per minute per key on `/api/v1/ingest`. `0` disables |
 
 ```toml
@@ -614,73 +312,60 @@ ingest_rpm = 1000
 
 Notes:
 
-- The `ingest_rpm` ceiling is earned by the `ingest` permission. A key without it draws on its `default_rpm` bucket when it posts to `/api/v1/ingest`, and the route answers 403.
-- A role's `rate_rpm` in the fleet keystore replaces the class default for every key holding that role, and the largest `rate_rpm` across a key's roles wins. That one value applies in each route class the key touches, spent separately.
-- `rate_rpm` is always greater than 0, so a role override re-enables limiting for its keys even when the class default is `0`.
+- Only keys with the `ingest` permission use `ingest_rpm`. A key without `ingest` draws from `default_rpm` when posting to `/api/v1/ingest` and receives `403`.
+- A role's `rate_rpm` in the Fleet keystore overrides the class default for every key assigned that role, using the largest `rate_rpm` across the key's roles. That value applies independently to each route class the key uses.
+- Because `rate_rpm` is always greater than `0`, a role override re-enables rate limiting even when the class default is `0`.
 
 #### The query debug log
 
-`[server] query_log`, `TRAWL_QUERY_LOG`, or `--query-log` selects an owner-only
-ndjson log. Each entry combines identity, raw query text, SQL parameter values,
-source paths, and result samples, so keep the file in a private directory.
-A symlink at the configured path, or a file that trawld does not own or cannot
-make owner-only, refuses the start. See
-[enable, inspect, and remove the debug log](/operate/health/#enable-the-query-debug-log).
+`[server] query_log`, `TRAWL_QUERY_LOG`, or `--query-log` writes an owner-only NDJSON log with one entry per query execution. Each entry includes caller identity, raw query text, SQL parameters, source paths, and result samples, so keep it in a private directory. Startup fails if the path is a symlink, owned by another user, or cannot be restricted to its owner. See [enable the query debug log](/operate/health/#enable-the-query-debug-log).
 
 ### Helm TLS selection
 
-The chart's `tls.mode` selects `auto` for a daemon-generated self-signed
-certificate, `secret` for the existing `tls.secretName`, or `certManager` to
-create a Certificate and mount its generated Secret. cert-manager mode requires
-`tls.certManager.issuerRef.name` and `tls.certManager.dnsNames`; issuer kind
-defaults to `ClusterIssuer` and group to `cert-manager.io`. Namespaced `Issuer`
-resources must be in the release namespace.
+The Helm chart's `tls.mode` selects how `trawld` obtains its TLS certificate:
 
-Both Secret modes mount `tls.crt` and `tls.key` at `/etc/trawl/tls/` and set the
-daemon paths accordingly. See [configure the daemon API certificate](/operate/deployment/#configure-the-daemon-api-certificate)
-for complete setup and verification instructions. Browser-ingress TLS remains
-a separate setting under `ingress.tls`.
+- `auto`: `trawld` generates a self-signed certificate.
+- `secret`: mounts an existing Secret named by `tls.secretName`.
+- `certManager`: creates a cert-manager `Certificate` requiring `tls.certManager.issuerRef.name` and `tls.certManager.dnsNames`. Issuer kind defaults to `ClusterIssuer` and group defaults to `cert-manager.io`. Namespaced `Issuer` resources must reside in the release namespace.
 
-With `web.enabled`, the chart also sets how the `trawl-web` sidecar verifies
-trawld:
+Both Secret-backed modes mount `tls.crt` and `tls.key` at `/etc/trawl/tls/` and configure `trawld` to use them. Browser-ingress TLS is configured separately under `ingress.tls`. See [configure the daemon API certificate](/operate/deploy-kubernetes/#configure-the-daemon-api-certificate).
 
-| `tls.mode` | Values the sidecar needs | Rendered `[web]` keys |
-|------------|--------------------------|-----------------------|
-| `auto` | None. `tls.upstreamServerName` and `tls.upstreamCa` are refused | `upstream_ca_path = "{state_dir}/tls/cert.pem"`, from the data volume's `tls/` directory mounted read-only |
-| `secret` | `tls.upstreamServerName` and `tls.upstreamCa` | `upstream_url = "https://<upstreamServerName>:<port>"`, `upstream_connect_addr = "127.0.0.1:<port>"`, and `upstream_ca_path` unless `upstreamCa` is `system` |
-| `certManager` | `tls.upstreamCa`. `tls.upstreamServerName` defaults to the first `dnsNames` entry that is not a wildcard | The same keys as `secret` |
+When `web.enabled` is `true`, the chart also configures how the `trawl-web` sidecar verifies `trawld`:
 
-`tls.upstreamCa` accepts `secret`, which pins `ca.crt` from the TLS Secret,
-`system`, which uses the platform roots, or the absolute path of a CA file
-that you mount with `web.extraVolumes` and `web.extraVolumeMounts`.
+| `tls.mode` | Required sidecar values | Rendered `[web]` keys |
+|------------|-------------------------|-----------------------|
+| `auto` | None (`tls.upstreamServerName` and `tls.upstreamCa` are rejected) | `upstream_ca_path = "{state_dir}/tls/cert.pem"` from the data volume mounted read-only |
+| `secret` | `tls.upstreamServerName` and `tls.upstreamCa` | `upstream_url`, `upstream_connect_addr = "127.0.0.1:<port>"`, and `upstream_ca_path` (unless `upstreamCa` is `system`) |
+| `certManager` | `tls.upstreamCa` (`tls.upstreamServerName` defaults to the first non-wildcard `dnsNames` entry) | Same keys as `secret` |
+
+`tls.upstreamCa` accepts `secret` (pins `ca.crt` from the TLS Secret), `system` (uses platform roots), or an absolute path to a CA file mounted with `web.extraVolumes` and `web.extraVolumeMounts`.
 
 ### `[data]`
 
-The daemon owns a directory tree. For local file or glob selection, use the
-CLI's `trawl query --data` option instead.
+Configures the Parquet corpus directory owned by `trawld`. For ad-hoc local files or globs, use `trawl query --data` instead.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `path` | string | *(required)* | Parquet data directory. Glob metacharacters (`*`, `?`, `[`, `]`, `{`, `}`) and a `..` component are not accepted |
-
-Notes:
-
-- Point `path` at a directory inside the storage volume, not at the mount point. A repin stages `data.repin-next/` and `data.repin-aside/` as siblings, and hardlinks and renames cannot cross a filesystem boundary. Both packaged layouts put the volume at `/var/lib/trawl` and the data at `/var/lib/trawl/data`.
-- Keep the whole corpus on one filesystem. A repin is refused before it builds anything when the data root is a mount point or its env subtree holds one, and the refusal names the path.
+| `path` | string | *(required)* | Parquet data directory. Glob metacharacters (`*`, `?`, `[`, `]`, `{`, `}`) and `..` components are rejected |
 
 ```toml
 [data]
 path = "/var/lib/trawl/data"
 ```
 
+Notes:
+
+- Point `path` at a subdirectory inside the storage volume rather than the mount point itself. Repins stage `data.repin-next/` and `data.repin-aside/` as sibling directories, and hardlinks and renames cannot cross filesystems. Packaged layouts mount the volume at `/var/lib/trawl` and store data at `/var/lib/trawl/data`.
+- Keep the entire corpus on one filesystem. A repin fails before modifying anything if the data root is a mount point or contains a nested mount.
+
 ### `[auth]`
 
-API keys and roles live in the fleet-auth postgres keystore.
+Connects `trawld` to the Fleet keystore PostgreSQL database for API keys and roles.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `database_url` | string | *(required unless `FLEET_DATABASE_URL` is set)* | Fleet keystore URL. `FLEET_DATABASE_URL` takes precedence |
-| `audit_interval_secs` | integer | `30` | How often trawld polls the keystore for key and role changes made by `fleet-admin`. `0` disables polling |
+| `database_url` | string | *(required unless `FLEET_DATABASE_URL` is set)* | Fleet keystore PostgreSQL URL. `FLEET_DATABASE_URL` overrides this key |
+| `audit_interval_secs` | integer | `30` | Interval in seconds to poll the keystore for key and role changes. `0` disables polling |
 
 ```toml
 [auth]
@@ -689,36 +374,36 @@ database_url = "postgres://fleet:CHANGE_ME@db.example.com:5432/fleet"
 
 Notes:
 
-- trawld starts only after the fleet database is reachable and initialized with `fleet-admin migrate`. See [database provisioning](/operate/deployment/#provision-the-databases).
-- trawld checks key validity on every request, so a revocation takes effect on the next one.
-- Polling emits `key_created`, `key_revoked`, `key_roles_changed`, `role_created`, `role_changed`, and `role_deleted` audit events. Each key event, `key_revoked` included, carries the key's roles and the permissions they resolved to. These are the roles and permissions the poll observed. They do not prove what the key could do at the moment of the change.
-- The audit trail reports the changes each poll observes, not the order they happened in. A key created and revoked between two polls reports `key_created`, then `key_revoked`.
-- If the first keystore snapshot fails, trawld retries it every `audit_interval_secs` until it succeeds. Each failed read logs `audit_error` with `phase` (`init` or `poll`) and `operation` (`list_keys` or `list_roles`). A failed poll keeps the last snapshot, so the next poll reports what changed.
-- When the first snapshot succeeds after failed attempts, trawld logs `audit_gap` before `audit_start`. Its fields are `unaudited_from`, `unaudited_until`, `attempts` (the number of failed attempts), and `reconstruction = "none"`. Changes inside that window are not reported later.
+- The Fleet keystore must be reachable and migrated with `fleet-admin migrate` before `trawld` starts. See [provision the databases](/operate/deployment/#provision-the-databases).
+- `trawld` validates API keys on every request, so key revocations take effect immediately.
+- Audit polling emits `key_created`, `key_revoked`, `key_roles_changed`, `role_created`, `role_changed`, and `role_deleted` events reflecting what each poll observed, including each key's roles and resolved permissions at poll time.
+- If the initial keystore snapshot fails, `trawld` retries every `audit_interval_secs` and logs `audit_error` with `phase` (`init` or `poll`) and `operation` (`list_keys` or `list_roles`). Once an initial snapshot succeeds after failures, `trawld` logs `audit_gap` (with `unaudited_from`, `unaudited_until`, `attempts`, and `reconstruction = "none"`) before `audit_start`. Failed later polls retain the prior snapshot so the next poll diffs against it.
 
 ### `[ingest]`
+
+Configures HTTP ingestion, the write-ahead log, the hot buffer, compaction, and field derivation.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Enable `POST /api/v1/ingest` |
-| `max_body_bytes` | byte size | `"16M"` | Request body limit for ingest, as sent and once gzip is decoded. A gzip request can hold its wire body and its decoded body at once, up to twice this value. A key without the `ingest` permission is refused before its body is read |
-| `wal_dir` | path | `{data.path}/wal/` | Write-ahead log directory. A `..` component is not accepted |
-| `compaction_interval_secs` | integer | `10` | How often the WAL-to-parquet compaction task runs. Must be greater than `0` when ingest is enabled |
-| `internal_telemetry` | bool | `true` | Write server events into the ingest pipeline as `service=trawld` |
-| `daily_rollup` | bool | `true` | Merge hourly parquet files into daily files for older dates |
-| `event_bus_capacity` | integer | `4096` | Broadcast channel capacity behind SSE. A full channel makes slow subscribers lag |
-| `hot_buffer_max_events` | integer | `100000` | Events the hot buffer holds. A write that does not fit is refused, and admitted events stay until compaction drains them. HTTP and syslog may fill 15/16 of the cap, and internal telemetry may fill all of it. See [hot-buffer admission](/architecture/data-flow/#hot-buffer-admission) |
-| `hot_buffer_max_bytes` | byte size | `"100M"` | Serialized ndjson bytes the hot buffer holds, admitted the same way as `hot_buffer_max_events`. A write must fit both caps |
-| `stats_interval_secs` | integer | `60` | How often server stats are emitted as telemetry. Must be greater than `0` |
-| `telemetry_flush_interval_secs` | integer | `1` | How often buffered tracing events are flushed to the WAL. Must be greater than `0` |
-| `telemetry_buffer_max_bytes` | byte size | `"16M"` | One estimated memory budget for everything self-telemetry holds while the WAL is unhealthy: active buffer, retry queue, and the batch in flight. Minimum `"64K"` |
-| `compaction_chunk_size` | integer | `500` | Maximum WAL files merged per compaction chunk. A larger backlog is split into chunks. At most `4096`, because each chunk's publication marker names every file it merges |
-| `compaction_memory_limit` | string | `"1GiB"` | DuckDB memory limit for each compaction, rollup, conform, and repin database, as a DuckDB memory string. `GiB` and `MiB` are 1024-based; DuckDB reads `GB` and `MB` as powers of ten. At most two of these databases run at once, beside `[server] query_memory_limit`. A statement that runs out of this limit is a resource failure, not bad input: trawld logs `maintenance_resource_exhausted`, counts it in `trawl_maintenance_resource_exhausted_total`. What follows depends on the operation. Compaction and rollup keep their inputs and retry on the next pass of the compaction task. A repin statement that runs out of memory with no fallback aborts the repin: the job ends `failed` and is not retried, so submit a new job. The boot conformance pass leaves the file incomplete and retries it on the next boot. Optional sampling falls back and the pass completes, and trawld logs and counts the statement the same way. Misfit sample capture in compaction and conform records the conflict without samples. The repin scan's sampled measurement reruns as a plain count with no samples, and the repin continues. See [the memory arithmetic](#the-memory-arithmetic) |
-| `default_env` | string | `"prod"` | Fills a missing `env`, recorded as the `env.defaulted` repair. Must pass the env charset and belong to `envs` |
-| `envs` | string array | `[default_env]` | Environment allowlist. Entries must match `[a-z0-9_-]{1,32}`. `wal` and `scheduled` are reserved |
-| `trusted_relays` | CIDR array | `[]` | Peers whose address trawld must never stamp as a `host` |
-| `severity_from` | source array | `["severity", "severity_text", "level"]` | Wire keys `_severity` derives from, in precedence order |
-| `time_from` | source array | `["_time", "timestamp", "@timestamp"]` | Wire keys `_time` derives from, in precedence order. Must contain `_time` |
+| `max_body_bytes` | byte size | `"16M"` | Maximum ingest body size, applied both on the wire and after gzip decoding |
+| `wal_dir` | path | `{data.path}/wal/` | Write-ahead log directory. `..` components are rejected |
+| `compaction_interval_secs` | integer | `10` | Interval in seconds between WAL-to-Parquet compaction cycles. Must be greater than `0` when ingest is enabled |
+| `internal_telemetry` | bool | `true` | Ingest `trawld` server events into the pipeline as `service=trawld` |
+| `daily_rollup` | bool | `true` | Merge hourly Parquet files into daily files for older dates |
+| `event_bus_capacity` | integer | `4096` | Broadcast channel size for SSE live tail. Full channels cause slow subscribers to lag |
+| `hot_buffer_max_events` | integer | `100000` | Maximum events in the hot buffer before writes are rejected |
+| `hot_buffer_max_bytes` | byte size | `"100M"` | Maximum serialized NDJSON bytes in the hot buffer before writes are rejected |
+| `stats_interval_secs` | integer | `60` | Interval in seconds for emitting server stats telemetry. Must be greater than `0` |
+| `telemetry_flush_interval_secs` | integer | `1` | Interval in seconds for flushing buffered tracing events to the WAL. Must be greater than `0` |
+| `telemetry_buffer_max_bytes` | byte size | `"16M"` | Total estimated memory budget for self-telemetry while the WAL is unhealthy. Minimum `"64K"` |
+| `compaction_chunk_size` | integer | `500` | Maximum WAL files merged per compaction chunk (`1` to `4096`) |
+| `compaction_memory_limit` | string | `"1GiB"` | DuckDB memory limit per compaction, rollup, conform, or repin database (`GiB` and `MiB` are 1024-based, while `GB` and `MB` are 1000-based) |
+| `default_env` | string | `"prod"` | Default `env` applied to events without one (recorded as `env.defaulted`). Must be in `envs` |
+| `envs` | string array | `[default_env]` | Allowed environment names matching `[a-z0-9_-]{1,32}`. `wal` and `scheduled` are reserved |
+| `trusted_relays` | CIDR array | `[]` | Peer CIDR ranges whose addresses `trawld` never stamps as `host` |
+| `severity_from` | source array | `["severity", "severity_text", "level"]` | Wire fields used to derive `_severity`, in precedence order |
+| `time_from` | source array | `["_time", "timestamp", "@timestamp"]` | Wire fields used to derive `_time`, in precedence order. Must include `_time` |
 
 ```toml
 [ingest]
@@ -728,18 +413,22 @@ default_env = "prod"
 envs = ["prod", "lab"]
 ```
 
-Notes:
+Behavior details for `[ingest]` keys:
 
-- `telemetry_buffer_max_bytes` must be at least `64K` (65536 bytes), and a smaller value, including `0`, fails the load. The floor leaves room for the `telemetry_dropped` record that reports buffer drops. To turn self-telemetry off, set `internal_telemetry = false`. Over the budget, trawld sheds the oldest queued batches first and then the incoming event, counted in `trawl_telemetry_events_dropped_total{reason="buffer_cap"}`.
-- Boot [hydration](/architecture/data-flow/#hydration) loads the surviving WAL into the hot buffer against `hot_buffer_max_events` and `hot_buffer_max_bytes`. If you lower either cap across a restart, a backlog that fitted before can stop fitting. What does not fit is overhang: searches answer 503 `corpus_recovering` until compaction drains it. This happens once, after that restart.
-- An event whose `env` is not in the allowlist is rejected. The allowlist gates writes only: removing an env stops new ingest for it while its directories stay queryable and age out normally. trawld validates the list at load and refuses to start on a bad entry.
-- A host-less event from a `trusted_relays` peer is rejected on HTTP, and kept with `host` omitted on syslog. An invalid CIDR entry is fatal at boot. Peer addresses canonicalize before matching, so an IPv4-mapped peer such as `::ffff:192.0.2.7` matches a plain v4 entry. Behind a NAT or a load balancer that rewrites the source address (SNAT), an unlisted peer is the translator, so a host-less event gets `host.from_peer` and a host that looks right but is the translator's address. `host.from_peer` is a routine repair and writes no warning. List the translator's address in `trusted_relays`, or make the sender send `host`.
+- **Ingest body limits.** A gzip-compressed request can buffer both its compressed wire body and decoded body at once (up to `2 × max_body_bytes`). Keys lacking the `ingest` permission are rejected before `trawld` reads the body.
+- **Hot-buffer admission.** Incoming writes must fit both `hot_buffer_max_events` and `hot_buffer_max_bytes`. HTTP and syslog may use up to `15/16` of each cap, while internal telemetry may use the full cap. Admitted events remain until compaction drains them. If you lower either cap across a restart and surviving WAL events no longer fit during boot [hydration](/architecture/data-flow/#hydration), searches return `503` `corpus_recovering` until compaction drains the backlog. See [hot-buffer admission](/architecture/data-flow/#hot-buffer-admission).
+- **Self-telemetry budget.** `telemetry_buffer_max_bytes` must be at least `64K` (`65536` bytes) to leave room for drop accounting. Set `internal_telemetry = false` to disable self-telemetry. Above the budget, `trawld` drops the oldest queued batches first, then incoming events, incrementing `trawl_telemetry_events_dropped_total{reason="buffer_cap"}`.
+- **Maintenance memory exhaustion.** At most two maintenance DuckDB instances run concurrently alongside the query database (see [the memory arithmetic](#the-memory-arithmetic)). When a maintenance statement hits `compaction_memory_limit`, `trawld` logs `maintenance_resource_exhausted` and increments `trawl_maintenance_resource_exhausted_total`:
+  - Compaction and rollup keep their inputs and retry on the next cycle.
+  - A repin statement without a fallback fails the repin job (submit a new job after adjusting the limit).
+  - Boot conformance leaves the file incomplete and retries on the next boot.
+  - Optional sampling falls back cleanly: compaction and conformance record conflicts without samples, and repin scans fall back to plain counts.
+- **Environment allowlist.** `envs` gates writes only. Removing an environment blocks new writes while existing data remains visible and ages out normally. Invalid entries fail startup.
+- **Trusted relays.** Events without `host` from a `trusted_relays` peer are rejected on HTTP and stored without `host` on syslog. Peer addresses canonicalize before matching, so IPv4-mapped addresses such as `::ffff:192.0.2.7` match IPv4 CIDRs. Behind NAT or a load balancer that rewrites source IPs, add the translator to `trusted_relays` or configure senders to supply `host`, otherwise `trawld` stamps the translator's IP as `host` (`host.from_peer`). Invalid CIDRs fail startup.
 
-#### Derivation sources (`severity_from` / `time_from`)
+#### Derivation sources (`severity_from` and `time_from`)
 
-Derivation only reads. Every source stays where it arrived, as an ordinary
-queryable column under its sender's name. These are the defaults, and the
-packaged `trawld.toml` and the Helm chart state the same lists:
+Derivation reads source fields without removing or modifying them, so each source remains an ordinary column under its original name. The default lists match the packaged `trawld.toml` and Helm chart:
 
 ```toml
 [ingest]
@@ -747,8 +436,7 @@ severity_from = ["severity", "severity_text", "level"]
 time_from = ["_time", "timestamp", "@timestamp"]
 ```
 
-An entry takes the bare spelling or the typed spelling. For a sender whose
-`syslog_severity` carries syslog numerals:
+Each entry accepts a bare field name or a typed table specifying `dialect`. For a forwarder whose `syslog_severity` field contains numeric syslog severities:
 
 ```toml
 [ingest]
@@ -756,43 +444,33 @@ severity_from = ["level", { field = "syslog_severity", dialect = "syslog" }]
 time_from = ["_time", "timestamp", "@timestamp"]
 ```
 
-`dialect` is `otel` or `syslog`, and it governs numerals only. A word such as
-`error` always reads through the one token table. OTel numerals are 1 to 24 read
-straight. Syslog numerals are 0 to 7 read inverted, where `0` is emerg and `7`
-is debug.
+`dialect` accepts `otel` or `syslog` and applies only to numeric values. Text values such as `"error"` always map through the standard token table. OTel numbers map `1` through `24` ascending, while syslog numbers map `0` (emerg) through `7` (debug) descending.
 
-trawld validates both lists at startup and refuses to start on a bad entry,
-naming the list and the index.
+`trawld` validates both lists at startup and fails on any invalid entry, identifying the list and index:
 
 | Rule | Applies to |
 |------|------------|
-| Field name non-empty, at most 255 bytes | both |
-| Already ASCII-lowercase | both |
-| No duplicate field names within one list | both |
-| At most 8 entries | both |
-| No reserved (`_`-prefixed) names | `severity_from` |
-| Must contain `_time`, the only reserved name permitted | `time_from` |
+| Non-empty field name, at most 255 bytes | Both |
+| Already ASCII-lowercase | Both |
+| No duplicate field names in one list | Both |
+| At most 8 entries | Both |
+| No `_`-prefixed reserved names | `severity_from` |
+| Must include `_time` (the only allowed reserved name) | `time_from` |
 | `dialect` must be `otel` or `syslog` | `severity_from` |
-| `dialect` on an entry is an error | `time_from` |
-| Empty list is legal and derives nothing | `severity_from` |
+| `dialect` is forbidden | `time_from` |
+| Empty list is allowed (derives nothing) | `severity_from` |
 
-Each producer profile prepends its own fixed sources. Those are not
-configurable, they beat a configured entry of the same name, and they do not
-count against the 8-entry bound. A change to either list applies from the next
-event onward and re-derives no stored event. For the derivation rules, see
-[the event contract](/reference/events/#severity-derivation).
+Producer profiles prepend their own fixed sources ahead of configured lists without counting toward the 8-entry limit. Changes apply only to newly ingested events. See [severity derivation](/reference/events/#severity-derivation).
 
 ### `[retention]`
 
-Two policies run independently. Age retention deletes a date directory once it
-is older than the limit that applies to its env. Disk-pressure retention is
-install-wide.
+Age retention deletes date directories older than each environment's limit. Disk-pressure retention runs installation-wide.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `max_age_days` | integer | `90` | Delete data older than this many days in every env without an override. `0` keeps that data forever |
-| `min_free_disk_bytes` | byte size | `"6GiB"` | Below this much free disk, delete date directories until free space is back above it. `0` disables. Not checked against `[server] query_spill_max_bytes`; see [the disk arithmetic](#the-disk-arithmetic) |
-| `retention_interval_secs` | integer | `3600` | How often the retention task runs. Must be greater than `0` |
+| `max_age_days` | integer | `90` | Delete data older than this many days in environments without an override. `0` keeps data indefinitely |
+| `min_free_disk_bytes` | byte size | `"6GiB"` | Delete date directories when free disk drops below this threshold. `0` disables. See [the disk arithmetic](#the-disk-arithmetic) |
+| `retention_interval_secs` | integer | `3600` | Interval in seconds between retention sweeps. Must be greater than `0` |
 
 ```toml
 [retention]
@@ -807,36 +485,37 @@ max_age_days = 365
 
 Notes:
 
-- Disk-pressure candidates rank by age divided by the env's effective age limit, largest first, then older date, then path. An env with a zero age limit ranks last and stays eligible. See [free disk space](/operate/retention/#free-disk-space).
-- The largest global or per-env age is both the `/schema` observation window and the pin-GC floor. A zero anywhere disables that window, and `?all=true` lifts it.
-- A repin marker or a staging root suppresses both sweeps. See [clear suppressed retention](/operate/retention/#clear-suppressed-retention).
+- Disk-pressure deletion ranks directories by `age / effective_max_age_days` descending, then older date, then path. Environments with `max_age_days = 0` rank last but remain eligible. See [free disk space](/operate/retention/#free-disk-space).
+- The largest global or per-environment age limit sets both the `/schema` observation window and the pin garbage-collection floor. Any `0` disables that window, and `?all=true` lifts it.
+- Active repin markers or staging roots suppress both retention sweeps. See [clear suppressed retention](/operate/retention/#clear-suppressed-retention).
 
 #### `[retention.env.<name>]`
 
-One table per env gives that env its own age limit. The key is the env name as
-it appears under the data root.
+Overrides `max_age_days` for one environment.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `max_age_days` | integer | *(required)* | Delete this env's data older than this many days. `0` keeps it forever |
+| `max_age_days` | integer | *(required)* | Delete this environment's data older than this many days. `0` keeps it indefinitely |
 
 Notes:
 
-- `[retention]` and each `[retention.env.<name>]` table refuse keys they do not know, so `[retention.evn.prod]` fails the load. `max_age_days` is required inside the table, so an empty `[retention.env.lab]` fails the load too.
-- Keys use the env charset `[a-z0-9_-]{1,32}` with `wal` and `scheduled` reserved, and a bad key is fatal at boot.
-- A key naming an env that is not in `ingest.envs` is legal. A key naming an env with no directory under the data root warns at boot as `retention_env_without_dir`, and trawld keeps running.
-- Write the three global scalars before the per-env tables. In TOML a sub-table header ends the table above it, so a `max_age_days` written after `[retention.env.prod]` becomes prod's limit and loads clean.
-- There is no per-env disk floor and no per-env byte quota.
+- Both `[retention]` and `[retention.env.<name>]` reject unknown keys, and `max_age_days` is required inside each override table.
+- Environment keys must match `[a-z0-9_-]{1,32}` and cannot be `wal` or `scheduled`. Invalid keys fail startup.
+- Overrides for environments omitted from `ingest.envs` are allowed. An override whose directory does not exist under `[data] path` logs a `retention_env_without_dir` warning at boot.
+- Place global `[retention]` keys before `[retention.env.<name>]` sub-tables so TOML does not attach them to a sub-table.
+- Per-environment disk floors and byte quotas are not supported.
 
 ### `[scheduler]`
+
+Configures scheduled query execution and report run retention.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Enable scheduled query execution |
-| `poll_interval_secs` | integer | `10` | How often the scheduler looks for due schedules. Must be greater than `0` |
-| `max_runs_per_schedule` | integer | `100` | Finished runs (success, error or timeout) kept per schedule. A running run is never deleted or counted. Must be at least 1; 0 is refused at boot |
-| `report_retention_days` | integer | `30` | Delete finished runs that started more than this many days ago. A running run is never deleted. Must be between 1 and 36500; 0 is refused at boot |
-| `max_catchup_intervals` | integer | `24` | Whole schedule intervals one `since_last` catch-up run may cover. Must be between 1 and 1000000 |
+| `poll_interval_secs` | integer | `10` | Interval in seconds to check for due schedules. Must be greater than `0` |
+| `max_runs_per_schedule` | integer | `100` | Completed runs retained per schedule (running runs are never counted or deleted). Must be at least `1` |
+| `report_retention_days` | integer | `30` | Delete completed runs started more than this many days ago (`1` to `36500`) |
+| `max_catchup_intervals` | integer | `24` | Maximum schedule intervals covered by one `since_last` catch-up run (`1` to `1000000`) |
 
 ```toml
 [scheduler]
@@ -847,44 +526,44 @@ max_catchup_intervals = 24
 
 Notes:
 
-- `poll_interval_secs` is the polling rate only. A schedule fires on its planned boundary, so a slow poll delays a run without shifting the window that run covers.
-- Runs missed while trawld was down coalesce into one window. Past `max_catchup_intervals`, the start clamps forward to `window_end - max_catchup_intervals * interval`, the run row carries `window_truncated: true`, and `trawl_scheduler_window_truncated_total` counts it. A manual run of a `since_last` schedule is clamped and counted the same way. The coverage before the clamp is then missing from the report series.
-- The unit is intervals, not hours, so the default of 24 covers a day of missed hourly runs or 24 days of missed daily ones. There is no switch for "never clamp": spell it as a large number.
-- The number of scheduled runs in flight is capped at `max(1, max_concurrent_queries / 2)`, rounded down, where `max_concurrent_queries` is the `[server]` setting. A run counts until its query work ends, also after the run timed out. A due schedule past that cap waits for a later poll, and its missed boundaries coalesce into one run. There is no key for the cap.
-- Manual runs have their own limits and do not count against the scheduled cap: one per key, and `max(1, max_concurrent_queries / 4)` across the installation. A manual run counts until its work ends, like a scheduled one. Past either limit, Run now answers 429 `manual_run_busy`. There is no key for these limits. See [run a saved query now](/reference/api/#run-a-saved-query-now).
-- A claim, scheduled or manual, waits at most 5 s for its database locks, and so does each page of the due-schedule listing. A scheduled claim that runs out gives back its place once any window resolution it started ends, and the poll moves on to the next due schedule. A listing that runs out ends the poll. A manual claim that runs out answers 503 `service_unavailable`. Nothing is claimed in any of these cases. The wait has no key.
-- Window modes, `lag`, and the watermark are per-schedule settings. See [scheduled reports](/architecture/reports-telemetry/#scheduled-reports) and the [schedules API](/reference/api/#schedules).
+- `poll_interval_secs` controls polling frequency only. Schedules execute against their planned time boundaries.
+- Runs missed during downtime coalesce into one window. Beyond `max_catchup_intervals` (measured in schedule intervals, not hours), `trawld` clamps the start forward to `window_end - max_catchup_intervals * interval`, marks the run `window_truncated: true`, and increments `trawl_scheduler_window_truncated_total`. Manual runs of `since_last` schedules clamp the same way.
+- Concurrency limits are derived from `[server] max_concurrent_queries` and are not separately configurable:
+  - **Scheduled runs:** `max(1, max_concurrent_queries / 2)` (rounded down). Excess due schedules wait for a later poll and coalesce.
+  - **Manual runs:** 1 per key and `max(1, max_concurrent_queries / 4)` installation-wide. Excess manual runs return `429` `manual_run_busy`. See [run a saved query now](/reference/api/reports/#run-a-saved-query-now).
+- Database lock waits for schedule claims and due-schedule listings time out after 5 seconds without claiming a run. Timed-out manual claims return `503` `service_unavailable`.
+- Window modes, `lag`, and watermarks are configured per schedule. See [scheduled reports](/architecture/reports-telemetry/#scheduled-reports) and [schedules](/reference/api/reports/#schedules).
 
-`/metrics` reports both caps with a label `origin` of `scheduled` or `manual`:
+`/metrics` reports run leases with `origin` set to `scheduled` or `manual`:
 
 | Metric | Meaning |
 |--------|---------|
-| `trawl_net_run_leases_in_use{origin}` | Runs holding a place now, counted until their work ends |
-| `trawl_net_run_lease_limit{origin}` | The cap: `max(1, max_concurrent_queries / 2)` for `scheduled`, `max(1, max_concurrent_queries / 4)` for `manual` |
+| `trawl_net_run_leases_in_use{origin}` | Active runs currently occupying a lease until work finishes |
+| `trawl_net_run_lease_limit{origin}` | Lease cap (`max(1, max_concurrent_queries / 2)` or `max(1, max_concurrent_queries / 4)`) |
 
 ### `[capture]`
 
-Limits of [captured results](/reference/api/#captured-results). Every key is optional. The files live in [the results root](#the-results-root).
+Configures quotas, sizes, and lifetimes for [captured results](/reference/api/captures/) stored in [the results root](#the-results-root). All keys are optional.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `max_rows` | integer | `5000` | Most rows one capture holds. An `events` capture with more rows keeps the most recent ones and says so. A `whole` capture with more is refused |
-| `max_wire_bytes` | byte size | `"4MiB"` | Most bytes of cells one capture holds, counted as the rows travel on the wire. Also the cap and the default of a cell read's `length`, so at least 4 bytes, the longest UTF-8 character |
-| `max_file_bytes` | byte size | `"8MiB"` | Most bytes of one capture's file and its facts document together, and the size each capture reserves against the byte quotas before it runs |
-| `ttl_secs` | integer | `900` | Seconds a capture stays readable after it is created. With the scheduler off, also how often the sweep runs, between 1 second and 1 hour |
-| `default_window_secs` | integer | `900` | Seconds of history a capture covers, ending now, when the request names no time bounds |
-| `max_span_secs` | integer | `604800` | Longest window one capture may cover, 7 days. A wider request is refused before any scan |
-| `deadline_secs` | integer | `15` | Seconds one capture may take, from resolution through the file write, including its wait in the queue. `[server] timeout_secs` caps it. It is also the latest time an attached capture's step admission keeps its request count, and it bounds each attempt to write an attached step's outcome that no request waits for. See [the request limit](#the-request-limit) |
-| `source_max_bytes` | byte size | `"1GiB"` | Most bytes of stored data a capture may select to scan, measured before it runs. A capture over it is refused with `capture_source_too_large` |
-| `per_key_results` | integer | `64` | Most live captures one key may hold |
-| `per_key_bytes` | byte size | `"64MiB"` | Most capture bytes one key may hold: each capture's file plus its facts document |
-| `installation_results` | integer | `512` | Most live captures the installation may hold |
-| `installation_bytes` | byte size | `"512MiB"` | Most capture bytes the installation may hold: each capture's file plus its facts document |
-| `per_key_running` | integer | `1` | Most captures one key may run at once |
-| `installation_running` | integer | `2` | Most captures the installation may run at once, inside the executor pool |
-| `queue_depth` | integer | `4` | Most captures one key may have waiting for its running slot. The next one is refused with `capture_busy` |
-| `page_max_rows` | integer | `200` | Most rows one page read returns, and its default `limit` |
-| `tombstone_secs` | integer | `86400` | Seconds the record of an expired or pruned capture stays, so its owner gets `result_gone` and not `not_found` |
+| `max_rows` | integer | `5000` | Maximum rows per capture. `events` captures keep the most recent rows, while `whole` captures reject overflow |
+| `max_wire_bytes` | byte size | `"4MiB"` | Maximum wire cell bytes per capture, and default or cap for cell read `length`. Minimum `4` bytes |
+| `max_file_bytes` | byte size | `"8MiB"` | Maximum combined size of one capture file and its facts document, reserved before execution |
+| `ttl_secs` | integer | `900` | Capture lifetime in seconds. Also sets sweep interval (`1s` to `1h`) when the scheduler is disabled |
+| `default_window_secs` | integer | `900` | Default lookback window in seconds when a capture omits time bounds |
+| `max_span_secs` | integer | `604800` | Maximum time span one capture may cover (7 days) |
+| `deadline_secs` | integer | `15` | End-to-end capture timeout in seconds (capped by `[server] timeout_secs`). Also bounds attached step admission and background outcome writes |
+| `source_max_bytes` | byte size | `"1GiB"` | Maximum stored bytes a capture may select to scan before failing with `capture_source_too_large` |
+| `per_key_results` | integer | `64` | Maximum live captures per API key |
+| `per_key_bytes` | byte size | `"64MiB"` | Maximum combined capture file and facts bytes per API key |
+| `installation_results` | integer | `512` | Maximum live captures across the installation |
+| `installation_bytes` | byte size | `"512MiB"` | Maximum combined capture bytes across the installation |
+| `per_key_running` | integer | `1` | Maximum concurrent running captures per API key |
+| `installation_running` | integer | `2` | Maximum concurrent running captures across the installation (using executor pool permits) |
+| `queue_depth` | integer | `4` | Maximum queued captures per API key before returning `capture_busy` |
+| `page_max_rows` | integer | `200` | Maximum and default `limit` for capture page reads |
+| `tombstone_secs` | integer | `86400` | Retention period in seconds for expired capture tombstones (returns `result_gone` instead of `not_found`) |
 
 ```toml
 [capture]
@@ -895,21 +574,20 @@ per_key_bytes = "64MiB"
 
 Notes:
 
-- trawld refuses to start when a key is `0`, when a key is unknown, or when a limit is larger than the limit it must fit inside: `per_key_results` above `installation_results`, `per_key_bytes` above `installation_bytes`, `per_key_running` above `installation_running`, `page_max_rows` above `max_rows`, `default_window_secs` above `max_span_secs`, or `max_wire_bytes` above `max_file_bytes`. The message names both keys. trawld also refuses a `max_wire_bytes` below 4 bytes, because a cell read could then never hold one whole character; that message names `capture.max_wire_bytes` and the minimum.
-- A capture reserves `max_file_bytes` before it runs, so a key needs that much free quota to start one, even when the file turns out small.
-- `installation_running` captures hold executor permits like queries. At the defaults, two of the pool's permits can run captures while the rest serve searches.
-- A lowered quota takes effect at the next start, which prunes the oldest temporary captures of anyone over it.
+- `trawld` fails startup if any key is `0`, if an unknown key is present, if `max_wire_bytes` is below `4` bytes, or if any nested limit exceeds its parent (`per_key_results > installation_results`, `per_key_bytes > installation_bytes`, `per_key_running > installation_running`, `page_max_rows > max_rows`, `default_window_secs > max_span_secs`, or `max_wire_bytes > max_file_bytes`).
+- Each capture reserves `max_file_bytes` against quotas before execution, even if the final file is smaller.
+- Lowering a quota takes effect at the next startup, pruning the oldest temporary captures over the new limit.
 
 ### `[investigation]`
 
-The evidence policy of investigations (ADR-0059). Kept evidence is the captured results attached to an investigation. Its files live in [the results root](#the-results-root) under these clocks and budgets instead of the `[capture]` ones. The investigation's own text, its steps, findings, notes and keeps, stays until an operator deletes the investigation. Every key is optional, and [`GET /api/v1/capabilities`](/reference/api/#server-capabilities) advertises all four.
+Configures retention and byte budgets for captured results kept as investigation evidence in [the results root](#the-results-root). Investigation text (steps, findings, notes, and keeps) remains until an operator deletes the investigation. All keys are optional and advertised by [`GET /api/v1/capabilities`](/reference/api/operations/#server-capabilities).
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `evidence_idle_secs` | integer | `604800` | Seconds evidence files stay after the investigation's last change, 7 days |
-| `evidence_ceiling_secs` | integer | `2592000` | Seconds after an investigation's creation past which its evidence files never stay, 30 days, unless a key with `server_manage` extends them |
-| `evidence_per_investigation_bytes` | byte size | `"64MiB"` | Most evidence bytes, files and their `correlation` documents, one investigation may keep. An attached capture reserves against it before it scans |
-| `evidence_installation_bytes` | byte size | `"1GiB"` | Most evidence bytes, files and their `correlation` documents, the installation may keep |
+| `evidence_idle_secs` | integer | `604800` | Seconds evidence files stay after the investigation's last change (7 days) |
+| `evidence_ceiling_secs` | integer | `2592000` | Maximum seconds evidence stays after creation (30 days) unless extended by `server_manage` |
+| `evidence_per_investigation_bytes` | byte size | `"64MiB"` | Maximum evidence bytes (files and `correlation` documents) per investigation |
+| `evidence_installation_bytes` | byte size | `"1GiB"` | Maximum evidence bytes across the entire installation |
 
 ```toml
 [investigation]
@@ -919,33 +597,32 @@ evidence_per_investigation_bytes = "64MiB"
 
 Notes:
 
-- trawld refuses to start when a key is `0`, when a key is unknown, when `evidence_idle_secs` is above `evidence_ceiling_secs`, when `evidence_per_investigation_bytes` is above `evidence_installation_bytes`, or when `[capture] max_file_bytes` is above `evidence_per_investigation_bytes`, because then no attached capture could reserve its file. The message names both keys.
-- A capture refused for the evidence budget answers 409 `evidence_budget_exceeded`, not 429: evidence frees only as it ages out or when an operator deletes an investigation.
-- Evidence leaves both budgets when its investigation's `retain_until` passes. trawld prunes it before it counts the next reservation against the budgets, without waiting for the sweep.
+- `trawld` fails startup if any key is `0`, if an unknown key is present, if `evidence_idle_secs > evidence_ceiling_secs`, if `evidence_per_investigation_bytes > evidence_installation_bytes`, or if `[capture] max_file_bytes > evidence_per_investigation_bytes`.
+- Exceeding an evidence budget returns `409` `evidence_budget_exceeded` (not `429`), because evidence frees only when it expires or an operator deletes an investigation.
+- Once an investigation passes `retain_until`, `trawld` prunes its evidence before checking the next reservation without waiting for the background sweep.
 
 ### `[syslog]`
 
-The native syslog listener receives frames from network appliances. Its field
-mapping is in [the event contract](/reference/events/#syslog-listener-fields).
+Configures the native UDP and TCP syslog listener. See [syslog listener fields](/reference/events/#syslog-listener-fields) for the field mapping.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `enabled` | bool | `false` | Enable the syslog listener |
+| `enabled` | bool | `false` | Enable the syslog listener (requires `[ingest] enabled = true`) |
 | `udp_addr` | string | `"0.0.0.0:1514"` | UDP listen address |
 | `udp_enabled` | bool | `true` | Enable the UDP listener |
 | `tcp_addr` | string | `"0.0.0.0:1514"` | TCP listen address |
 | `tcp_enabled` | bool | `true` | Enable the TCP listener |
-| `max_tcp_connections` | integer | `256` | Concurrent TCP connections |
+| `max_tcp_connections` | integer | `256` | Maximum concurrent TCP connections |
 | `batch_interval_ms` | integer | `500` | Batch flush interval in milliseconds |
-| `batch_max_events` | integer | `1000` | Events per batch before a forced flush |
-| `default_service` | string | `"syslog"` | Service name used when no APP-NAME and no source-IP mapping applies |
-| `tcp_idle_timeout_secs` | integer | `60` | Close a TCP connection that sends no data for this long |
-| `max_events_per_connection` | integer | `100000` | Events accepted from one TCP connection before it is closed |
-| `allow_cidrs` | string array | `[]` | Source IP allowlist in CIDR notation. An empty list accepts every source IP. A malformed entry refuses to start |
-| `source_service_map` | map | `{}` | Source IP to service name. Takes priority over the frame's APP-NAME |
-| `default_timezone` | string | *(none)* | Zone for an RFC 3164 timestamp that carries no offset. Unset means `UTC` |
-| `sender_timezones` | map | `{}` | Source IP to zone. Overrides `default_timezone` for that peer |
-| `channel_capacity` | integer | `10000` | Event queue capacity between the listeners and the batcher |
+| `batch_max_events` | integer | `1000` | Maximum events per batch before a forced flush |
+| `default_service` | string | `"syslog"` | Fallback service name when no APP-NAME or `source_service_map` entry matches |
+| `tcp_idle_timeout_secs` | integer | `60` | Idle timeout in seconds before closing a TCP connection |
+| `max_events_per_connection` | integer | `100000` | Maximum events accepted on one TCP connection before closing it |
+| `allow_cidrs` | string array | `[]` | Allowed source CIDRs. Empty allows all sources. Malformed entries fail startup |
+| `source_service_map` | map | `{}` | Map of source IP address to service name. Overrides frame APP-NAME |
+| `default_timezone` | string | *(none)* | Time zone for RFC 3164 timestamps without an offset. Unset means `UTC` |
+| `sender_timezones` | map | `{}` | Map of source IP address to time zone. Overrides `default_timezone` for that peer |
+| `channel_capacity` | integer | `10000` | Event queue capacity between listeners and the batcher |
 
 ```toml
 [syslog]
@@ -967,35 +644,28 @@ default_timezone = "UTC"
 
 Notes:
 
-- A UDP source IP can be spoofed on the local network, so `allow_cidrs` is not authentication for UDP traffic.
-- A bare IP in `allow_cidrs` counts as `/32` for IPv4 and `/128` for IPv6. Peer addresses canonicalize before matching, so write v4 intent in v4 form. A v6 entry wide enough to cover the mapped range, such as `::/0` or `::ffff:0:0/95`, admits every v4 peer.
-- Keys in `source_service_map` and `sender_timezones` must be IP addresses. A key is one exact peer address, never a CIDR range. Boot, `trawld --check-config`, and the doctor's `server.config` check all fold each key to its canonical peer address, so a mapped spelling such as `::ffff:192.0.2.1` and its v4 form are one key. Two spellings with the same value collapse to one entry. A key that is not an IP address, or two spellings with different values, refuses to start.
-- A zone is exactly `UTC`, a fixed offset `±HH:MM` such as `+05:30` or `-03:00`, or an IANA name such as `Europe/Warsaw`. A zero offset is stored as `UTC`. An IANA name must contain a `/` and is case-sensitive, so `utc` and `europe/warsaw` are refused. `local`, single-word names such as `EST`, `CET`, and `Zulu`, and POSIX TZ strings such as `EST5EDT` are refused.
-- `Etc/GMT±N` names are accepted, but IANA inverts their sign: `Etc/GMT-5` is UTC+5. Write `+05:00` instead.
-- A link name such as `US/Central` is recorded as written. The zone rules are compiled into trawld, so a rule change arrives with a trawld upgrade.
-- The zone applies only to RFC 3164 timestamps that carry no offset. An offset on the wire always wins. [The event contract](/reference/events/#time-derivation) gives the year and daylight-saving rules.
-- The `sender_timezones` key is the transport peer. A relay's entry applies to every frame the relay forwards, whatever the frame's hostname says, and `trusted_relays` does not change that. A relay that forwards senders from several zones must send RFC 5424 with offsets.
-- trawld checks these settings even when `enabled = false`. Error messages name the setting and the reason, never the key or the value.
-- The listener needs `[ingest] enabled = true`. With ingest off, trawld logs a warning and disables syslog.
+- **CIDR matching.** Bare IPs in `allow_cidrs` act as `/32` (IPv4) or `/128` (IPv6). Peer addresses canonicalize before matching, so write IPv4 rules in IPv4 form. Broad IPv6 ranges such as `::/0` or `::ffff:0:0/95` also match IPv4 peers. UDP source IPs can be spoofed on a local network, so `allow_cidrs` does not authenticate UDP traffic.
+- **Exact peer IP keys.** Keys in `source_service_map` and `sender_timezones` must be single IP addresses, never CIDRs. `trawld`, `--check-config`, and `--doctor` canonicalize mapped forms such as `::ffff:192.0.2.1` to their IPv4 form, and conflicting values for the same canonical IP fail startup.
+- **Time zones.** Accepted values are `UTC`, fixed offsets `±HH:MM` (such as `+05:30` or `-03:00`), or case-sensitive IANA names containing `/` (such as `Europe/Warsaw`). `local`, abbreviations (`EST`, `CET`, `Zulu`), and POSIX TZ strings (`EST5EDT`) are rejected. Avoid `Etc/GMT±N` because IANA inverts its sign (`Etc/GMT-5` is UTC+5). Write `+05:00` instead. Zone rules ship inside `trawld`.
+- **Timestamp rules.** Configured zones apply only to RFC 3164 timestamps lacking an offset, and wire offsets always take precedence. `sender_timezones` matches the transport peer, so a relay forwarding multiple zones should send RFC 5424 timestamps with offsets. See [time derivation](/reference/events/#time-derivation).
+- **Validation when disabled.** `trawld` validates `[syslog]` settings even when `enabled = false`, reporting setting names and reasons without printing values. If `[ingest] enabled = false`, `trawld` logs a warning and disables syslog.
 
 ### `[web]`
 
-The browser-facing session proxy `trawl-web` reads the same `trawld.toml` and
-runs as its own service: `trawl-web.service` on Debian, a sidecar container in
-the Helm chart.
+Configures the `trawl-web` browser session proxy, which reads the same `trawld.toml` and runs as a separate service (`trawl-web.service` on Debian or a sidecar container in Helm).
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `bind_addr` | string | `"127.0.0.1:8090"` | Proxy listen address. Front it with a reverse proxy for external access |
-| `upstream_url` | string | derived from `[server] http_addr` | How the proxy reaches trawld. A wildcard bind is rewritten to loopback. Must be `https` and must hold no user name, password, query, or fragment. A path prefix is allowed. Any of these faults is a startup error, and the error does not quote the URL |
-| `upstream_ca_path` | path | *(none)* | PEM file of the CA certificates to trust for trawld. The proxy then trusts only these CAs and still checks the hostname. Unset means the platform trust store. A file that does not exist yet is accepted at startup: until it appears, requests that need trawld get 503 `upstream certificate not available`. The file is read again every 30 seconds and on the first request after it appears, so a replaced CA loads without a restart. An empty path or a file that does not parse is a startup error. A later change that does not parse keeps the last good CA |
-| `upstream_connect_addr` | string | *(none)* | IP address and port to connect to, such as `"127.0.0.1:5514"` or `"[::1]:5514"`, while TLS verifies the host in `upstream_url`. Requires an `upstream_url` whose host is a DNS name, and the same port as `upstream_url` (443 when the URL has none) |
-| `cookie_secret_path` | path | *(none)* | File holding the 32-byte AEAD cookie-encryption key |
-| `cookie_secret_env` | string | *(none)* | Name of an environment variable holding the base64-encoded key |
+| `bind_addr` | string | `"127.0.0.1:8090"` | Proxy listen address. Place behind a reverse proxy for external access |
+| `upstream_url` | string | *(derived from `[server] http_addr`)* | HTTPS URL used to reach `trawld` |
+| `upstream_ca_path` | path | *(none)* | PEM CA bundle trusted for `trawld`. Unset uses the platform trust store |
+| `upstream_connect_addr` | string | *(none)* | Target `IP:port` (such as `"127.0.0.1:5514"` or `"[::1]:5514"`) while TLS verifies the DNS host in `upstream_url` |
+| `cookie_secret_path` | path | *(none)* | Path to a 32-byte AEAD cookie-encryption key file |
+| `cookie_secret_env` | string | *(none)* | Environment variable name containing a base64-encoded cookie key |
 | `session_ttl_secs` | integer | `86400` | Browser session lifetime in seconds |
-| `allow_insecure_cookies` | bool | `false` | Drop `Secure` from session cookies. Set it true only when the browser connects over HTTP |
-| `public_origins` | string array | *(required)* | Browser-visible origins allowed to carry a session cookie. An empty list is a startup error |
-| `shared_domain` | string | *(none)* | Parent domain for the shared `fleet_session` SSO cookie, such as `".example.com"`. Unset or empty means an origin-scoped cookie |
+| `allow_insecure_cookies` | bool | `false` | Omit `Secure` from session cookies. Enable only for plain HTTP loopback access |
+| `public_origins` | string array | *(required)* | Allowed browser origins for session cookies. Empty lists fail startup |
+| `shared_domain` | string | *(none)* | Parent domain for a shared `fleet_session` SSO cookie (such as `".example.com"`). Unset scopes cookies to the origin |
 
 ```toml
 [web]
@@ -1005,28 +675,25 @@ cookie_secret_path = "/var/lib/trawl/web.cookie"
 session_ttl_secs = 86400
 ```
 
-Notes:
+Behavior details for `[web]` keys:
 
-- With neither `cookie_secret_path` nor `cookie_secret_env` set, the proxy generates an ephemeral key at each startup, and sessions do not survive a restart. The Debian `trawl-server` package creates a persistent key at `/var/lib/trawl/web.cookie` and preserves it on upgrade.
-- `shared_domain` scopes the session cookie to a parent domain, so every Fleet app under it accepts one login. All those apps need the same session key. See [shared browser sessions](/operate/access/#share-a-browser-session-across-fleet-applications).
-- API clients that carry a bearer token talk to trawld directly. The proxy handles cookie-authenticated browser traffic only, and blocks `/api/v1/ingest`.
-- The proxy always verifies trawld's certificate, against the platform trust store or the `upstream_ca_path` file. It never follows a redirect from trawld and ignores proxy variables such as `HTTPS_PROXY`. See [Configure TLS](/operate/access/#configure-tls).
+- **Upstream URL and TLS.** `upstream_url` must use `https`, may include a path prefix, and must not include userinfo, a query, or a fragment (wildcard binds in `[server] http_addr` rewrite to loopback). `upstream_connect_addr` requires a DNS host in `upstream_url` and the same port (default `443`). `trawl-web` always verifies `trawld`'s certificate, never follows redirects, and ignores proxy environment variables such as `HTTPS_PROXY`. See [configure TLS](/operate/access/#configure-tls).
+- **CA file loading.** When `upstream_ca_path` is set, `trawl-web` trusts only those CAs while still verifying the hostname. An empty path or unparseable file fails startup. A file that does not exist yet is allowed at startup. Until it appears, requests needing `trawld` return `503` `upstream certificate not available`. `trawl-web` re-reads the file every 30 seconds and on the first request after creation, retaining the last valid CA if a later reload fails to parse.
+- **Session keys.** If neither `cookie_secret_path` nor `cookie_secret_env` is set, `trawl-web` generates an ephemeral key at startup and sessions end on restart. The Debian `trawl-server` package creates a persistent key at `/var/lib/trawl/web.cookie` and preserves it across upgrades.
+- **Shared SSO sessions.** `shared_domain` shares `fleet_session` across Fleet applications under one parent domain when they share the same cookie key. See [share a browser session across Fleet applications](/operate/access/#share-a-browser-session-across-fleet-applications).
+- **Proxy scope.** `trawl-web` proxies cookie-authenticated browser traffic only and blocks `/api/v1/ingest`. Bearer-token clients connect to `trawld` directly.
 
 #### The browser-origin allowlist
 
-`public_origins` is the CSRF control. When a request carries an `Origin` header,
-`trawl-web` compares it whole against this list before reading the session
-cookie. A request with no `Origin` passes, because scripted clients send none.
-State the origin the browser's address bar shows.
+`public_origins` enforces CSRF protection. When a request includes an `Origin` header, `trawl-web` matches the entire origin against this list before reading the session cookie. Requests without `Origin` pass so scripted clients work. List the exact origins shown in the browser address bar:
 
-- Scheme, host, and port must all match. The default port is the one thing that normalizes, so `https://x` and `https://x:443` are one origin.
-- Spellings that reach the same server are still separate origins. List `http://localhost:8090`, `http://127.0.0.1:8090`, and `http://[::1]:8090` separately. A trailing DNS root dot, as in `https://trawl.example.com.`, is a fourth.
-- Behind a TLS-terminating proxy, list the origin the browser sees, not the address the proxy forwards to.
-- `Forwarded` and `X-Forwarded-*` are never read, from any peer.
-- An empty list refuses to start. There is no host-only fallback and no "empty allows everything" default.
-- A sibling Fleet app's origin is rejected unless it is listed, even when both apps share the `fleet_session` cookie. That blocks calls to protected endpoints, including logout. It does not protect the shared cookie from a compromised sibling, which can overwrite or clear it through its own `Set-Cookie` response.
+- Scheme, host, and port must match. Only default ports normalize (`https://x` equals `https://x:443`).
+- Distinct host forms count as separate origins: list `http://localhost:8090`, `http://127.0.0.1:8090`, and `http://[::1]:8090` separately. A trailing DNS root dot (`https://trawl.example.com.`) is also distinct.
+- Behind a TLS-terminating reverse proxy, list the external browser origin, not the proxy backend address. `trawl-web` never reads `Forwarded` or `X-Forwarded-*` headers.
+- Empty lists fail startup, with no wildcard or host-only fallback.
+- Sibling Fleet app origins are rejected unless listed, even when sharing `fleet_session`. A compromised sibling on a shared domain can still overwrite or clear the cookie via `Set-Cookie`.
 
-The Debian package lists both loopback spellings of its own bind:
+The Debian package configures both loopback forms for its default bind:
 
 ```toml
 [web]
@@ -1035,30 +702,27 @@ public_origins = ["http://127.0.0.1:8090", "http://localhost:8090"]
 
 #### `trawl-web` environment variables
 
-A variable with a matching `[web]` key overrides that key. The `FLEET_SESSION_*`
-variables log a line when they displace a configured value.
+Environment variables override matching `[web]` keys. `FLEET_SESSION_*` variables log a notice when overriding file values.
 
 | Variable | Description |
 |----------|-------------|
-| `FLEET_SESSION_PUBLIC_ORIGINS` | Comma-separated browser origins. Replaces `[web] public_origins` outright. A bad entry is a startup error naming its index |
-| `FLEET_SESSION_AEAD_KEY` | Base64 session AEAD key. Overrides `cookie_secret_path` and `cookie_secret_env` |
-| `FLEET_SESSION_COOKIE_DOMAIN` | Cookie `Domain=`. An empty value means a host-only cookie |
-| `FLEET_SESSION_COOKIE_SECURE` | `true` or `false`. `false` clears `Secure` on the session cookie |
-| `FLEET_SESSION_COOKIE_PATH` | Cookie `Path=`. The only accepted value is `/`. There is no `[web]` counterpart |
-| `TRAWL_WEB_BIND_ADDR` | Overrides `[web] bind_addr`. A value that is not UTF-8 is a startup error |
-| `TRAWL_WEB_UPSTREAM_CA_PATH` | Overrides `[web] upstream_ca_path`. An empty value counts as unset, so the `[web]` key applies. A value that is not UTF-8 is a startup error, not unset |
+| `FLEET_SESSION_PUBLIC_ORIGINS` | Comma-separated browser origins. Replaces `[web] public_origins` completely. Invalid entries fail startup with their index |
+| `FLEET_SESSION_AEAD_KEY` | Base64-encoded session AEAD key. Overrides `cookie_secret_path` and `cookie_secret_env` |
+| `FLEET_SESSION_COOKIE_DOMAIN` | Cookie `Domain=`. An empty value produces a host-only cookie |
+| `FLEET_SESSION_COOKIE_SECURE` | `true` or `false`. Setting `false` omits `Secure` on the session cookie |
+| `FLEET_SESSION_COOKIE_PATH` | Cookie `Path=`. Only `/` is accepted (no `[web]` counterpart) |
+| `TRAWL_WEB_BIND_ADDR` | Overrides `[web] bind_addr`. Non-UTF-8 values fail startup |
+| `TRAWL_WEB_UPSTREAM_CA_PATH` | Overrides `[web] upstream_ca_path`. Empty values fall back to `[web]`, and non-UTF-8 values fail startup |
 
-The Helm chart passes `FLEET_SESSION_PUBLIC_ORIGINS` to the sidecar as well as
-rendering `public_origins` into the generated TOML.
+The Helm chart passes `FLEET_SESSION_PUBLIC_ORIGINS` to the sidecar in addition to rendering `public_origins` into `trawld.toml`.
 
 ### `[storage]`
 
-Query history, saved queries, schedules, and report runs live in a dedicated
-`trawl` postgres database.
+Connects `trawld` to the dedicated PostgreSQL app-state database for query history, saved queries, schedules, report runs, captures, and investigations.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `database_url` | string | *(required unless `TRAWL_DATABASE_URL` is set)* | App-state postgres URL. `TRAWL_DATABASE_URL` takes precedence. There is no fallback to the `[auth]` URL |
+| `database_url` | string | *(required unless `TRAWL_DATABASE_URL` is set)* | Trawl app-state PostgreSQL URL. `TRAWL_DATABASE_URL` overrides this key. Never falls back to `[auth]` |
 
 ```toml
 [storage]
@@ -1067,69 +731,38 @@ database_url = "postgres://trawl:CHANGE_ME@db.example.com:5432/trawl"
 
 Notes:
 
-- trawld migrates this database at boot and holds a session advisory lock for its lifetime, so a second trawld against the same database fails to start.
-- Provision a separate database whose role owns the schema. See [database provisioning](/operate/deployment/#provision-the-databases).
-
-### A minimal server config
-
-Only `[data] path`, a fleet keystore URL, an app-state database URL, and
-`[web] public_origins` have no working default.
-
-```toml
-[server]
-http_addr = "0.0.0.0:5514"
-
-[data]
-path = "/var/lib/trawl/data"
-
-[auth]
-database_url = "postgres://fleet:CHANGE_ME@db.example.com:5432/fleet"
-
-[storage]
-database_url = "postgres://trawl:CHANGE_ME@db.example.com:5432/trawl"
-
-[web]
-public_origins = ["https://trawl.example.com"]
-cookie_secret_path = "/var/lib/trawl/web.cookie"
-```
+- `trawld` runs schema migrations at boot and keeps a session advisory lock for its lifetime, preventing a second `trawld` instance from sharing the same database.
+- Provision a dedicated database whose role owns its schema. See [provision the databases](/operate/deployment/#provision-the-databases).
 
 ---
 
 ## Client configuration
 
-The `trawl` CLI and TUI read `~/.config/trawl/config.toml`. A flag beats an
-environment variable, which beats the config file, except that a saved token
-goes only to the URL it was saved for. See the
-[CLI reference](/reference/cli/#global-options) for the flags and
-[where a token goes](/reference/cli/#where-a-token-goes) for the token rules.
+The `trawl` CLI and TUI read `~/.config/trawl/config.toml`. CLI flags override environment variables, which override config file values, except that a saved token is sent only to the URL it was saved for. See [global options](/reference/cli/#global-options) and [where a token goes](/reference/cli/#where-a-token-goes).
 
-Every `url` must be an `http` or `https` URL with a host. A URL with
-credentials (`user@` before the host), a query, or a fragment is refused, and
-so is a `%3F` or `%23` in its path.
+Every `url` must use `http` or `https` with a host. URLs containing credentials (`user@`), queries, fragments, or encoded `%3F` or `%23` in the path are rejected.
 
-### `[server]`
+### Default connection (`[server]`)
 
-The default connection, used when no `--profile` is selected.
+Used when no `--profile` is selected.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `url` | string | `"https://localhost:5514"` | Server URL |
-| `token` | string | *(none)* | API token. `trawl` sends it only to `url` |
-| `insecure` | bool | `false` | Accept self-signed TLS certificates. `trawl` then prints a warning to stderr |
-| `ca_cert` | path | *(none)* | PEM file of the CA certificates to trust for this server. `trawl` trusts only these CAs and still checks the hostname. The path must be absolute or start with `~`. Setting it together with `insecure` is an error |
+| `token` | string | *(none)* | API key sent only to `url` |
+| `insecure` | bool | `false` | Accept self-signed TLS certificates and print a warning to stderr |
+| `ca_cert` | path | *(none)* | PEM CA bundle trusted for this server (must be absolute or start with `~`). Conflicts with `insecure` |
 
 ### `[profiles.<name>]`
 
-One table per named server. Each key overrides the matching `[server]` key,
-but a token stays with the URL it was saved for.
-Select a profile with `-p dev`, `--profile dev`, or `TRAWL_PROFILE=dev`.
+Defines named server connections selected via `-p <name>`, `--profile <name>`, or `TRAWL_PROFILE=<name>`.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `url` | string | *(inherits `[server]`)* | Server URL |
-| `token` | string | *(`[server]` token, for an equal URL only)* | API token. `trawl` sends it only to the profile's URL |
+| `token` | string | *(`[server].token` if URL matches)* | API key sent only to the profile's URL |
 | `insecure` | bool | *(inherits `[server]`)* | Accept self-signed TLS certificates |
-| `ca_cert` | path | *(inherits `[server]`)* | PEM file of the CA certificates to trust. `""` clears an inherited `ca_cert` |
+| `ca_cert` | path | *(inherits `[server]`)* | PEM CA bundle. Set to `""` to clear an inherited `ca_cert` |
 
 ```toml
 [server]
@@ -1145,40 +778,34 @@ ca_cert = "~/.config/trawl/dev-ca.pem"
 insecure = true
 ```
 
-A profile's own `token` is bound to the profile's URL: its own `url`, or
-`[server].url` when it sets none. A profile without `token` can use
-`[server].token` only when the selected URL equals `[server].url`. In the
-example, `[profiles.quicktest]` sets no `url`, so `-p quicktest` sends
-`flt_prod_token` to `[server].url`. A profile whose `url` names another server and that sets no
-`token` does not carry `[server].token` there: `trawl` refuses and sends
-nothing. Add `token` to the profile, or give `--token` or `--token-file`.
+A profile's `token` binds to its resolved URL (its own `url` or `[server].url` if omitted). A profile without `token` inherits `[server].token` only when its URL matches `[server].url`. In the example above, `-p quicktest` sends `flt_prod_token` to `[server].url`. If a profile defines a different `url` without its own `token`, `trawl` will not send `[server].token`. Set `token` on the profile or pass `--token` or `--token-file`.
 
-URLs are equal when the scheme, host, port, and path prefix are equal. Case in
-the scheme and host, a default port, and one trailing `/` do not matter. A
-different path prefix, another port, `localhost` against `127.0.0.1`, or a
-trailing dot on the host makes a different URL.
+Two URLs match when their scheme, host, port, and path prefix match. Case in the scheme and host, default ports, and one trailing `/` are ignored. Different path prefixes, ports, `localhost` versus `127.0.0.1`, or trailing host dots are distinct URLs.
 
 ### `[ui]`
 
+Configures terminal UI preferences and display time zone.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `theme` | string | `"default"` | Theme name, or a path to a theme file |
-| `enable_mouse` | bool | `true` | Mouse support in the TUI |
+| `theme` | string | `"default"` | Theme name or path to a theme file |
+| `enable_mouse` | bool | `true` | Enable mouse support in the TUI |
 | `auto_save_history` | bool | `true` | Save query history automatically |
 | `tab_width` | integer | `2` | Editor tab width in spaces |
-| `timezone` | string | `"local"` | The display zone: the zone in which the CLI, the TUI, and `trawl mcp`'s `orient` show instants. `"local"`, `"UTC"`, or a fixed offset such as `"+05:30"` |
+| `timezone` | string | `"local"` | Display time zone for the CLI, TUI, and `trawl mcp` `orient` (`"local"`, `"UTC"`, or `±HH:MM`) |
 
 ```toml
 [ui]
 timezone = "UTC"
 ```
 
-- `local` is the zone of the machine that runs the client, not the zone of the trawld host. The client reads the offset at each instant, so it follows daylight saving time, and each printed instant carries its own offset. On a Berlin autumn night, `2026-10-25T00:30:00Z` prints as `2026-10-25 02:30:00 +02:00`, and `2026-10-25T01:30:00Z` prints as `2026-10-25 02:30:00 +01:00`.
-- `UTC` and `local` match in any case. A fixed offset is exactly `+HH:MM` or `-HH:MM`: two digits each, hours `00` to `23`, and minutes `00` to `59`. IANA names such as `Europe/Berlin` are not accepted here, unlike the `[syslog]` zones of `trawld.toml`.
-- trawld answers in UTC, and the client converts. Only cells of `timestamp` columns convert, inside lists too. Text that looks like a time stays as it was written.
-- `trawl query --format json` and `--format csv` write timestamps in the display zone. `trawl query --format parquet` and `POST /api/v1/export` write UTC.
-- When `local` cannot represent an instant, the table and the TUI print its UTC text with a `not converted` marker. JSON and CSV output write that instant as UTC text with its `Z`.
-- An invalid value is a usage error. `trawl query` reports it before it sends a request, `trawl` before the TUI starts, and `trawl mcp` before it serves. `trawl query --format parquet` and the commands that print no timestamps do not check it.
+Notes:
+
+- `local` uses the client machine's time zone (not the `trawld` host's) and follows daylight saving time per instant. For example, on a Berlin autumn transition, `2026-10-25T00:30:00Z` prints as `2026-10-25 02:30:00 +02:00`, while `2026-10-25T01:30:00Z` prints as `2026-10-25 02:30:00 +01:00`.
+- `UTC` and `local` are case-insensitive. Fixed offsets must match `+HH:MM` or `-HH:MM` (`00` to `23` hours, `00` to `59` minutes). IANA zone names such as `Europe/Berlin` are not accepted here.
+- `trawld` returns UTC timestamps and the client converts `timestamp` columns (including inside lists), leaving text strings unconverted. `trawl query --format json` and `--format csv` use the display zone, while `--format parquet` and `POST /api/v1/export` write UTC.
+- If `local` cannot represent an instant, table and TUI views print UTC with a `not converted` marker, while JSON and CSV write UTC with `Z`.
+- Invalid values produce a usage error before sending a request (`trawl query`), opening the TUI (`trawl`), or serving MCP (`trawl mcp`). Commands that print no timestamps (including `--format parquet`) do not check `timezone`.
 
 ### `[tail]`
 
@@ -1190,3 +817,192 @@ timezone = "UTC"
 [tail]
 max_events = 1000
 ```
+
+---
+
+## Configuration diagnostics
+
+Both `trawld` and `trawl-web` include a `--doctor` diagnostic mode that verifies configuration, permissions, TLS, and connectivity from the server host without mutating state.
+
+### Check the installation with `trawld --doctor`
+
+```bash
+trawld --doctor --config /etc/trawl/trawld.toml
+trawld --doctor --config /etc/trawl/trawld.toml --format json
+```
+
+`trawld --doctor` verifies from the server host whether `trawld` can start and serve with the selected configuration. It reads the config file and current process environment, tests both databases and `trawld`'s own listener, and outputs one row per check. `--format` accepts `table` or `json` (defaulting to `table` on a TTY and `json` otherwise). Both formats report the same fields, and the JSON schema is versioned.
+
+You must pass `--config PATH` explicitly, because relying on `TRAWL_CONFIG` alone exits with code `2`. `--doctor` does not inspect another process's environment or source a systemd `EnvironmentFile`, so run it as the service user with the service's environment. See [verify the installation](/operate/deployment/#verify-the-installation) for per-channel commands, and [`trawl doctor`](/reference/cli/#doctor-mode) for client-side verification.
+
+#### Checks
+
+A check runs only if its prerequisites completed. Otherwise, it reports `not_sampled` with reason `blocked` and lists the prerequisite in `blocked_by`.
+
+| Check | Asserts | Prerequisite |
+|-------|---------|--------------|
+| `server.config` | The file loads and passes all `--check-config` rules | none |
+| `server.identity` | Effective user and UID of the diagnostic run | none |
+| `server.fleet.connect` | Connection to the Fleet keystore authenticates | `server.config` |
+| `server.fleet.schema` | Fleet keystore migration ledger is current | `server.fleet.connect` |
+| `server.app.connect` | Connection to the app-state database authenticates | `server.config` |
+| `server.app.schema` | `trawld` boot accepts the app-state migration ledger | `server.app.connect` |
+| `server.app.writer` | Reports whether a session owns `trawld`'s writer lock (does not prove it runs on this host) | `server.app.connect` |
+| `server.data.root` | Data root, WAL directory (on ingest nodes), and `results_dir` exist or can be created and restricted to the service user | `server.config` |
+| `server.data.epoch` | Data root `EPOCH` is current, or boot will initialize it | `server.data.root` |
+| `server.data.identity` | Data root belongs to the catalog in the app-state database | `server.data.epoch`, `server.app.schema` |
+| `server.data.conformance` | Conformance is recorded or will run at boot (`not_configured` on query-only nodes) | `server.data.identity` |
+| `server.recovery.repin` | No repin marker exists, or boot can finish its phase | `server.data.epoch` |
+| `server.recovery.publication` | Publication and rollup markers are readable, valid, and provable by recovery | `server.data.epoch` |
+| `server.tls.material` | Certificate and key parse, match, and are in date, or boot can generate them | `server.config` |
+| `server.listener.identity` | Listener presents the exact certificate on disk | `server.tls.material` |
+| `server.listener.health` | Health endpoint responds without reporting `unavailable`, followed by per-check `server.listener.health.<key>` rows | `server.listener.identity` |
+
+Detailed rules for storage, recovery, TLS, and listener checks:
+
+- **Storage roots (`server.data.root`).** Verifies read and write access (or creation in the nearest existing parent) for the data root, the WAL directory on ingest nodes (even when `[ingest] wal_dir` points inside the data root), and `[server] results_dir`. It does not check every parent directory opened for sync. It also predicts how startup restricts storage roots to their owner (the data root, any WAL directory outside it, existing repin siblings, and `results_dir`). A WAL directory under the data root counts as inside it only when reached without symlinks or nested mounts and mount IDs are available. Otherwise, it is checked as a separate root. A root with group or other permissions reports `complete` with reason `will_tighten`. The check fails if a root is a symlink, if a WAL directory, repin sibling, or `results_dir` is not a directory, if another user owns the root, or if tightening is needed on a read-only filesystem.
+- **Publication and rollup markers (`server.recovery.publication`).** An unprovable rollup marker fails the row and reports its environment, day, service, and failed proof. A provable rollup marker stays pending until the ingest node boots, and query-only nodes reject corpus reads until then. See [resolve an unresolved rollup marker](/architecture/recovery/#resolve-an-unresolved-rollup-marker).
+- **TLS material (`server.tls.material`).** A directory at `tls/key.pem` fails the check because startup cannot remove it. When startup would generate a certificate pair, the check fails if the running user cannot create `tls/` or `tls-key/` in the parent directory or if either directory is on a read-only filesystem.
+- **Listener probes (`server.listener.identity` and `server.listener.health`).** Listener checks connect to `trawld`'s listener without an API key, trust only the configured or generated certificate, and do not verify hostnames (`trawl doctor` verifies hostnames from clients). An `unavailable` response fails `server.listener.health` regardless of individual checks. Any unexpected check names collapse into one `failed` `server.listener.health._invalid` row without printing them. A `503` `request_limit_reached` response reports `not_sampled` with reason `request_limit_reached` and no per-check rows. Retry later with backoff.
+
+#### Outcomes
+
+| Outcome | Meaning |
+|---------|---------|
+| `complete` | The assertion succeeded |
+| `failed` | The assertion failed. Resolve before starting `trawld` |
+| `not_configured` | Configuration disables the checked feature (such as conformance on a query-only node) |
+| `not_sampled` | The check could not run. See the `reason` field |
+
+A `not_sampled` row is neither a pass nor a failure. Shared reason codes include `blocked`, `permission_denied`, `timed_out`, `not_listening`, `migration_in_progress`, `unproven`, `request_limit_reached`, and `ran_as_root`. Only `trawld --doctor` reports these additional codes:
+
+| Reason | Meaning |
+|--------|---------|
+| `session_not_read_only` | Database session did not start read-only with doctor timeouts, so no queries ran. Check URL `options` and `PGOPTIONS`, and connect directly instead of through a pooler that strips startup options |
+| `connection_lost` | Database connection dropped after authentication or before completing startup |
+| `query_failed` | A read-only database query returned an error after authentication |
+| `protocol_error` | Database server sent an unreadable message, so the connection was dropped and other checks continued. Verify the URL targets PostgreSQL |
+| `not_postgres` | With `failed`: under `sslmode=disable` or `allow`, the target did not reply as PostgreSQL, so the doctor aborted. Verify host and port |
+| `interrupted` | Listener closed or reset the connection before completing TLS or the health response |
+| `ambiguous_address` | Listener address resolved to multiple IPs and none served the on-disk certificate. Set `[server] http_addr` to one explicit IP and port |
+
+Special states:
+
+- **First-start initialization (`will_initialize`).** When state is absent or uninitialized because `trawld` has not started yet (an empty or behind app-state schema, an absent or empty data root on an ingest node, or an absent generated certificate), the check reports `complete` with reason `will_initialize`. A fresh installation exits with code `3` because its listener is `not_sampled` (`not_listening`), and exits `1` only if something must be fixed before first start. States that boot rejects always fail: an empty or behind Fleet schema (run `fleet-admin migrate`), an unsupported epoch, an owned root without an epoch, or a dirty, ahead, or foreign migration ledger.
+- **Permission tightening (`will_tighten`).** At every start, `trawld` strips group and other permissions from storage roots without modifying contents beneath them. `server.data.root` predicts this as `complete` with reason `will_tighten` and changes nothing itself. Startup can still fail if an immutable attribute blocks chmod. Failed rows identify roots by kind only (never path or owner), whereas startup errors print path, owner, and mode.
+- **Active migrations.** An active migration lock on a fresh or behind schema reports `not_sampled` (`migration_in_progress`). A current schema reports `complete` even while locked, and a dirty ledger always reports `failed`.
+- **Catalog mismatch.** Always reports `failed` on every node type when the data root belongs to a different catalog than the app-state database. Resolve by pointing the app-state database at the matching catalog, restoring both database and data from the same backup, pointing `[data] path` at a new root, or starting an ingest node intentionally to adopt the corpus (lossy if fields are already pinned).
+
+#### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | `pass`: every check is `complete` or `not_configured` |
+| `1` | `fail`: at least one check is `failed` |
+| `2` | Usage error, such as a missing `--config` |
+| `3` | `incomplete`: no check failed, and at least one is `not_sampled` |
+
+Failures take precedence over `not_sampled`. `trawl doctor` uses the same exit codes.
+
+#### Run as root
+
+Because root can read files the service user cannot, a root run cannot prove service-user access. `server.data.root` reports `not_sampled` with reason `ran_as_root` instead of testing permissions, read-only filesystems, or ownership, though missing uncreatable directories, non-directory roots, and symlink roots still fail. Likewise, `server.tls.material` skips writability checks on `tls/` and `tls-key/` and reports `ran_as_root` if generated directories or keys belong to another UID. Content checks still run, and dependent checks proceed, but a root run never exits `0`. Run the doctor as the service user to verify filesystem access.
+
+#### Side effects
+
+`trawld --doctor` writes nothing, acquires no locks, runs no migrations, and disables crash-dump capture even if `TRAWL_CRASH_DUMP_DIR` is set. It opens read-only database sessions with bounded reads and timeouts, never sends API keys or events, and reads each database TLS file once.
+
+The doctor trusts the database servers and credential files configured in `trawld.toml`. Because the PostgreSQL driver does not bound server messages, under `sslmode=disable` or `allow` the doctor sends an unauthenticated startup probe first and reads 5 bytes to reject non-PostgreSQL servers (failing with `not_postgres` if the type is not `R`, `E`, or `v`, or if length exceeds 8 KiB). Under stricter `sslmode` values, the driver sends `SSLRequest` directly.
+
+On a real PostgreSQL server, this probe registers as one extra connection attempt. SCRAM logs only the connection when `log_connections` is enabled, `trust` or `peer` opens a brief read-only session, and PAM lockout modules such as `pam_faillock` may count a failed attempt.
+
+A health probe that triggers a `503` from a running `trawld` emits an `http_failure` telemetry event on that server.
+
+#### What the output never contains
+
+Rows identify configuration sources (such as `FLEET_DATABASE_URL from the environment`), never values. Output omits URLs, hostnames, passwords, certificate details, catalog IDs, listener addresses, and driver or OS error strings. It may include selected config or credential file paths and the running user and UID.
+
+### Check the web proxy with `trawl-web --doctor`
+
+```bash
+trawl-web --doctor --config /etc/trawl/trawld.toml
+trawl-web --doctor --config /etc/trawl/trawld.toml --format json
+```
+
+`trawl-web --doctor` verifies from the proxy host whether `trawl-web` can start, preserve browser sessions across restarts, and reach `trawld` with verified TLS. It reads the config file and current process environment, sends one health request to `trawld` through the proxy's client, and prints one row per check. `--format` accepts `table` or `json` (defaulting to `table` on a TTY and `json` otherwise). The JSON output shares the versioned schema with `trawld --doctor`, with `vantage` set to `web`.
+
+You must pass `--config PATH` explicitly, because relying on `TRAWL_CONFIG` alone exits with code `2`. Run it as the service user with the service's environment (see [verify the installation](/operate/deployment/#verify-the-installation)). `trawl-web --doctor` does not inspect `trawld`'s databases, corpus, or listener certificate. Use `trawld --doctor` for those.
+
+#### Checks
+
+A check runs only if its prerequisites completed. Otherwise, it reports `not_sampled` with reason `blocked` and lists the prerequisite in `blocked_by`.
+
+| Check | Asserts | Prerequisite |
+|-------|---------|--------------|
+| `proxy.config` | Config parses as the full `trawld.toml` schema and `bind_addr` resolves as `host:port` (failures exit `1`, not `2`) | none |
+| `proxy.identity` | Effective user and UID of the diagnostic run | none |
+| `proxy.public_origins` | Non-empty list of valid browser origins resolves, reporting the config or `FLEET_SESSION_PUBLIC_ORIGINS` source | `proxy.config` |
+| `proxy.cookie_settings` | Cookie domain, path, `Secure` flag, and lifetime resolve. Fails if `Secure` is off with any non-loopback origin (`localhost`, `127.0.0.0/8`, `[::1]`) | `proxy.config`, `proxy.public_origins` |
+| `proxy.cookie_key` | Persistent cookie key source resolves and is readable (32-byte file or base64 env var), or `not_configured` (`ephemeral_each_start`) if none is set | `proxy.config` |
+| `proxy.upstream.trust` | `upstream_url` is `https` without credentials, `upstream_connect_addr` matches it, and platform roots or PEM `upstream_ca_path` load | `proxy.config` |
+| `proxy.upstream.health` | `GET /api/v1/health` verifies `trawld`'s certificate and returns non-`unavailable` health, followed by `proxy.upstream.health.<key>` rows | `proxy.upstream.trust` |
+
+Details on upstream health and file checks:
+
+- **Cookie key and CA readability.** If the running user cannot read `cookie_secret_path` or `upstream_ca_path`, the check reports `not_sampled` with reason `permission_denied`. An absent `upstream_ca_path` reports `not_sampled` with reason `ca_not_present`.
+- **Per-check rows.** Only checks reported by `trawld` get `proxy.upstream.health.<key>` rows. Unexpected check names collapse into one `failed` `proxy.upstream.health._invalid` row without printing them.
+- **Health request failure modes.** The probe follows the exact path and hostname verification used by signed-in browser traffic:
+  - Rejected TCP connection: `failed` with reason `connection_refused`
+  - Unverified certificate: `failed` with reason `certificate_not_trusted`
+  - HTTP redirect: `failed` with reason `redirect_refused`
+  - Other TLS handshake error: `failed` with a summary sentence
+  - Other HTTP status (such as `502` from an intermediate proxy): `failed` with the status code (never misreported as a certificate error)
+  - Connection or response timeout: `not_sampled` with reason `timed_out`
+  - Corpus recovering after restart: `not_sampled` with reason `recovering`
+  - Request limit reached: `not_sampled` with reason `request_limit_reached` and no per-check rows (uses the [probe allowance](#the-request-limit), so retry later with backoff)
+
+#### Outcomes
+
+| Outcome | Meaning |
+|---------|---------|
+| `complete` | The assertion succeeded |
+| `failed` | The assertion failed |
+| `not_configured` | No persistent cookie key is configured, so browser sessions end on restart |
+| `not_sampled` | The check could not run. See the `reason` field |
+
+Shared `not_sampled` reasons include `blocked`, `permission_denied`, `timed_out`, `too_large`, `interrupted`, `unreadable`, `recovering`, `request_limit_reached`, `ca_not_present`, and `ran_as_root`. Only `trawl-web --doctor` reports these codes:
+
+| Reason | Meaning |
+|--------|---------|
+| `ca_not_present` | With `not_sampled`: `upstream_ca_path` does not exist yet. Start `trawld` to generate it, then re-run. Until then, `trawl-web` returns `503` for upstream requests |
+| `ephemeral_each_start` | With `not_configured`: no cookie key source is set, so `trawl-web` generates a new key on every start. Set `cookie_secret_path` to persist sessions |
+| `connection_refused` | With `failed`: upstream rejected the TCP connection. Verify `trawld` is running and check `upstream_url` and `upstream_connect_addr` |
+| `certificate_not_trusted` | With `failed`: `trawld`'s certificate did not verify against resolved trust or did not match the `upstream_url` hostname |
+| `redirect_refused` | With `failed`: upstream returned a redirect. `trawld`'s health endpoint never redirects, so the upstream address reached a different server |
+
+A configuration with no cookie key can still exit `0` because `not_configured` is not a failure. Before `trawld`'s first start on a Debian installation, `proxy.upstream.trust` reports `not_sampled` (`ca_not_present`), `proxy.upstream.health` is `blocked`, and the doctor exits `3`.
+
+#### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | `pass`: every check is `complete` or `not_configured` |
+| `1` | `fail`: at least one check is `failed` |
+| `2` | Usage error, such as `--config` missing from the command line |
+| `3` | `incomplete`: no check failed, and at least one is `not_sampled` |
+
+Failures take precedence over `not_sampled`. `trawld --doctor` and `trawl doctor` use the same exit codes.
+
+#### Run as root
+
+Because root bypasses file permissions, a root run cannot prove that the `trawl-web` user can read its files. `proxy.identity` reports `not_sampled` with reason `ran_as_root` (unlike `trawld --doctor`, where identity stays `complete`), so a root run never exits `0` even when using an environment key and platform trust. When using `cookie_secret_path`, a valid file also reports `not_sampled` (`ran_as_root`), while invalid file content (such as a wrong key length) still fails. Environment keys are validated normally. Run as the service user to verify file access.
+
+#### Side effects
+
+`trawl-web --doctor` never binds `bind_addr`, generates keys, touches databases, logs config values, or writes files. Because it does not bind the listen address, an address conflict with another process is caught only at startup. It reads the config, cookie key, and CA files once each under size and time limits, and resolves hostnames in `bind_addr` via the system resolver.
+
+It sends one unauthenticated `GET /api/v1/health` request (no API key, `Authorization` header, or cookie), rejects redirects, never retries, ignores `HTTPS_PROXY`, enforces connection and response timeouts, and reads at most 64 KiB. If `upstream_url` contains credentials, `proxy.upstream.trust` fails and no request is sent. A health probe that triggers a `503` from `trawld` emits an `http_failure` telemetry event on that server.
+
+#### What the output never contains
+
+Rows identify configuration sources (such as `FLEET_SESSION_PUBLIC_ORIGINS` or the config file), never values. Output omits origins, hostnames, upstream URLs, listen addresses, certificate subjects or SANs, key bytes, and TOML or OS error text. It may include selected config, cookie key, and CA file paths, the running user and UID, and the `cookie_secret_env` variable name if it is a plain identifier that does not decode as a key.

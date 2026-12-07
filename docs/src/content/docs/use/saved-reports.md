@@ -1,124 +1,78 @@
 ---
 title: Saved queries and reports
-description: Save a query, schedule it, and inspect the stored runs.
+description: Save a query, run it on a schedule, and inspect stored report runs.
 ---
 
-A saved query stores a name and query text. A scheduled run stores one
-execution's result. Saving does not freeze today's rows, and editing the text
-does not change earlier runs. The browser calls a saved query a net. **Nets**
-at `/jobs/nets` lists them and **Runs** at `/jobs/runs` lists recent runs.
-Your key needs the `saved_query` permission. To run a net now or read a run's
-result rows, it also needs `query`.
+A saved query stores a name and query text, while each scheduled run stores the output rows from one execution. Saving a query never freezes today's logs, and editing a saved query's text never alters earlier runs.
+
+In the browser sidebar, saved queries are labeled **Nets** (`/jobs/nets`), and execution history appears under **Runs** (`/jobs/runs`). Managing saved queries and viewing run history requires the `saved_query` permission. Triggering **Run now** or reading a run's stored rows also requires `query`.
 
 ## Save a query
 
-1. Build and run the query in Search.
-2. Select **Save as Net** in the console. The dialog shows the editor text under **Query**.
-3. Enter a **Name** that states the question, such as `Nginx errors by host`, and select **Save as Net**.
-4. Open **Nets** and select the net to inspect or change it.
+1. Build and run your query in **Search**.
+2. Select **Save as Net** in the query bar. The dialog previews your editor text under **Query**.
+3. Enter a descriptive **Name**, such as `Nginx errors by host`, and select **Save as Net**.
+4. Open **Nets** in the sidebar and select the saved query to edit or schedule it.
 
-Save captures the editor text only, not the **Filters** sidebar or the range
-control, so put every filter in the editor before you save. To keep the whole
-browser state, [share a link](/use/sharing-export/) instead. **Open in search**
-runs a net with a new range. **Rename** and **Delete** change the stored net
-for everyone.
+**Save as Net** stores only the text inside the editor, not your **Filters** panel selections or **Date range**. Move any required filters into the query editor before saving, or [share a search link](/use/sharing-export/) if you want to capture the full browser view. Selecting **Open in search** opens the saved query with a fresh **Date range**. Actions such as **Rename** and **Delete** update the saved query for everyone on the server.
 
 ## Add a schedule
 
-Open the net's **Query + Schedule** tab. A new net shows `No schedule
-attached.`, so select **+ Add Schedule** first. Set **Run every** to the interval.
-In **Keep schedule running for**, enter a run count or leave it blank for unlimited
-runs. Switch on **Schedule enabled**. Select **Save schedule**. The interval says
-how often the query runs, not how wide the data window is. For an hourly
-error report:
+Open the saved query's **Query + Schedule** tab. A newly saved query shows `No schedule attached.`, so select **+ Add Schedule** first.
+
+1. Set **Run every** to the execution interval.
+2. Enter a maximum run count in **Keep schedule running for**, or leave it blank to run indefinitely.
+3. Turn on **Schedule enabled** and select **Save schedule**.
+
+The schedule interval controls how often the query runs, not how much history each run scans. For example, an hourly error summary written in query text looks like this:
 
 ```text
 service=nginx _severity>=error last=1h | stats count() as errors by host
 ```
 
-**Each run covers** decides what each run reads. Under **Query text**, the run executes
-the saved text as written, so the `last=1h` above measures the trailing hour on
-each run. The other two modes give the schedule its own bounds, and a query that
-already sets a time range cannot take one. Remove `last=1h` from the text
-before you save a window, or the server refuses the save and names both sides.
+**Each run covers** controls how `trawld` bounds each run. Under **Query text**, `trawld` runs the saved text verbatim, so `last=1h` scans the trailing hour on each tick. The two windowed modes assign absolute bounds automatically and reject queries that already include a time clause. Remove `last=1h` from the query text before enabling a windowed mode, or `trawld` rejects the save and reports both conflicting bounds.
 
 ## Choose the reporting window
 
-Pick a mode in the **Each run covers** control:
+Select one of three modes in **Each run covers**:
 
-- **Query text** leaves the bounds to the query. Without a time clause in the
-  text, the schedule imposes no time limit.
-- **Since last run** covers consecutive periods with no gap. Each run starts
-  where the previous one stopped covering.
-- **Fixed span** covers the **Trailing span**, measured again from every run. A
-  two-hour span on an hourly schedule overlaps between runs.
+- **Query text** leaves time bounds entirely to the query text. If the query contains no time clause, the schedule applies no time limit.
+- **Since last run** scans contiguous windows with no gaps, starting each run right where the previous successful run ended.
+- **Fixed span** scans the **Trailing span** duration measured backward from each execution time. A two-hour span on an hourly schedule overlaps between consecutive runs.
 
-**Late-arrival lag** applies to both windowed modes. It moves both window bounds
-back by that much, so late events land before the window that
-owes them closes. Leave it blank for none.
+Both windowed modes accept a **Late-arrival lag**, which shifts the start and end bounds earlier by that duration so late-arriving events land before the window closes. Leave it blank for no lag. If the scheduler misses multiple boundaries while offline, it executes one bounded catch-up window instead of replaying an unbounded backlog.
 
-When the scheduler misses boundaries, it runs one bounded catch-up window
-instead of a backlog.
+Switching a windowed schedule back to **Query text** clears the window and lag settings. The form warns you before saving and displays the timestamp where coverage stops when available. Changing a schedule's window or interval can make the next run due immediately.
 
-## Run a scheduled net now
+## Run a scheduled query now
 
-To run a net without waiting for its next boundary, select **Run now** in its
-row or in its drawer header. Any net with a saved schedule offers it, including
-a paused one. A net with no schedule does not, and neither does a session
-without the `query` permission.
+To execute a scheduled query without waiting for its next boundary, select **Run now** on its row or in its drawer header. **Run now** is available on any saved query with a schedule, including a paused schedule, as long as your session has both `saved_query` and `query`. Saved queries without a schedule do not show **Run now**.
 
-**Run now** fires the schedule's next window early. The server picks the window
-when it accepts the run, and the toast shows it:
+**Run now** triggers the schedule's next window early, and the confirmation toast displays the UTC window it covers:
 
-- **Since last run** reads from where the last successful run stopped to the
-  current time, less the lag. The same catch-up limit applies. On success, the
-  next scheduled run starts where this one stopped.
-- **Fixed span** reads the trailing span ending at the current time, less the
-  lag. Its results can overlap earlier runs.
-- **Query text** runs the saved text as written.
+- **Since last run** scans from where the last successful run stopped up to now minus any lag, subject to the same catch-up cap. On success, the next scheduled run resumes from that new end point.
+- **Fixed span** scans the trailing span ending at now minus any lag, which can overlap prior runs.
+- **Query text** executes the saved query text as written.
 
-A successful manual run also counts as any scheduled boundary that is already
-due, so the scheduler does not repeat an older window after it. A failed manual
-run changes nothing, and the due run still fires. Manual runs count toward
-**Keep schedule running for**.
+A successful manual run satisfies any scheduled boundary that is already due, preventing the scheduler from running an older window right after it. A failed manual run changes no cursor state, so a due scheduled run still fires. Manual runs count toward **Keep schedule running for**.
 
-The server refuses a manual run when a scheduled run of the net is in
-progress, when the run count is used up, or when a **Since last run** schedule
-has nothing new to read. It also refuses one while your key already has a
-manual run in progress, on this net or another, and while the installation
-runs as many manual runs as it may. A run keeps its place until its work ends,
-even after it timed out. That refusal says to retry later. Nothing is spent or
-moved. The toast shows the server's reason.
+`trawld` rejects **Run now** and displays the reason in a toast when any of these conditions apply:
 
-Switching a windowed schedule back to **Query text** removes the window and the
-lag. The form says so before you save and, when the schedule reports one, names the point coverage stops at.
-Changing the window or the interval can make the next run due immediately.
+- A scheduled run for that query is already running.
+- The **Keep schedule running for** count is exhausted.
+- A **Since last run** schedule has no new time range to cover.
+- Your API key already has a manual run in flight, or the installation has reached its concurrent manual-run limit.
+
+A timed-out manual run keeps occupying its slot until execution finishes. Rejected manual runs do not count against your run limit or move the coverage cursor.
 
 ## Inspect a run
 
-Open the net's **Runs** tab or the **Runs** page. Check the status, the
-execution time, and the result before you trust it. A failed run and a
-successful run with zero rows mean different things.
+Open the saved query's **Runs** tab or navigate to **Runs** in the sidebar. Check the status, execution duration, and row count before acting on a report. A failed run and a successful run returning zero rows mean very different things.
 
-Each run keeps the query text it ran. A run under a schedule window stores
-the absolute bounds it covered, which explains why a report included an
-event. A run without a window, including every run of the schedule above,
-stores the saved text as written, so its `last=1h` stays relative and a rerun
-of that text reads a different hour. The stored result is the record of the run
-either way. History marks a run started with **Run now** as **Manual**. Select
-**Run now** only when you want a new run. It changes the server, not only your
-screen.
+Every run records the exact query text it executed. Runs under a windowed schedule also record the absolute bounds they covered, so you can verify exactly which events were eligible. Runs under **Query text** store the text verbatim, so a relative clause like `last=1h` stays relative if you copy and re-run it later. Runs triggered with **Run now** display a **Manual** badge. Select **Run now** only when you intentionally want to execute a new run on the server.
 
-With `query`, expanding a run shows its stored result 20 rows to a page.
-Without it, the run history still lists every run with its status and
-timings, but shows no result rows. Paging reads the
-rows the browser already has and sends no further request. A run that stored
-more rows than the server returned says how many of each under the pager, so a
-short preview reads as a capped fetch rather than a short run.
+When your key has `query`, expanding a run displays its stored output at 20 rows per page, paging locally in the browser without sending extra requests. If a run stored more rows than the response returned, a line below the pager shows both counts so you know the preview is capped. Without `query`, run history still displays statuses and timings without showing result rows.
 
 ## Reuse a report in a query
 
-The `from saved` stage reads a stored run's output, which has its own columns
-rather than the live event fields. See the [DSL reference](/reference/dsl/)
-for run selection and limits, or [export](/use/sharing-export/) a file to
-share outside Trawl.
+Use the `from saved` stage to query a stored run's output inside another search. Remember that a stored run exposes its own output columns rather than the original raw event fields. See the [DSL reference](/reference/dsl/) for run selection syntax, the [reports API reference](/reference/api/reports/) for programmatic access, or [share and export](/use/sharing-export/) to download results outside Trawl.

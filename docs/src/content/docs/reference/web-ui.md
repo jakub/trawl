@@ -1,685 +1,352 @@
 ---
-title: Search in the browser
-description: The browser pages, their controls, and what each control does.
+title: Web UI reference
+description: Reference for the Trawl browser UI pages, controls, URL parameters, states, and permission requirements.
 ---
 
-`trawl-web` serves the browser UI and turns your session into requests against
-the Trawl API. Every action uses your API key's permissions, and a browser
-session grants none of its own. The proxy listens on `127.0.0.1:8090` by
-default, which is an address on the server, not the URL you open. See
-[configuration](/reference/configuration/#web) to enable browser access, and the
-[query tutorial](/use/query-tutorial/) to learn the query language.
+`trawl-web` serves the Trawl web UI and proxies browser sessions to the `trawld` HTTP API. Every action runs under your API key's permissions, and browser sessions grant no extra permissions of their own. By default, `trawl-web` listens on `127.0.0.1:8090` on the server host.
 
-## Navigation
+See [search in the browser](/use/browser/) for a walkthrough, [web configuration](/reference/configuration/#web) to configure access, and [build a query](/use/query-tutorial/) for the query language.
 
-The sidebar groups application pages into three sections and has a bottom
-utility link. The first section has no heading.
+## Navigation and sign-in
 
-| Group | Item | Route | Purpose |
+The sidebar groups application pages into three sections plus a bottom documentation link. The browser UI labels saved queries **Nets**.
+
+| Group | Page | Route | Purpose |
 |-------|------|-------|---------|
-| No heading | **Search** | `/search` | Run a snapshot query or stream live events |
-| No heading | **History** | `/search/history` | Reopen an earlier query |
-| No heading | **Schema** | `/search/schema` | Browse services and fields, inspect conflicts |
-| No heading | **Investigations** | `/investigations` | Follow and work the case files of agents and people |
+| *(top)* | **Search** | `/search` | Run snapshot queries or stream live events |
+| *(top)* | **History** | `/search/history` | Reopen earlier queries |
+| *(top)* | **Schema** | `/search/schema` | Browse services, fields, and type conflicts |
+| *(top)* | **Investigations** | `/investigations` | View and update shared investigation boards |
 | Scheduled work | **Nets** | `/jobs/nets` | Manage saved queries and their schedules |
-| Scheduled work | **Runs** | `/jobs/runs` | Inspect scheduled run outcomes |
-| Operations | **Health** | `/settings/health` | Read server health and running queries |
-| Bottom utility | **Help** | [Documentation](https://trawl.sh/) | Open the documentation site in a new tab |
+| Scheduled work | **Runs** | `/jobs/runs` | Inspect scheduled and manual run outcomes |
+| Operations | **Health** | `/settings/health` | View server health, capacity, ingestion, storage, and queries |
+| Utility | **Help** | [Documentation](https://trawl.sh/) | Open the documentation site in a new tab |
 
-**Investigations** appears only for a key that holds `query` and
-`investigation_read`.
+**Investigations** appears only for API keys with both `query` and `investigation_read`.
 
-The command bar shows the current page, **Go to…**, and the account menu.
-**Collapse sidebar** reduces the sidebar to icons, and **Expand sidebar**
-restores its labels. In compact navigation, **Open navigation** opens the
-sidebar as an overlay.
+### Command bar and palette
 
-**Go to…**, Ctrl+K, or Command+K on macOS opens the command palette. The palette
-lists the application pages and filters on both label and route.
-The sidebar's bottom item, **Help**, opens the documentation site in a new tab.
+The command bar displays the current page, **Go to...**, and the account menu. **Collapse sidebar** reduces the sidebar to icons, **Expand sidebar** restores labels, and **Open navigation** opens the sidebar overlay on narrow viewports.
 
-`/login` takes an API key. A rejected key reports `Invalid API key`. If the
-initial session check or Jobs polling detects an expired session, sign-in
-carries the requested page in an encoded `return_to` parameter. Successful
-sign-in returns to that protected Trawl page with its query and fragment
-intact. Failed sign-in and reloading the sign-in page retain the destination.
-Both automatic sign-in and the return replace their history entries, so Back
-does not stop at sign-in.
+Press **Go to...**, `Ctrl+K`, or `Command+K` (macOS) to open the command palette, which filters pages by both label and route.
 
-Direct sign-in without a valid destination opens Search. Sign out opens bare
-`/login`, so the next sign-in also opens Search. The destination uses the new
-key's permissions. Only URL state survives: unsaved edits and interrupted
-actions do not return, and relative time expressions remain relative.
+### Sign-in and return URLs
 
-The sign-in URL can contain query text and an encoded fragment, including in
-request logs or a copied link. It does not contain the API key. Return
-destinations are limited to 64 KiB; the outer sign-in query is limited to
-three times that size plus 64 bytes. Encoding increases the request URI, so a
-reverse proxy can reject a long sign-in URL even when it accepted the original
-page URL. These client limits do not guarantee acceptance by every deployment.
+`/login` accepts an API key and displays `Invalid API key` when rejected. If an expired session is detected during startup or Jobs polling, the browser redirects to `/login` with an encoded `return_to` parameter. After sign-in, the browser returns to that page with its query string and fragment preserved, replacing history entries so the Back button does not loop back to `/login`.
+
+- Signing in without a `return_to` destination (or after signing out) opens `/search`.
+- Only URL state survives a sign-in redirect. Unsaved editor changes and interrupted actions are lost, and relative time ranges stay relative.
+- Return URLs are capped at 64 KiB (and the outer sign-in query at `3 * 64 KiB + 64` bytes). Because encoding expands URLs, reverse proxies may still reject long URLs. Sign-in URLs can appear in proxy logs or copied links, though they never include the API key.
 
 ## Search
 
+`/search` provides the query editor, live streaming, visual charts, filtering, export, and investigation capture controls.
+
 | Control | Effect |
 |---------|--------|
-| Editor | Holds the in-progress query. Editing it executes nothing |
-| Date range | Selects `5m`, `15m`, `1h`, `4h`, `24h`, `7d`, or an absolute interval |
-| **Live Tail** | In the date-range popover. Streams the editor's query over SSE |
-| **Stop live** | Beside the tabs, in live mode only. Closes the stream and runs the same query once, with the filters and the range unchanged |
-| **Haul** | Executes the editor's query. Ctrl+Enter and Command+Enter do the same |
-| **Save as Net** | In the console. Opens a dialog to name and save the editor text as a net |
-| **Copy search URL** | Beside the editor. Copies the current URL to the clipboard |
-| **Format** | Reformats the editor text. A query with parse errors is left alone |
-| **Filters** rail | Field values counted over the snapshot page or live buffer. **Include** and **Exclude** add a filter, and **Clear all** removes every filter. At 900px and wider, the rail opens by itself for a page with field values to count. Otherwise it collapses to a 32px strip at the left of the results, which shows the active-filter count. A press on the strip or the rail's header opens or closes the rail, and that choice holds until you reload the page or sign out. An aggregate result has no field values to count. An open rail with nothing to count says so, and keeps the active-filter count and **Clear all**. Below 900px, the rail is a disclosure above the results that opens only by hand |
-| Filter chips | Above the tabs. Selecting a chip removes that filter |
-| **Events** tab | The result table, with the row count in the tab. An aggregation renders the exact table and, where the shape allows it, the categorical chart beside it |
-| **Visualization** tab | The chart for a `timechart` or `stats … by` result, as Line, Column, or Bar. It has no pager: it draws a whole result or states why it cannot |
-| **View** | In the results header. Chooses how snapshot events and their details appear |
-| **Export** | Downloads the results as CSV, JSON, or Parquet |
-| **Send to investigation** | Beside **Export**, in snapshot mode only, for a key that holds `investigation_write`. Captures the executed search into an open investigation you choose. See [Send a search to an investigation](#send-a-search-to-an-investigation) |
-| **← Prev**, **Next →** | Under the Events tab's table. Page through results, 50 rows per page |
+| Editor | Stores the draft query without executing on keystrokes |
+| **Date range** | Selects `5m`, `15m`, `1h`, `4h`, `24h`, `7d`, or an absolute time interval |
+| **Live Tail** | Inside the **Date range** popover. Streams matching events over SSE |
+| **Stop live** | Shown beside the tabs in live mode. Closes the stream and runs the same query once as a snapshot |
+| **Haul** | Runs the editor query (`Ctrl+Enter` or `Command+Enter`) |
+| **Save as Net** | Opens a dialog to save the editor text as a saved query (omits **Date range** and active filters) |
+| **Copy search URL** | Copies the current Search URL to the clipboard |
+| **Format** | Reformats the editor query. Leaves queries with syntax errors unchanged |
+| **Filters** panel | Displays top field values from the current snapshot page or live buffer with **Include**, **Exclude**, and **Clear all** |
+| Filter chips | Shown above the tabs. Click a chip to remove that filter |
+| **Events** tab | Displays the result table and row count (plus a side chart for compatible aggregates) |
+| **Visualization** tab | Renders a full-result Line, Column, or Bar chart for `timechart` or `stats ... by` queries |
+| **View** | Selects detail and row layout modes for snapshot events |
+| **Export** | Downloads results as CSV, JSON, or Parquet |
+| **Send to investigation** | Shown beside **Export** in snapshot mode for keys with `investigation_write`. Captures the search into an open investigation |
+| **← Prev** and **Next →** | Pages through results at 50 rows per page |
 
-An aggregation is fetched whole, up to 20,000 rows, and paged in the browser.
-**← Prev** and **Next →** slice the result already in hand, so turning one of
-its pages sends no request. When the execution produced more rows than one
-fetch carries, a line under the pager states both counts. Raw event results
-page the other way: each page is its own request.
+### Filters panel behavior
 
-A control on the Visualization tab picks the chart type: Line, Column, or
-Bar. The default follows the query: Line for a `timechart`, Column for a
-`stats … by`. A type that does not fit the current result is disabled.
+- At viewport widths of 900 px and wider, the **Filters** panel opens automatically whenever a page has field values to count. Otherwise it collapses to a 32 px strip on the left displaying the active filter count.
+- Clicking the collapsed strip or panel header toggles the panel and remembers your choice until page reload or sign-out.
+- Aggregate results have no event field values to count. If left open, the panel states that there is nothing to count while keeping the active filter count and **Clear all**.
+- Below 900 px, the **Filters** panel renders as a manual disclosure above the results.
 
-Line draws the x axis as the bucket instant parsed from `_time`, in UTC. It
-draws one line per metric column, or one line per group value when the
-query groups with `by` fields and has one metric. A bucket with no row for a
-series is a gap, not a zero. A result with more than six series draws the
-six largest by total, with a caption stating how many series it left out.
+### Execution, paging, and live mode
 
-Column and Bar each draw one bar per group. A result with more than twenty
-groups draws the twenty largest by value, with a caption stating how many
-groups it left out.
+- **Edited indicator.** **Edited** appears whenever the editor text differs from the executed query. The metadata strip below the console keeps the accepted snapshot's row count, **Execution in** duration, and **Started** UTC timestamp until a new query runs.
+- **Row actions.** Expanding a snapshot row shows its fields and `_raw` text, with **Copy \_raw**, **Show context**, and **Find similar** actions. Clicking a field tag adds an include filter.
+- **Paging.** Raw event queries request each page separately from `trawld`. Aggregate queries fetch the entire result at once (up to 20,000 rows) and page locally without extra requests. If the server produced more rows than the fetch returned, a note below the pager states both counts.
+- **Live mode.** Live mode is encoded in the URL as `mode=live`. Clicking **Stop live** or picking any **Date range** (even re-selecting the active preset) exits live mode, while **Haul** and filter controls keep the current mode. **Stop live** pushes a browser history entry so Back returns to the live stream.
+- **Status bar counts.** Snapshot mode displays **Last** with the returned page row count. Live mode displays **Received** with events accepted into the browser buffer (not raw server messages) or **Updates** with snapshot counts for live aggregations. The **Events** tab always displays the rows currently on screen.
 
-Every refusal names the fix or offers to open Events instead.
+Live streams have no total page count and no incomplete-results notice. See [watch live events](/use/live-tail/) for live limits and [share and export](/use/sharing-export/) to choose between links, saved queries, and exports.
 
-The Visualization tab draws the whole result or nothing. A response that is
-not the whole result is refused with the counts the server measured, because
-the chart of one page is a different picture from the chart of the result. See
-[ADR-0037](https://github.com/jakub/trawl/blob/main/docs/adr/0037-the-chart-draws-the-whole-result-or-nothing.md)
-and
-[ADR-0038](https://github.com/jakub/trawl/blob/main/docs/adr/0038-the-visualization-tab-draws-time-and-groups.md).
+### Visualization tab
 
-**Save as Net** omits the range control and the active filters. It saves the
-editor text, not the effective query or returned rows.
+The **Visualization** tab renders charts only when the browser has the entire result set. Partial or truncated pages are rejected with the server's row counts, alongside a link to open **Events** instead.
 
-**Edited** appears when the editor differs from the executed query. The strip
-below the console shows the accepted snapshot's rows returned, **Execution in**
-duration, and **Started** time in UTC. Later editor changes do not change those
-execution facts.
-
-Expanding a row shows its fields and raw text, and carries **Copy \_raw**,
-**Show context**, and **Find similar**. Selecting a field tag adds an include
-filter for that value.
-
-The URL carries live mode as `mode=live`. **Stop live** and any range
-selection leave live mode, including a repeat of the range already selected.
-**Haul** and the filter controls keep the current mode. **Stop live** is a
-history entry, so the browser Back button returns to the stream.
-
-The status bar names the source it counted. In snapshot it reads **Last** and
-the number of rows the page returned. In live it reads **Received** and the
-number of events the browser buffer accepted since the stream opened, which is
-not the number of messages the server sent, or, for an aggregation, **Updates**
-and the number of snapshots. The **Events** tab counts the rows on screen in
-both modes.
-
-A live stream has no page count and no incomplete-results notice. See
-[live tail](/use/live-tail/) for its limits and
-[sharing and export](/use/sharing-export/) for the choice between a link, a
-saved query, and a file.
+- **Chart type selector.** Choose **Line**, **Column**, or **Bar**. The default is **Line** for `timechart` and **Column** for `stats ... by`. Incompatible types are disabled.
+- **Line charts.** Plot `_time` buckets on the x-axis in UTC, drawing one line per metric column (or per group value when grouped with one metric). Missing buckets render as gaps rather than zeros. When more than 6 series exist, the chart plots the 6 largest by total and notes how many were omitted.
+- **Column and Bar charts.** Plot one bar per group. When more than 20 groups exist, the chart plots the 20 largest by value and notes how many were omitted.
 
 ### Query errors
 
-Two sources report a wrong query, and neither speaks for the other.
+The Search page reports query errors from two independent sources: the in-browser parser and `trawld`.
 
-The **draft diagnostic** is the browser's own parser reading the editor text
-as you type. The first error appears in full on a line under the editor, as
-`Line 1:35 — found 'h', expected …`. When the text has more errors, a
-**+N more** disclosure under that line lists them. It starts closed and closes
-again when the text changes. A red marker in the editor gutter marks each line
-with an error. Screen readers name the marker "Query syntax error". F8 moves the
-cursor to the next error. The draft diagnostic never blocks **Haul**.
-
-The **query error notice** is the server's answer to a query it refused as a
-parse error or a validation error. It replaces the table on **Events** and the
-chart on **Visualization**. Its first line reads `Couldn't run the query:`
-followed by the server's message, with any hint after an em dash. Under a
-**Query sent to server** label, it quotes the query text the server received,
-with a caret under the part the error names. That text includes the range and
-filters folded into the query, so it can differ from the editor text. A
-multi-line query shows only the line with the error, numbered. When the server
-reports more than one error, the first line counts them and each error gets
-its own message and excerpt, in the server's order. A validation error, such
-as an unknown function, names no position and shows no excerpt. The notice
-has no **Retry**: sending the same text again gets the same answer.
-
-When the server refuses a snapshot as `corpus_recovering`, both results tabs
-show a recovering notice instead of the table or chart. Its title reads
-**Search is recovering**, the server's sentence follows, and **Retry** sends
-the same request again. The status bar reads **Recovering**, not **Search failed**, and
-**Hauling** while the Retry runs. The server is still loading data from before a
-restart, or finishing an interrupted storage rollup, so an empty table would be
-wrong. Live mode reads only the event stream, which this refusal does not
-touch. See [reads while the corpus is unsettled](/architecture/data-flow/#reads-while-the-corpus-is-unsettled).
-
-When the server answers 503 `query_resource_exhausted`, the page shows the
-server's sentence as a notice with no syntax underline, because the text is
-fine. It does not retry on its own and offers no **Retry**, because the same
-request spends the same budget again, and it does not claim the result is
-empty. Narrow the time range or simplify the query. The export dialog shows
-the same notice when an export is refused this way, and stays open. See
-[query resource exhausted](/reference/api/#query-resource-exhausted).
-
-For every other failure, **Events** shows `Couldn't load results:` with the
-server's message or status, and a **Retry** button. **Visualization** shows
-**Snapshot query failed. Open Events for the error.** with **Retry
-snapshot**.
-
-In live mode the browser cannot read why the server refused a stream. When a
-stream closes before it opens and the browser's parser also rejects the text
-it sent, the notice reads `Couldn't start the live stream. The query has a
-syntax error:` followed by the parser's message and excerpt, with no
-**Retry**. Any other live failure, including a validation error and a stream
-that closes after it opened, shows **Live stream unavailable. Retry or switch to
-Snapshot.** with **Retry live stream**. See
-[ADR-0039](https://github.com/jakub/trawl/blob/main/docs/adr/0039-query-errors-server-verdict-on-the-sent-text-local-marks-on-the-draft.md).
+- **Draft diagnostic (client-side).** As you type, the browser parser underlines errors in the editor gutter (accessible label `Query syntax error`) and prints the first error below the editor (for example, `Line 1:35 — found 'h', expected …`). Additional errors appear behind a **+N more** disclosure that resets when you edit the text. Press `F8` to jump to the next error. Draft diagnostics never disable **Haul**.
+- **Query error notice (server-side).** When `trawld` rejects a query for parse or validation errors, a notice replaces the **Events** table and **Visualization** chart. It opens with `Couldn't run the query:` and the server message (with any hint after an em dash), followed by **Query sent to server** showing the exact query sent (including folded **Date range** and filters) with a caret under the span. Multi-line queries display only the numbered error line, and validation errors without a span omit the excerpt. No **Retry** button appears because resending the same text produces the same error.
+- **Corpus recovering (`corpus_recovering`).** Both result tabs display **Search is recovering**, the server's explanation, and a **Retry** button. The status bar displays **Recovering** (and **Hauling** during retry) rather than **Search failed**. Live mode is unaffected. See [reads while the corpus is unsettled](/architecture/data-flow/#reads-while-the-corpus-is-unsettled).
+- **Resource exhaustion (503 `query_resource_exhausted`).** Displays the server message without a syntax underline or **Retry** button. Narrow the time range or simplify the query to recover. The export dialog displays the same notice without closing. See [query resource exhausted](/reference/api/#query-resource-exhausted).
+- **Other snapshot failures.** **Events** displays `Couldn't load results:` with the error and **Retry**. **Visualization** displays **Snapshot query failed. Open Events for the error.** with **Retry snapshot**.
+- **Live stream failures.** Because EventSource does not expose HTTP error bodies, a stream that closes before opening while the browser parser detects a syntax error displays `Couldn't start the live stream. The query has a syntax error:` with the local diagnostic and no **Retry**. All other live failures display **Live stream unavailable. Retry or switch to Snapshot.** with **Retry live stream**.
 
 ### Result presentations
 
-The results area has these presentations:
-
-- **Quick start** appears in both results tabs before a snapshot query runs. It has four examples, sender and reserved field references, and severity bands. Each example's **Run** executes it with the selected range and filters, then opens **Events**.
-- **View** offers **Inline** or **Inspector** for event details, and **Compact** or **Message first** for rows. Inline expands details in the table. Inspector opens an event panel. Message first leads with time, severity and a wide message column, with service, host and latency below the message when present. Other fields remain in the event details. Without a `message` or `msg` column, the table stays compact. Inline and Compact are the defaults. These choices apply to snapshot events only, not live or aggregate results.
-- The histogram above snapshot events counts every event in the result, not only the rows on the current page. trawld counts them in the same query that returns the page. The bars run from the first event to the last in 48 equal UTC bins. Each page runs the query again and shows the counts of its own run, so the counts change between pages only when the result does. The caption gives the total and the width of one bin. Events without a usable `_time` are counted in the caption but not drawn. After `head`, `tail` or `dedup`, the histogram counts only the events those stages kept, and a line under the key says so. A sampled result, rows read with `from saved`, and a result without a usable `_time` show a sentence that says why there is no histogram. The histogram does not measure ingest volume. It is absent for live and aggregate results.
-- For a snapshot aggregate, **Events** shows an exact table of group and metric columns, without row expansion. Only grouped fields offer a search action. A `stats` result with one group column and one numeric metric also has a chart with one bar per group beside the table. Other aggregate shapes show the table alone.
+- **Quick start.** Shown in both tabs before a snapshot runs, with four sample queries, field references, and severity bands. Clicking **Run** executes the sample with the active **Date range** and filters and switches to **Events**.
+- **View modes (snapshot events only).** The **View** menu controls detail layout (**Inline** expands rows in the table, and **Inspector** opens a side panel) and row layout (**Compact** uses standard columns, while **Message first** leads with time, severity, and a wide message column with service, host, and latency underneath). Defaults are **Inline** and **Compact**. Results without a `message` or `msg` column remain compact.
+- **Event histogram (snapshot events only).** Displays event counts across the full result (not just the current page) in 48 equal UTC bins spanning the first to last event, computed by `trawld` in the same query. The caption lists total events and bin width, including events without a valid `_time` (which are not plotted). After `head`, `tail`, or `dedup`, the histogram counts only kept events and notes that below the key. Sampled results, `from saved` queries, and results without valid `_time` display a reason instead of a histogram. The histogram does not measure ingest volume and is hidden for live and aggregate results.
+- **Snapshot aggregates.** **Events** renders an exact table of group and metric columns without row expansion, and only grouped fields offer filter actions. A `stats` result with one group column and one numeric metric also shows a bar chart beside the table.
 
 ### Sharing search links
 
-The page reads five URL parameters and ignores the rest.
+`/search` reads five URL parameters and ignores unknown ones:
 
 | Parameter | Value |
 |-----------|-------|
 | `q` | Query text |
-| `r` | A quick label such as `1h`, or two UTC instants joined by `..`. The right-hand instant can be `now` |
-| `f` | The filter payload. It is opaque, so copy it rather than edit it |
+| `r` | Preset label (such as `1h`) or two UTC instants joined by `..` (right bound may be `now`) |
+| `f` | Opaque filter payload (copy as-is rather than hand-editing) |
 | `page` | Zero-based page index |
-| `mode` | `live` for a stream. Any other value is a snapshot |
+| `mode` | `live` for SSE streaming. Any other value runs a snapshot |
 
-Copy the whole URL after the search has run. A malformed `f`, `r`, or `page`
-blocks execution until you apply the offered repair, and the broken URL stays
-intact. While that notice is present, the page also blocks **Haul**,
-**Live Tail**, **Save as Net**, **Export**, pagination, range changes,
-and the filter controls.
+Copy the URL after running a search. A malformed `f`, `r`, or `page` keeps the broken URL intact and blocks **Haul**, **Live Tail**, **Save as Net**, **Export**, paging, **Date range**, and filter controls until you apply the offered repair.
 
-A URL larger than 32 KiB, or one with more than 64 parameters, is refused whole,
-with **Start over** as the repair. The same limits apply when the page writes
-state back into the URL. A search too large to write leaves the editor and the
-existing results in place and reports the problem in a toast.
+URLs larger than 32 KiB or containing more than 64 parameters are rejected completely with a **Start over** action. The same limits apply when writing search state back to the URL. Oversized searches keep the editor and current results intact and display a toast notification.
 
 ### Send a search to an investigation
 
-**Send to investigation** sends the search you ran into an
-[investigation](#investigations). trawld runs it again as a capture under your
-key and attaches the capture as a step, so the server, not the browser, attests
-the rows. The capture's result becomes kept evidence of that investigation.
+**Send to investigation** re-executes the accepted snapshot search on `trawld` as an attached capture under your API key and stores the rows as investigation evidence.
 
-The control appears only when all of these hold:
+The button appears only when all four conditions are met:
 
-- Your key holds `query`, `investigation_read`, and `investigation_write`.
-- The page is in snapshot mode. Live mode has no control.
-- A snapshot was accepted and the strip below the console shows its execution
-  facts.
-- The search does not read `from saved`. A saved report's rows have no time
-  bounds to capture again.
+- Your key has `query`, `investigation_read`, and `investigation_write`.
+- Search is in snapshot mode (not live mode).
+- A snapshot succeeded and its execution facts are visible below the console.
+- The query does not read `from saved`.
 
-The dialog takes the accepted execution when it opens: the executed query, the
-filters, and the range. Later editor changes do not change what it sends. The
-dialog lists the open investigations by title and short id, and sends nothing
-until you choose one. It has no default choice. When no investigation is open,
-it says so: an agent opens one through `trawl mcp`. **Purpose** is optional,
-up to 1024 bytes.
+When opened, the dialog freezes the accepted query, filters, and **Date range** (ignoring later editor edits), lists open investigations by title and short ID with no preselected default, and accepts an optional **Purpose** up to 1024 bytes. If no investigation is open, the dialog states that an agent opens one via `trawl mcp`.
 
-The range decides what the dialog sends:
+How the dialog handles the time range:
 
-| Range | What is sent |
-|-------|--------------|
-| Absolute, both ends fixed | The query and filters, with the window `[from, to + 1 µs)`. An event exactly at `to` is inside, as it was in Search. The dialog sends at once |
-| An absolute `earliest="…"` and `latest="…"` in the query text | The merged query text. The clauses bound the capture, and no window is sent |
-| Any other time clause in the query text, such as `last=1h` or an `earliest=` with no `latest=` | Nothing. The query's own range moves, and the range control cannot pin it. The dialog says to remove the clause and pick the range in the range control, and has no **Send** button |
-| Quick range such as `15m`, or an absolute range that ends at `now` | Nothing yet. The dialog says the range moves, and its button reads **Pin and re-run** |
-| A range whose capture would cover more than the server's `[capture] max_span_secs`, 7 days by default, such as the pinned **7d** preset | Nothing. The dialog says the range is longer than one capture may cover and to pick a shorter one. It never shortens the range for you |
+| Time range | Behavior |
+|------------|----------|
+| Absolute range (both ends fixed) | Sends the query, filters, and window `[from, to + 1 µs)` immediately so events at `to` are included |
+| Explicit absolute `earliest="…"` and `latest="…"` in query text | Sends the merged query text without an external window |
+| Any other time clause in query text (`last=1h`, open `earliest=`) | Disables **Send** and instructs you to remove the clause and use **Date range** |
+| Quick preset (`15m`) or absolute range ending at `now` | Displays **Pin and re-run** to freeze the window before sending |
+| Range exceeding `[capture] max_span_secs` (7 days default, including pinned `7d`) | Rejects sending and asks for a shorter range without truncating it automatically |
 
-To pin a moving range, the dialog takes the **Started** instant of the accepted
-snapshot, which is the server's clock and never the phone's. A quick range of
-length `d` becomes `[Started − d, Started]`, and an open end becomes
-`Started`. Both are widened to whole seconds, because `r` carries whole
-seconds. Search then opens the pinned absolute range and runs it again. When
-that run is accepted, the dialog sends the pinned search, so the rows you see
-are the rows the capture is asked for.
+When pinning a moving range, the dialog uses the snapshot's **Started** timestamp from `trawld`'s clock (never the client clock's), turning a preset of duration `d` into `[Started - d, Started]` and an open end into `Started`, widened to whole seconds. Search runs the pinned absolute query first and then submits the capture so the rows on screen match the capture bounds (events ingested into that window afterward are also captured).
 
-The dialog reads the server's capabilities when it opens and offers nothing
-until they answer. A pinned range counts toward the limit as it would be sent:
-`[from, to + 1 µs)`. If the capabilities cannot be read, the dialog refuses
-nothing for length, and trawld refuses a capture that is too long.
+The dialog loads server capabilities before offering actions. If capabilities fail to load, it defers span validation to `trawld`.
 
-The capture runs the query again on the server. An event that arrived inside
-the window after your search ran is in the capture too.
-
-A capture that trawld accepted raises a toast, such as **Step 7 in Disk
-pressure on node-2**, with an **Open the board** link. If the investigation was closed in the meantime, the dialog says
-so, keeps what you entered, and lists the open investigations again. If the
-answer is lost, the dialog says the outcome is unknown, replaces **Send** with
-**Open the board**, and does not send again by itself. Open the board to see
-whether the step arrived.
+- **Accepted capture.** Shows a toast (for example, **Step 7 in Disk pressure on node-2**) with an **Open the board** link.
+- **Closed concurrently.** Keeps your inputs, informs you, and refreshes the open investigation list.
+- **Lost response.** Reports an unknown outcome, replaces **Send** with **Open the board**, and never retries automatically.
 
 ### The incomplete-results notice
 
-A query that binds a degraded field shows a notice above its results. Some
-original values did not fit the pinned type and now read as NULL, so filters,
-grouping, and sorting can omit or combine rows differently from the source data.
+When a query references a field with a degraded pin, a banner appears above the results warning that non-conforming values read as `NULL` and can affect filters, grouping, and sorting.
 
-- Each field name links to its case file when your session holds `schema_read`. Without that permission the names are plain text.
-- Dismissing the notice hides it for that query and field set. Paging keeps the dismissal. A new query or a changed field set can show it again.
-- The notice describes the execution that produced the rows under it. A later catalog change does not rewrite it.
-- Live tail carries no such notice, so its absence is not proof that every field is healthy.
+- Field names link to their field case files if your key has `schema_read`, and otherwise render as plain text.
+- Dismissing the banner persists across pages of the same query and field set, and reappears for a new query or changed field set.
+- The banner reflects the snapshot execution and does not update retroactively after a later catalog change.
+- Live tail does not show this banner, so its absence does not imply all fields are healthy.
 
 ## History
 
-`/search/history` lists your key's completed queries with **Executed query**,
-**When**, **Rows**, and **Action**. The headers do not sort. The filter searches
-stored query text across
-all retained history for your key before paging. Matching is a literal
-substring using the database's lowercase rules; whitespace, `%`, and `_` remain
-significant. **Save as Net** stores a row as a saved query.
+`/search/history` lists completed queries for your API key with **Executed query**, **When**, **Rows**, and **Action** columns (not sortable). **Save as Net** saves any row as a saved query.
 
-Typing edits a draft. **Filter** or Enter outside IME composition applies it.
-A changed filter starts at page one and adds a browser history entry.
-Submitting unchanged text refreshes the current page. **Clear filter** applies
-an empty filter at page one. Paging keeps the applied filter, discards an unsubmitted
-draft, and replaces the URL's page number.
-
-The applied filter is visible in the URL as `hq`; `hpage` is the zero-based
-page number. Generated URLs omit an empty filter and page zero. Bookmarks,
-reload, Back, and Forward restore that view over the current key's changing
-history. They do not preserve a result snapshot. Filter text in the URL is
-also present in browser history and any copied link.
-
-History accepts at most 32768 bytes of URL query payload and 64 nonempty
-parameter pairs, with strict percent and UTF-8 decoding. Generated filter
-URLs reserve room for the largest admitted page number. An oversized draft
-stays editable and sends no request. A malformed History link shows an error
-and recovery action without fetching history. These browser URL bounds are
-separate from the API's decoded filter limit.
-
-A new filter or page hides previous rows while loading. Refreshing the same
-view can retain its rows, but paging and export stay disabled until that
-refresh succeeds. Empty history, no filter matches, and a page beyond the
-matches have separate messages. **Export this page** downloads only the
-successfully loaded applied page as CSV or JSON; an unsubmitted draft does
-not change the export.
-
-**Clear history** asks for confirmation, then deletes every history row for
-your key, including unmatched rows and other pages. Saved queries remain.
-While deletion is pending, filter input, Filter, Clear filter, paging, export,
-and duplicate Clear are disabled. Success resets the filter and page, replaces
-the URL with `/search/history`, and refreshes without restoring old rows if
-that refresh fails. A failed or unknown deletion outcome preserves the view
-and reports failure. Queries completed concurrently can add new history.
+- **Filtering.** The filter box performs a literal case-insensitive substring search (using database lowercase rules, where whitespace, `%`, and `_` are literal) across all retained history for your key before paging. Press **Filter** or Enter to apply (starting at page 1 and pushing a history entry). Submitting unchanged text refreshes the current page, and **Clear filter** resets to page 1. Paging preserves the active filter and discards unsubmitted drafts.
+- **URL state.** Encodes the applied filter in `hq` and the zero-based page in `hpage` (omitting empty filters and page 0). Enforces the same 32 KiB and 64-parameter bounds as Search, with strict percent and UTF-8 decoding. Reloading, bookmarks, Back, and Forward re-query current history rather than snapshots.
+- **Loading and export.** New filters or pages clear visible rows while loading, whereas same-view refreshes keep rows visible while disabling paging and export. **Export this page** downloads only the currently loaded page as CSV or JSON.
+- **Clear history.** Prompts for confirmation and deletes all history rows for your key across all pages while preserving saved queries. While pending, filter, paging, export, and duplicate clear controls are disabled. On success, it resets the URL to `/search/history`. On failure or an unknown outcome, it preserves the view and reports the error.
 
 ## Schema
 
-`/search/schema` lists services with **Service**, **Activity**, **Events**,
-**Storage**, and **Fields** columns, followed by icon actions. The actions
-column is named **Actions** for screen readers. Its magnifying-glass **Search**
-button and lightning-bolt **Live tail** button open that service in Search or
-start its live stream. **Service**, **Events**, **Storage**, and
-**Fields** have sorting controls. The filter box matches service names and field names.
+`/search/schema` lists services with **Service**, **Activity**, **Events**, **Storage**, and **Fields** columns plus icon actions (**Actions** for screen readers: magnifying glass for **Search** and lightning bolt for **Live tail**). **Service**, **Events**, **Storage**, and **Fields** are sortable, and the filter box matches both service names and field names.
 
-Selecting a service opens its drawer: **Overview** for ingest rate and field
-types, **Fields** for the per-field table of type, non-null share, cardinality,
-storage, and a sample, and **Live Tail** for a bounded stream of that service's
-events.
+Selecting a service opens its drawer with three tabs:
 
-A service's badge counts degraded fields with conflict evidence for that
-service. Carrying a column alone does not earn the badge, and the badge snapshot
-can lag a completed repin by the schema refresh interval.
+- **Overview.** Ingest rate and field type summary.
+- **Fields.** Per-field table of type, non-null share, cardinality, storage, and sample value.
+- **Live Tail.** Bounded stream of events for that service.
+
+A service's warning badge counts fields with degraded pins and conflict evidence for that service. Having a column alone does not trigger the badge, and badge counts can lag a completed repin by the schema cache TTL.
 
 ### The field case file
 
-Selecting a field opens its case file, which shows the pin, who pinned it and
-when, the health verdict, conflict samples, the suggested type, and the services
-carrying the field. `/search/schema?field=duration` opens it directly.
+Selecting any field (or opening `/search/schema?field=<name>`) opens its case file showing the pinned type, who pinned it and when, health verdict, conflict samples, suggested type, and services observing the field.
 
-- A conflict episode is a write that shelved at least one value, not a count of values.
-- The shelved total is a lifetime figure. The windowed count covers a shorter period.
-- The services list is paged and can include historical observations.
-- A shelved value stays available in the event's `_raw` text.
-
-A field with no pin gets an explicit untyped case file, and a healthy field has
-no remedy to apply.
+- A conflict episode counts a write that shelved at least one value, not individual values.
+- The shelved total covers the full lifetime, while the windowed count covers a shorter interval.
+- The services list is paged and may include historical observations.
+- Shelved values remain intact in `_raw`.
+- Unpinned fields open an untyped case file, and healthy fields show no remediation action.
 
 ### Repinning from the browser
 
-**Repin this field** needs `schema_write`. Without it, the case file offers the
-equivalent `trawl schema repin` command. A repin changes the field across the
-whole corpus, including other services, environments, and dates.
+**Repin this field** requires `schema_write`. Keys without it see the equivalent `trawl schema repin` CLI command instead. Repinning updates the field across the entire corpus (all services, environments, and dates).
 
-The browser presents a dry-run plan first: files affected, rows carrying the
-field, values the new pin cannot keep, values that would come back from `_raw`,
-and bytes to rewrite. **Get plan** and **Run repin** become **Get forced plan**
-and **Run forced repin** when the projection is lossy, and a forced run needs
-you to accept its loss bounds.
+The browser requests a dry-run plan first, reporting affected files, rows, values incompatible with the new type, values recoverable from `_raw`, and bytes to rewrite. If the plan projects data loss, **Get plan** and **Run repin** change to **Get forced plan** and **Run forced repin**, requiring confirmation of the loss bounds.
 
-The plan is a scan of the corpus as it stands, not a reservation, so a job can
-refuse for projected loss after a dry run looked safe. One repin runs at a time.
-Closing the drawer stops its polling, not the server job. See
-[catalog administration](/operate/catalog/) for the procedure.
+Because a dry-run plan is a point-in-time scan rather than a lock, a repin job can still reject projected loss after a clean dry run. Only one repin runs at a time, and closing the drawer stops UI polling without stopping the server job. See [field catalog and repin](/operate/catalog/).
 
 ## Investigations
 
-An investigation is a case file that an agent or a person keeps on the server:
-the question, every search and correlation read run for it, the rows kept as
-evidence and why, and the findings. The
-[API reference](/reference/api/#investigations) describes the object, and
-[Work an investigation from the browser](/use/investigations/) walks through
-the board.
+An investigation is a shared case file stored on `trawld` containing the question, attached searches and correlation steps, kept evidence rows, and findings. See the [investigations API](/reference/api/investigations/) for the wire format and [investigations](/use/investigations/) for workflow guidance.
 
-Both pages need `query` and `investigation_read`. Without them, the page says
-`You do not have permission to read investigations.` and asks the server
-nothing. A key that also holds `investigation_write` sees the controls that
-write. `server_manage` grants neither.
+Viewing investigations requires `query` and `investigation_read`. Without them, the page displays `You do not have permission to read investigations.` and sends no requests. Write actions also require `investigation_write`. `server_manage` does not grant investigation permissions. Controls you lack permission for are hidden rather than disabled.
 
-| Control | Needs |
-|---------|-------|
-| Sidebar entry, list, board, evidence viewer, **Open in Search** | `query` and `investigation_read` |
-| **Keep**, **Close**, **Reopen** | `query`, `investigation_read`, and `investigation_write` |
-| **Send to investigation** on Search | `query`, `investigation_read`, and `investigation_write` |
-
-A control a key may not use is absent, not disabled.
+| Controls | Required permissions |
+|----------|----------------------|
+| Sidebar link, list, board, evidence viewer, **Open in Search** | `query`, `investigation_read` |
+| **Keep**, **Close**, **Reopen** | `query`, `investigation_read`, `investigation_write` |
+| **Send to investigation** on Search | `query`, `investigation_read`, `investigation_write` |
 
 ### The list
 
-`/investigations` lists every investigation in the installation with
-**Title**, **Status**, **Updated**, and **By**. Open investigations come
-first, then closed ones, each group most recently changed first. Selecting a
-row opens the board. **Refresh** reads the list again, and the list does not
-read again by itself.
+`/investigations` lists every investigation in the installation with **Title**, **Status**, **Updated**, and **By**, ordered with open investigations first and then closed ones (most recently updated first in each group). Select a row to open its board. Click **Refresh** to reload, since the list does not auto-poll.
 
 ### The board
 
-`/investigations/{id}` reads top to bottom:
+`/investigations/{id}` renders six sections top to bottom:
 
-1. The header: the title, the status, **Close** or **Reopen**, who opened the
-   investigation, when and by whom it was last updated, the connection state,
-   and when the board last checked.
+1. **Header.** Title, status, **Close** or **Reopen**, creator, last updated timestamp and actor, connection state, and last check time.
 2. **Question** and **Scope**.
 3. **Latest finding**.
-4. **Activity**: every entry, one line each, in the order it was written. Steps,
-   keeps, findings, finding status changes, notes, and status, title, and
-   question changes all appear here.
-5. **Findings**: each finding with its status, who set it, its statement, the
-   question that is **Still open**, and the **Evidence** and
-   **Counterevidence** rows it cites.
-6. **Steps**: each step is a disclosure over the text it executed, its
-   **Bounds**, and its outcome. A step that captured a result has
-   **View rows**.
+4. **Activity.** Chronological one-line log of steps, keeps, findings, finding status updates, notes, and metadata changes.
+5. **Findings.** Each finding's status, author, statement, **Still open** question, and cited **Evidence** and **Counterevidence** rows.
+6. **Steps.** Collapsible disclosures showing executed query text, **Bounds**, outcome, and **View rows** for steps with captures.
 
-A step that finishes, or a finding whose status changes, updates where it
-stands, so an open step stays open. The board reads the log in pages. A read
-you started that leaves entries unread is followed at once, up to 20 reads.
-Until the log is whole, **Latest finding** and **Findings** say the page is
-still reading. When the reads stop short, they name the entry they are current
-to, and **Load more entries** reads on. An id that names no investigation shows
-**Investigation not found**.
+Updated steps and findings refresh in place so expanded disclosures stay open. The board pages through entries automatically up to 20 consecutive reads. While catching up, **Latest finding** and **Findings** indicate loading, and if more entries remain, **Load more entries** continues paging. An unknown ID displays **Investigation not found**.
 
 ### Live updates
 
-While the tab is visible, the board asks for the entries changed since its
-last read every 5 seconds. While the tab is hidden, it reads nothing, not even
-the read that follows a close, a reopen, a keep, or **Refresh**: that read
-waits for the tab. The evidence waits too: a cited row, a row **Refresh** asks
-for again, and a page of the evidence viewer, including one whose 429
-`Retry-After` passed while the tab was hidden. A board opened in a hidden tab
-shows **Paused** and loads when the tab shows. When the tab shows again, it
-reads at once and then every 5 seconds.
+- **Visibility-aware polling.** While the tab is visible, the board polls for new entries every 5 seconds. While hidden, all polling and evidence fetches pause (including post-write refreshes and expired `429` backoffs). Opening a board in a hidden tab displays **Paused** until you view it, then polls immediately.
+- **Rate-limit coalescing.** All board reads respect `429` `Retry-After` delays even in visible tabs, collapsing overlapping requests into one read when the delay ends and displaying a waiting status. A `403` or `404` cancels queued reads.
+- **Scroll and accessibility.** Incoming updates preserve your reading position by adjusting scroll offset. A polite live region announces errors, stops, recoveries, and incoming entry counts without announcing empty polls.
+- **Last checked timestamp.** **checked** updates on every accepted read (even with zero new entries) and stays unchanged on failed reads so the board never blanks. A `401` redirects to sign-in.
 
-Every board read waits out a 429's `Retry-After`, in a visible tab too. This
-includes **Refresh**, **Load more entries**, the read after a close, a reopen,
-or a keep, and the reads that follow a short read. The reads asked for during
-the wait join into one read, which starts when the wait ends. While a read
-waits, the board says so. The wait holds however often the tab hides and
-shows. A 403 or a 404 drops a read that waits.
-
-The header's badge names the connection state:
-
-| State | Meaning |
-|-------|---------|
-| **Checking** | The first read has not answered yet |
-| **Live** | The last read was accepted |
-| **Paused** | The tab is hidden, so the board reads nothing |
-| **Retrying** | The last read failed. The next read waits 5 seconds after the first failure, then 10, 20, 40, and at most 60. A 429 waits at least its `Retry-After` |
-| **Stopped** | The server refused a read with 403, or no longer holds the investigation. The board reads nothing more on this visit. It drops its write controls and every control that would read it: **Refresh**, **Refresh the board**, and **Load more entries**. Reload the page to start a new visit |
-
-**checked** gives the time of the last read the board accepted, including a
-read that brought nothing new. A failed read changes neither the board nor that
-time, so the board never goes blank. A 401 opens sign-in.
-
-A change you did not ask for, such as a new entry or a cited row that loads,
-leaves the content you are reading at the same place on screen, however much
-grew above it. The board scrolls by the distance the change moved that
-content. A polite live region tells screen readers that a check failed, that
-the board stopped or came back, and how many new entries a read brought. It
-does not announce each check.
+| Connection badge | Meaning |
+|------------------|---------|
+| **Checking** | Initial read in progress |
+| **Live** | Last read succeeded |
+| **Paused** | Tab is hidden and polling is paused |
+| **Retrying** | Last read failed. Backs off at 5s, 10s, 20s, 40s, up to 60s (or `Retry-After` on `429`) |
+| **Stopped** | Server returned `403` or the investigation no longer exists. Read and write controls stay disabled until page reload |
 
 ### Evidence and the viewer
 
-A finding's cited rows load in place, through the captured-result page route,
-once per row per page visit. The reads are paced to stay inside your key's rate
-limit. When the server keeps refusing them, **Findings** says how many rows
-wait, and **Resume reading** reads them again. A row whose read failed has
-**Retry**, and **Refresh** asks again for every failed row.
+Cited rows under **Findings** load in place once per visit, paced to stay within your key's rate limit. When rate-limited repeatedly, **Findings** counts waiting rows and offers **Resume reading**. Individual failed rows offer **Retry**, and **Refresh** retries all failed rows.
 
-**View rows** on a step, and **Open result** on a cited row, open the evidence
-viewer. It is a drawer over the board, so opening or paging it never moves the
-board. From a cited row, it opens at the page that holds the row and marks the
-row.
+Clicking **View rows** on a step or **Open result** on a citation opens the evidence viewer as a drawer over the board (jumping directly to and highlighting a cited row without scrolling the board).
 
-The viewer reads the result's stored rows and nothing else. It never runs the
-query again, so a result whose events have left corpus retention still shows
-every row it captured. The server's page size decides a page. Cells read as
-they do in the Search results table.
+- The viewer reads stored capture rows only and never re-runs the query, so evidence remains readable after source events age out of retention.
+- Page size comes from `trawld`, and cells format identically to Search.
+- Unpipelined event captures store rows newest first (`| sort -_time, -_ingested`), which can differ from Search's default stored order.
 
-The rows come in the order the capture stored them. A capture of raw events,
-with no pipeline, is sorted newest first (`| sort -_time, -_ingested`), and
-Search shows a snapshot in stored order. A sent search's viewer can therefore
-list the same events as Search in another order.
+| Result state | Viewer display |
+|--------------|----------------|
+| Readable | Table with **Row** numbers and pager |
+| Truncated at capture cap | Banner `This result kept the N most recent of M rows.` above the pager |
+| Zero rows captured | `This result captured no rows.` |
+| Pruned (`410` `result_gone`) | **Pruned** with the server's reason (citations remain visible) |
+| File missing (`409`) | `These rows are unavailable.` with **Check again** |
+| Rate-limited (`429`) | Keeps current page visible with a retry notice |
+| Any other failure | Error message with **Retry** |
 
-| The result | The viewer shows |
-|------------|------------------|
-| Readable | The rows, with **Row** numbers and a pager |
-| Cut at the capture cap | Above the rows, `This result kept the N most recent of M rows.` The pager counts the kept rows |
-| Captured no rows | `This result captured no rows.` |
-| Pruned (410 `result_gone`) | **Pruned** and the server's reason. The finding still cites the row |
-| File missing (409) | `These rows are unavailable.` with **Check again** |
-| Rate-limited (429) | The page it shows, and a line that it reads again shortly |
-| Any other failure | The error with **Retry** |
+The viewer displays each of these error and truncation states explicitly rather than showing an empty table.
 
-None of these states reads as an empty result.
-
-**Open in Search** sits below the rows. It opens Search with the result's
-executed query over its bounds, through the same link builder the MCP server
-uses. See [the search URL](/reference/mcp/#the-search-url). Search runs that
-query again over the current corpus, so its rows can differ from the captured
-rows. A result without bounds has no **Open in Search**.
+**Open in Search** below the table opens `/search` with the captured query and bounds using the same URL format as [the MCP search URL](/reference/mcp/#the-search-url). Search re-runs the query against the live corpus, so returned rows may differ. Results without bounds omit **Open in Search**.
 
 ### Keep a row
 
-With `investigation_write`, the viewer has a **Keep** column. **Keep row N**
-opens a form that asks **Why keep row N?**. The reason is required, at most
-1024 bytes of UTF-8 once trimmed, and holds no NUL character. The form says
-what is wrong beside the field before it sends anything. Enter or
-**Keep row N** sends it, once however often you press it. **Cancel** closes the
-form. Each keep records one row, under your key.
+Keys with `investigation_write` see a **Keep** column in the evidence viewer while the investigation is open and the result is readable. Clicking **Keep row N** prompts **Why keep row N?** (required, up to 1024 trimmed UTF-8 bytes, no NUL bytes), validates inline, and submits once on Enter or **Keep row N**. **Cancel** closes the form.
 
-The **Keep** column is absent while the investigation is closed and on a result
-that does not read, such as a pruned one.
+| Outcome | Viewer message |
+|---------|----------------|
+| Kept | `Kept row N. The board shows it in the activity.` and triggers a board read |
+| Closed concurrently | Reports that nothing was kept because the investigation is closed |
+| Lost response | Reports unknown outcome, keeps your text, offers **Refresh the board**, and disables **Keep** until a subsequent read completes |
+| Rejected | `Could not keep row N.` with the server's message |
 
-| Outcome | The viewer says |
-|---------|-----------------|
-| Kept | `Kept row N. The board shows it in the activity.` The board then reads what changed |
-| Closed in the meantime | Nothing was kept, because the investigation was closed |
-| Answer lost | The outcome is unknown. The reason stays, and **Refresh the board** reads the board. **Keep** stays held until a read that started after the keep lands |
-| Refused | `Could not keep row N.` and the server's message |
-
-The page never sends a keep again by itself. An agent attached to the
-investigation sees the keep in its next attached result. See
-[activity](/reference/mcp/#activity).
+The browser never retries a keep automatically. Attached MCP agents see new keeps in their next response. See [activity](/reference/mcp/#activity).
 
 ### Close and reopen
 
-With `investigation_write`, **Close** or **Reopen** sits beside the status. Any
-writer can close or reopen any investigation. There is no confirmation. The
-press sends one overwrite with the sequence the board holds at that moment.
+Keys with `investigation_write` see **Close** or **Reopen** beside the status badge (any writer may toggle any investigation without confirmation). Clicking sends an update with the board's current sequence number.
 
-A 409 is a conflict, whether it is `sequence_conflict` or
-`investigation_closed`. The board shows a notice that nothing changed, reads
-the investigation again at once, or when a hidden tab shows, and keeps your
-place. Until that read lands, the notice says the board is reading the
-investigation again, or that it reads it when the tab is shown. Then the notice
-says the board has read it again, and the control matches the status that
-stands, so press it again if you still mean to.
-
-A success stays acknowledged even when the read after it fails. When the answer
-is lost, the notice says the change may or may not have taken effect, and
-**Refresh the board** reads it again. The control stays disabled until a read
-that started after the press lands. The page never sends a close or a reopen
-again by itself.
+- **Conflict (`409` `sequence_conflict` or `investigation_closed`).** Notifies you that nothing changed, reloads the board immediately (or when the tab becomes visible), preserves your scroll position, and updates the button to match the current status.
+- **Lost response.** Reports that the change may or may not have succeeded, offers **Refresh the board**, and disables the toggle until a subsequent read finishes. The browser never retries automatically.
 
 ## Nets
 
-`/jobs/nets` lists saved queries with **Name**, **Schedule**, **Last run**, and
-**Actions**. **Name** and **Last run** have sorting controls. A row's drawer offers
-**Rename**, **Edit** for the query text, **Open query in search**,
-**Run now**, and **Runs**. **Delete** asks for confirmation.
+`/jobs/nets` lists saved queries (labeled **Nets** in the UI) with **Name**, **Schedule**, **Last run**, and **Actions** columns (**Name** and **Last run** are sortable). Opening a row's drawer provides **Rename**, **Edit**, **Open query in search**, **Run now**, **Runs**, and **Delete** (with confirmation).
 
-The schedule block sets **Run every**, **Each run covers**, and
-**Keep schedule running for**. The last field is a run count, with blank meaning
-unlimited. **Schedule enabled** switches between **Active** and **Paused**.
-**Save schedule** applies the form, and the schedule can also be removed.
+### Schedules and manual runs
 
-**Each run covers** has three modes. **Query text** runs the saved text as written.
-**Since last run** covers from the previous run's covered point to the run time.
-**Fixed span** covers the **Trailing span** below it, measured from the run time.
-Both windowed modes take a **Late-arrival lag**, which moves both window bounds
-back by that much so late events can land first; blank is none. A save the server refuses
-appears under **Save schedule** in the server's own words, and the form keeps
-what you entered.
+The schedule form configures **Run every**, **Each run covers**, **Keep schedule running for** (a run count, or blank for unlimited), and **Schedule enabled** (**Active** or **Paused**). Click **Save schedule** to apply, or remove the schedule entirely. Server rejections appear under **Save schedule** while keeping your form entries.
 
-**Run now** appears in the net's row and in its drawer header whenever the
-saved net has a schedule, in any mode, including a paused schedule, and the
-session holds `query` beside `saved_query`. A net with no schedule does not
-show it, and neither does a session without `query` or one whose permissions
-have not loaded yet. The button is disabled while its request is in
-flight. A started run raises a toast with the window the server claimed, in
-UTC, and a **View run** link to the run. Query text mode shows **Run started**
-with no window. A refused run raises a **Run not started** toast with the
-server's message, for example when a run is already in progress, there is
-nothing new to read, or the key or the installation is at its limit of manual
-runs (429 `manual_run_busy`).
-Below the window choice, the form says what **Run now** reads in each windowed
-mode.
+**Each run covers** supports three modes:
 
-Run history, in the drawer's **Runs** tab and on the **Runs** page, marks a
-manual run **Manual**.
+- **Query text.** Runs the saved query exactly as written.
+- **Since last run.** Covers from the previous run's end watermark to the current run time.
+- **Fixed span.** Covers the configured **Trailing span** ending at the run time.
 
-Reading a run's result rows needs `query` too. Without it, run history stays,
-but a run in the drawer's **Runs** tab is not a control and does not expand,
-and a run opened on the **Runs** page shows its receipt from the listing and
-`Reading a run's rows needs the query and saved_query permissions.` in place of the rows.
+Both windowed modes accept an optional **Late-arrival lag** that shifts window bounds backward so late events arrive first.
 
-With `query`, expanding a run in **Runs** shows the stored result 20 rows to a page, with a
-pager under the table. Paging works on the rows the response carried and issues
-no further request. When the run stored more rows than the response carried, a
-line under the pager gives both counts. See
-[saved queries and reports](/use/saved-reports/).
+**Run now** appears on any scheduled saved query (including paused schedules) when your key has both `saved_query` and `query`.
+
+- While running, the button disables. On start, a toast displays the claimed UTC window (or **Run started** for **Query text** mode) with a **View run** link.
+- Rejections display a **Run not started** toast with the server message (for example, an overlapping run, no new window, or `429` `manual_run_busy`).
+- Manual runs appear tagged **Manual** in the drawer's **Runs** tab and on the **Runs** page.
+- Inspecting run result rows also requires `query`. Without `query`, history remains visible, but rows are non-expandable and display `Reading a run's rows needs the query and saved_query permissions.`. With `query`, runs page locally at 20 rows per page (noting if more rows were stored than returned). See [saved queries and reports](/use/saved-reports/).
 
 ## Runs
 
-`/jobs/runs` summarizes **Recorded runs**, **Success rate**, and **Average duration**,
-then lists recent runs with **Net**, **Status**, **When**, **Duration**, and
-**Rows**. All five table columns have sorting controls. A filter box narrows
-the list to one net.
+`/jobs/runs` displays summary cards for **Recorded runs**, **Success rate**, and **Average duration**, followed by a sortable table of **Net**, **Status**, **When**, **Duration**, and **Rows** with a saved-query filter box.
 
 ## Health
 
-`/settings/health` reports server checks, capacity, ingestion, storage, and
-queries. **Refresh** re-reads server health and capacity. **Refresh queries**
-re-reads Queries. The diagnostic cards receive the shell's shared dashboard
-stream; those buttons do not trigger a storage scan or open another stream.
+`/settings/health` displays server health, capacity, live operations, ingestion, storage, and queries. **Refresh** reloads Server health and Capacity, and **Refresh queries** reloads Queries. The live diagnostic cards subscribe to the shell's shared dashboard SSE stream, so clicking refresh does not trigger a storage scan or open a second stream.
 
-| Section | Permission | Contents |
-|---------|------------|----------|
-| Server health | any signed-in key | State in the card title, version, and each named check. A `duckdb` check that reads `slow` shows as a warning, not a failure |
-| Capacity | `server_manage` | Uptime, queries since startup, active queries, executors available, and retained work |
-| Live operations | `server_manage` | Host, HTTP ingest rate, query rate, hot buffer events and memory, and executors occupied |
-| Ingestion | `server_manage` | HTTP rejected events, syslog configuration, transport receive counts, syslog rate, parse errors, backpressure drops, and active TCP connections |
-| Storage | `server_manage` | WAL and ingested Parquet totals with measurement status and age, successful compaction cycles, error tally, and last successful cycle age |
-| Queries | `query` | Running and recent queries with user, state, and elapsed time, plus authorized cancellation controls |
+| Section | Required permission | Contents |
+|---------|---------------------|----------|
+| Server health | Any signed-in key | Overall status, version, and named checks (`duckdb` `slow` renders as a warning, not a failure) |
+| Capacity | `server_manage` | Uptime, total queries since startup, active queries, available executors, and retained work |
+| Live operations | `server_manage` | Host, HTTP ingest rate, query rate, hot-buffer events and memory, and occupied executors |
+| Ingestion | `server_manage` | HTTP rejected events, syslog state, receive counts, syslog rate, parse errors, backpressure drops, and active TCP connections |
+| Storage | `server_manage` | WAL and ingested Parquet totals with scan status and age, successful compaction cycles, error tally, and last cycle age |
+| Queries | `query` | Running and recent queries with user, state, elapsed time, and cancel controls |
 
-Server health, Capacity, and Live operations precede Ingestion and Storage.
-Ingestion and Storage use two columns on wide screens and stack on narrow screens.
-Queries follows at full width.
+Server health, Capacity, and Live operations appear above Ingestion and Storage (two columns on wide viewports, stacked on narrow viewports), followed by full-width Queries.
 
-### Ingestion and compaction facts
+### Ingestion and compaction metrics
 
-HTTP counts and rates exclude syslog. Cumulative ingestion and compaction
-counters are since process startup. **Syslog configuration** reports configured
-enablement, not listener health. **Disabled** hides the syslog readings;
-enabled but idle syslog shows zero readings. Transport receive counts do not
-prove that the messages reached persistent storage.
-
-WAL totals include active files and do not count only compaction-eligible work.
-Ingested Parquet totals exclude saved report files. **Successful compaction
-cycles** can include cycles with no eligible work. **Compaction error tally**
-includes failed cycles and loss/error tallies, can accompany successful cycles,
-and can exceed their count. These historical totals do not establish an active
-incident or a failure percentage.
-
-**Last successful cycle** displays `0s ago` when the reported age is zero.
-A missing age displays **No successful cycle reported since startup**.
+- HTTP rates and counts exclude syslog. Cumulative counters reset on `trawld` restart.
+- **Syslog configuration** indicates whether syslog is configured, not listener health. **Disabled** hides syslog fields, while enabled idle syslog displays zero. Receive counts do not prove persistence.
+- WAL totals include active files, not only compaction-eligible files. Ingested Parquet totals exclude saved report files.
+- **Successful compaction cycles** includes cycles with no eligible files. **Compaction error tally** combines failed cycles with loss and error tallies, so it can accompany or exceed successful cycles without indicating an active incident.
+- **Last successful cycle** shows `0s ago` for zero age, or **No successful cycle reported since startup** if none has run.
+- Retained work continues occupying executor permits until it finishes. A cancel returning no cancelled work indicates the query already completed.
 
 ### Measurement status and stream freshness
 
-Storage displays **Not configured** for an absent optional source and
-**Awaiting measurement** before a configured source completes its first attempt.
-A complete scan displays its totals, including a measured zero. A failed scan
-shows the last complete totals and their sample age if a sample exists.
-Otherwise, it shows **Measurement unavailable; collection failed**.
-The precise wire contract is in the
-[dashboard API reference](/reference/api/#dashboard-snapshot).
+Storage reports scan state independently of live stream freshness (see [dashboard snapshot](/reference/api/operations/#dashboard-snapshot) for the wire contract):
 
-Sample age is relative to the displayed dashboard snapshot. The page does not
-advance that age with a client timer. Non-live stream labels appear beside both
-sections. **Waiting for first snapshot** has no fabricated readings.
-**Snapshot; waiting for live updates** identifies bootstrap data.
-**Stale; reconnecting** and **Live updates failed** retain available readings.
-**Forbidden** has no readings. An identity change clears the prior dashboard
-state and invalidates its pending callbacks.
+- **Not configured.** Optional source is disabled.
+- **Awaiting measurement.** First scan has not finished yet.
+- **Complete scan.** Displays measured totals, including `0`.
+- **Failed scan.** Displays the last complete totals and sample age if available, or `Measurement unavailable; collection failed` otherwise. Sample age is relative to the snapshot and does not tick on a client timer.
 
-A live stream does not prove a recent disk measurement. Collection failure and
-stream failure are separate facts. The cards link to
-[ingestion guidance](/operate/ingestion/),
-[storage recovery](/architecture/recovery/), and
-[retention guidance](/operate/retention/).
+Non-live stream states appear beside Ingestion and Storage: `Waiting for first snapshot` (no fabricated readings), `Snapshot; waiting for live updates` (bootstrap data), `Stale; reconnecting` and `Live updates failed` (retains last readings), and `Forbidden` (no readings). Changing API keys clears prior dashboard state and cancels pending callbacks.
 
-Retained work occupies executors and counts toward pool usage. A cancellation
-that reports no work cancelled means the query had already finished.
+Cards link directly to [collect logs](/operate/ingestion/), [crash recovery](/architecture/recovery/), and [storage and retention](/operate/retention/).

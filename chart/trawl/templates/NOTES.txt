@@ -37,7 +37,7 @@ It must contain tls.crt and tls.key. Remote API clients must trust its CA and us
 {{- else }}
 
 The daemon generates a self-signed certificate. For trusted remote API access, choose tls.mode=secret or certManager:
-  https://trawl.sh/operate/deployment/#configure-the-daemon-api-certificate
+  https://trawl.sh/operate/deploy-kubernetes/#configure-the-daemon-api-certificate
 {{- end }}
 
 Check the HTTPS API through a local port-forward:
@@ -93,6 +93,6 @@ Open http://localhost:8090 and sign in with your personal API key.
 
 Open a configured browser origin through its ingress or reverse proxy.
 For local HTTP access, follow the chart's port-forward setup:
-  https://trawl.sh/operate/deployment/#use-a-local-browser
+  https://trawl.sh/operate/deploy-kubernetes/#use-a-local-browser
 {{- end }}
 {{- end }}

@@ -1,83 +1,125 @@
 ---
 title: Query execution
-description: Understand how one query reads recent and compacted events and returns one answer.
+description: Understand how Trawl compiles queries, aligns hot and cold sources, probes input columns, and isolates CPU work from the HTTP reactor.
 ---
 
-Why does one query give one answer, whether its events are still in memory or already in Parquet? A query takes one catalog pin snapshot at the start and carries it to the end. Recent events read through the same conformance expressions that wrote the Parquet files, so both halves of the union agree on what a value means. Embedded `--data` queries have no catalog and stay pin-blind.
+Every server query captures a single catalog pin snapshot at the start and evaluates both recent in-memory events and compacted Parquet files under that snapshot. Because the hot branch applies the same guarded casts that compaction wrote into Parquet, an event evaluates identically whether it arrived a second ago or a week ago. Live SSE streams enforce the same comparison rules in Rust, while embedded `--data` queries scan local Parquet files directly without a catalog.
+
+## Execution paths
+
+Trawl routes queries across four execution paths depending on the request type and pipeline stages:
+
+| Path | Used by | Engine and catalog behavior |
+| --- | --- | --- |
+| **Batch SQL** | `/api/v1/query`, exports, scheduled reports, captures | Compiles DSL to parameterized DuckDB SQL over a conformed hot snapshot and cold Parquet files. |
+| **SQL plus Rust tail** | Pipelines containing `extract kv` | Runs upstream stages in DuckDB SQL, then evaluates downstream stages in Rust with the inherited `PinScope`. |
+| **Live SSE stream** | `/api/v1/stream` | Evaluates event-bus batches in Rust under one fixed pin snapshot for the stream's lifetime. |
+| **Embedded local Parquet** | `trawl query --data` | Runs DuckDB directly against local Parquet files with no daemon, catalog pins, or publication guard. |
 
 ## Parser and SQL emitter
 
-The parser owns token boundaries and comments. The emitter builds CTEs, binds values, validates projection names, and caps expression expansion before DuckDB sees anything. A stage is not always one CTE, because the emitter accumulates compatible operations before it flushes.
+The parser defines token boundaries and comments. The SQL emitter constructs CTEs, binds parameterized values, validates output column names, and caps expression expansion before DuckDB parses any SQL. A single DSL stage does not always map to one CTE, because the emitter merges compatible operations before flushing a CTE boundary.
 
-`PinScope` follows a field through the pipeline. A rename and a bare alias keep the pin, and a computed replacement loses it. Grouping keys keep their scope, while aggregate outputs are new values. `from saved` clears catalog typing, because a report's stored columns are not event fields.
+`PinScope` tracks each field's catalog pin as it moves through the pipeline:
 
-A bare field compared against a literal uses the shared rule table. The [DSL reference](/reference/dsl/#pinned-comparison-semantics) holds the complete operator rules.
+- A rename or bare alias preserves the field's pin.
+- A computed replacement drops the pin.
+- Grouping keys keep their pin scope, while aggregate outputs are treated as new values.
+- `from saved` clears catalog typing because a materialized report's columns are not raw event fields.
+
+Bare field comparisons against literals follow one shared rule table across SQL and Rust. See [pinned comparison semantics](/reference/dsl/#pinned-comparison-semantics) for the full operator matrix.
 
 ## Source computation
 
-The planner narrows files by environment, service, and time across hourly and daily paths. The executor then resolves each list element once, after it takes the hot snapshot. Literal paths use filesystem metadata and patterns use DuckDB globbing. `read_parquet` rejects a whole list when one element matches nothing, so a sparse service needs this step. The evidence it collects also drives error handling, so a file that matched and then vanished is never dropped in silence.
+The planner narrows candidate Parquet files by environment, service, and time across hourly and daily paths. After capturing the hot snapshot, the executor resolves every candidate entry once. Literal file paths check filesystem metadata, and wildcard patterns expand through DuckDB globbing. Because DuckDB's `read_parquet` rejects an entire file list when a single pattern matches nothing, pre-resolution keeps sparse services working while collecting file evidence for error handling so vanished files are never silently ignored.
 
-A publication read guard protects source selection through the last physical read, and compaction takes the matching write guard around publication and hot drain. That is what stops one event appearing in both union branches. See [ingest and publication](/architecture/data-flow/#hot-buffer-and-the-publication-guard) for the full lock order.
+A publication read guard covers source selection through the final physical read. Compaction acquires the matching write guard around Parquet publication and hot-buffer drain together so no event appears in both union branches. See [hot buffer and the publication guard](/architecture/data-flow/#hot-buffer-and-the-publication-guard).
 
 ## Hot buffer integration
 
-A cached snapshot file represents the current hot generation. If the snapshot cannot be built, the query is refused with 503 rather than answered from Parquet alone. It puts every observed field name inside DuckDB's schema-detection prefix, and carries the current pins intersected with its own keys. It also records which keys held only `null` in that generation. On the hot branch, such a key reads as a typed NULL: its pin type, or the cold type when cold files carry it. An unpinned null-only key that no cold file carries is left out, as compaction leaves it out of Parquet.
+Queries read recent events from a cached temporary NDJSON snapshot representing the current hot generation. If `trawld` cannot build that snapshot, the query or export returns 503 `service_unavailable` instead of answering from cold Parquet alone.
 
-The emitter conforms the hot branch and leaves conformant cold files alone. See [hot and cold agreement](/architecture/catalog/#hot-and-cold-agreement).
+The snapshot places every observed field name inside DuckDB's schema-detection prefix, intersects the active catalog pins with its keys, and tracks keys whose values were exclusively `null` in that generation. On the hot branch, a null-only key reads as a typed `NULL` using its catalog pin (or the cold column type when cold files contain that key). An unpinned null-only key absent from cold files is omitted, matching compaction's Parquet output.
+
+The emitter conforms only the hot branch and reads cold Parquet columns as stored. See [hot and cold agreement](/architecture/catalog/#hot-and-cold-agreement).
 
 ## Input columns
 
-A field the input does not carry reads as NULL ([DSL reference](/reference/dsl/#missing-fields-and-nulls)). For that, the emitter must know which columns the input has. After source resolution and the hot snapshot, the executor runs one `DESCRIBE` over the exact readers the query will scan. A `from saved` source is described from its own reader. A recorded run is typed by the columns it stores, so on that lane, and on a capture of one, a live pin types only a name the run carries, and a field the run lacks reads as an unpinned NULL. The probe never reads a fresh glob or the catalog, because the catalog proves a type, not presence.
+Any field absent from the scanned input evaluates to `NULL` ([missing fields and nulls](/reference/dsl/#missing-fields-and-nulls)). To emit valid SQL for absent columns, the executor must know the exact column set before building the main query.
 
-There is one probe per request, whatever the number of absent names. It runs inside the query's permit, deadline and cancel latch, and counts as `probe` work in [query timing](/architecture/reports-telemetry/), never as a bind. On the lanes that read the live corpus (query, export and window captures), the publication read guard covers source resolution, the probe and the execution together. `from saved` and a capture of a recorded run take no publication guard (ADR-0024). Nothing adds a file to a recorded run, so the probe and the execution see the same files. Retention can still delete them mid-request, and then the read fails rather than answering NULL. Embedded `--data` has no such guard, so its files must not change while a query runs: a file added between the probe and the execution reads a column the probe did not see as NULL. The executor skips it when the query reads only `_time` and `_ingested`, with no text search and no extract of the default `message`. A hot snapshot with an unpinned null-only key needs the probe anyway.
+After source resolution and hot-snapshot selection, the executor runs a single `DESCRIBE` probe over the exact readers the query will scan:
 
-The emitter then tracks the columns through every stage, beside `PinScope`. At each read of a name the current relation lacks, it writes `CAST(NULL AS <pin type>)` for a pinned field and an untyped `NULL` otherwise. A few function arguments are the exception: an untyped `NULL` leaves DuckDB no single overload for the timestamp of `date_part`, `date_trunc` and `date_diff`, the operand of a percentile, or the arguments of `contains`, so an argument there that is NULL by construction is a NULL of the type that call needs. That is an unpinned absent field, or a `coalesce`, `if` or `case` of nothing else. After a dynamic `pivot`, names read downstream come from a zero-row `UNION ALL BY NAME` branch on the pivot's CTE, so the pivot needs no `DESCRIBE`. The branch's NULLs have the type of the pivot's aggregate, so a value column that no event produced has the type of one that an event produced.
+- A `from saved` query probes its own report reader. Because a recorded run is typed by its stored columns, a live catalog pin applies only to columns present in that run, and absent fields evaluate as unpinned `NULL`.
+- The probe never re-runs a glob or queries the catalog for column presence, because the catalog proves a field's type rather than its existence in a time range.
+- One probe runs per request regardless of how many referenced fields are missing. The probe runs inside the request's permit, deadline, and cancel latch, and records its duration under `probe` in [query timing](/architecture/reports-telemetry/#query-timing).
+- On live-corpus lanes (interactive queries, exports, and window captures), the publication read guard covers source resolution, the probe, and execution together.
+- `from saved` queries and captures of recorded runs skip the publication guard because recorded runs are immutable. If retention deletes a recorded run mid-request, the read fails rather than returning `NULL`.
+- Embedded `--data` queries have no publication guard and assume local files do not change while a query runs. A file added between probing and execution causes any newly introduced column to read as `NULL`.
+- The executor skips the probe when a query reads only `_time` and `_ingested` with no text search, no implicit `message` extraction, and no unpinned null-only keys in the hot snapshot.
+
+The emitter tracks known columns alongside `PinScope` through every pipeline stage. Reading a missing column emits `CAST(NULL AS <pin type>)` for pinned fields and untyped `NULL` otherwise.
+
+When DuckDB requires a typed operand to pick an overload (timestamp inputs to `date_part`, `date_trunc`, and `date_diff`, percentile operands, and `contains` arguments), an unpinned missing field (or a `coalesce`, `if`, or `case` built solely from such fields) receives a typed `NULL` matching that function. After a dynamic `pivot`, downstream columns come from a zero-row `UNION ALL BY NAME` branch typed to the pivot aggregate, avoiding an extra `DESCRIBE` while keeping missing pivot columns typed consistently.
 
 ## Errors and fallback
 
-Query and Parquet-export entry points share one outcome-policy table. Hot-only fallback serves a cold start only, where no cold data exists to hide. Any other failure with cold data present is an error.
+Interactive query and Parquet-export entry points share one error-policy table:
 
-A column that DuckDB still cannot find after resolution is a resolver defect. Every lane answers it with a 400 `unknown field` that names no SQL, path or DuckDB text, and never retries it against less data.
-
-A source without `_time` or `_ingested` is foreign or broken. A read of either from such a source is a 400 that names the column. One older exception remains: `* | timechart span=1h count()` over a source without `_time` fails in DuckDB and returns a database error instead.
-
-A no-files read, after source evidence established that cold data exists, returns a retryable `503 cold_data_unread`, not an empty success. A genuinely empty source returns zero rows, and an empty Parquet export reports its underlying error. A type conflict outside the catalog contract stays an error, because read-time reconciliation is not a fallback.
+- **Hot-only fallback** applies only during a cold start when no cold Parquet files exist. Any failure when cold data exists returns an error rather than partial results.
+- **Unresolved columns** that still fail binding in DuckDB indicate a resolver bug. Every entry point returns 400 `unknown field` with no SQL, file path, or DuckDB error text leaked, and never retries against reduced data.
+- **Missing system timestamps** (`_time` or `_ingested`) indicate a broken or foreign file. Reading a missing system timestamp returns 400 identifying the column, except `* | timechart span=1h count()` over a source missing `_time`, which returns a database error from DuckDB.
+- **Vanished cold files** return a retryable 503 `cold_data_unread` rather than an empty success when source evidence proved cold files existed. Genuinely empty time ranges return zero rows, and empty Parquet exports surface their underlying error.
+- **Catalog type conflicts** outside the catalog contract always fail as errors rather than falling back to read-time stringification.
 
 ## Executor pool and deadlines
 
-The pool bounds concurrent physical DuckDB work. Request lifetime and worker lifetime differ, because DuckDB binding can continue after an interrupt or a timeout. A timed-out request therefore keeps its permit and its publication guard while the work runs. The running-query listing exposes it, and a repin cutover waits for real exclusion rather than for HTTP responses to finish.
+The executor pool bounds concurrent DuckDB work. Request lifetimes and worker lifetimes are independent because DuckDB statement binding cannot be interrupted immediately on timeout or disconnect. A timed-out request therefore keeps its executor permit and publication read guard until its worker exits. The running-query listing shows that work, and repin cutover waits for real exclusion rather than HTTP completion.
 
-A `/query`, an export or a capture is in the pool's registry from the moment the running-query listing shows it, before the work starts. A cancel by id ends its wait for a permit or the publication guard. `/query` and export also end their wait for a preparation slot, the preparation itself and a `from saved` lookup. The request answers 503 `service_unavailable` with `server at capacity: the query was not started` and books `capacity_refused`. It gives back its permit and its publication guard, and a capture gives back its admission and its quota charge. A preparation job keeps its slot until it stops (see [preparation off the reactor](#preparation-off-the-reactor)). A capture's planning and its admission come before it is listed, so a cancel does not reach them. A cancel that lands after the work took its executor, and before the work started, makes the worker refuse with the same answer.
+Queries, exports, and captures enter the pool registry as soon as they appear in the running-query listing, before execution begins:
 
-Every query, export, and field sample runs on one query database with a spill cap, a memory limit, and a thread count, and spills into the query scratch directory. A query that goes over a budget fails with 503 `query_resource_exhausted`. The memory and spill budgets are database-global, so concurrent queries share them, and one heavy query can make another fail with the same code. Regex work has its own memory bounds: a per-query budget and a 1.25 GiB reservation that live streams and batch queries share. DuckDB's RE2 counts in that reservation, and a query that does not fit gets the same 503 with a regex cause. The engine sample shares the query database's spill, memory and thread budgets too, and holds no regex memory. A resource failure in the sample reads `slow`, which is a degraded 200, while a sample has succeeded in the last 60 seconds. After 60 seconds with no success it reads `error`, which is a 503. The health check does not take a permit: it reads the latest engine sample, which a separate thread takes every 10 seconds, so a full pool never fails health. See [query scratch and budgets](/reference/configuration/#query-scratch-and-budgets) and [the engine sample](/operate/health/#the-engine-sample).
+- Cancelling a request by ID aborts its wait for an executor permit or the publication guard.
+- For `/api/v1/query` and exports, cancellation also aborts waiting for a preparation slot, active preparation, and `from saved` lookups.
+- A request cancelled before execution starts returns 503 `service_unavailable` with `server at capacity: the query was not started`, records `capacity_refused`, and releases its permit, publication guard, and any capture admission or quota charge.
+- Capture planning and admission occur before registry listing, so cancellation by ID does not reach them.
+
+All queries, exports, and field samples share one DuckDB query database configured with memory, disk-spill, and thread limits, spilling into the query scratch directory:
+
+- Exceeding memory or spill limits returns 503 `query_resource_exhausted`. Because those limits are database-global, one heavy query can cause concurrent queries to fail with the same error.
+- Regex evaluation enforces a per-query budget inside a shared 1.25 GiB process reservation across batch queries (including DuckDB RE2 patterns) and live streams. Exceeding it returns 503 `query_resource_exhausted` with a regex cause.
+- The periodic engine health sample shares the query database's memory, spill, and thread budgets without reserving regex memory. A dedicated thread samples every 10 seconds without taking an executor permit, so a full pool never fails `/api/v1/health`. Resource failures in the sample report `slow` (degraded HTTP 200) for up to 60 seconds after the last success, then `error` (HTTP 503). See [query scratch and budgets](/reference/configuration/#query-scratch-and-budgets) and [the engine sample](/operate/health/#the-engine-sample).
 
 ## Preparation off the reactor
 
-Preparing query text means parsing it, validating it and building its patterns, and near-limit patterns can spend about 0.85 s of CPU on that. No door prepares on a reactor thread, so a heavy query never stalls health, metrics or other requests. Each door runs its preparation as one job on the blocking pool, behind the preparation allowance (ADR-0063). The code names four doors:
+Preparing query text parses the DSL, validates the pipeline, and compiles regex patterns. Near-limit patterns can consume roughly 0.85 seconds of CPU, so no query entry point prepares on a Tokio reactor thread. Keeping preparation off the reactor ensures heavy queries never stall `/api/v1/health`, `/metrics`, or other HTTP traffic.
 
-- **Admission**: the parse and validation for `/query`, export, saved-query create and update, and the scheduler.
-- **Validate**: `/api/v1/validate`, whose parse, validation and formatting are one job.
-- **Stream**: SSE setup, which is admission and the live compile in one job.
-- **Capture**: capture planning, which is admission and the bounds in one job. Compare, sightings and context reach it through the capture service, and compare composes its statement in a capture job of its own first.
+Every entry point runs preparation as one blocking-pool job guarded by a shared preparation allowance. Four preparation entry points share this allowance:
 
-The allowance has half the cores, at least 2 and at most the executor permits, so with one permit it is one slot. A job waits for a slot within its request's deadline. If no slot comes free in time, the request gets 503 `query_resource_exhausted` with the cause `preparation_allowance_exhausted`, and nothing ran. A preparation job never holds or waits for an executor permit. The request limit (ADR-0054) still applies first.
+- **Admission**: parses and validates queries for `/api/v1/query`, exports, saved-query create and update, and scheduled runs.
+- **Validate**: parses, validates, and formats queries for `/api/v1/validate`.
+- **Stream**: runs admission and live-stream compilation together for SSE setup.
+- **Capture**: runs admission and bounds checks for capture planning (used by captures, compare, sightings, and context, with compare composing its statement in its own capture job first).
 
-A slot belongs to the job, not the request. When the request stops waiting, at its deadline, because its caller went away or because a cancel by id reached it, it asks the job to stop. The job ends at its next cancellation point and keeps its slot and its regex reservation until its closure exits.
+The preparation allowance sizes to half the CPU cores, at least 2 and at most the executor permit count (so a single-permit pool gets one preparation slot). A job waits for a slot within the request's deadline, never acquiring or waiting for an executor permit. The global request limit still applies before preparation begins. If no slot frees in time, the request returns 503 `query_resource_exhausted` with cause `preparation_allowance_exhausted`.
 
-A deadline that passes while a job runs answers 504 `timeout` for `/query`, export, `/validate` and SSE setup, and for compare's own composition job. Capture planning keeps its earlier answer: a deadline that passes before the capture is admitted answers 503 `server at capacity: the query was not started`, booked as `capacity_refused`. Compare, sightings and context answer the same way from capture planning.
+Each slot belongs to the blocking job rather than the HTTP request. When a request times out, disconnects, or is cancelled by ID, it signals the job to stop. The job exits at its next cancellation check and keeps its preparation slot and regex reservation until its closure finishes.
 
-A cancelled preparation is never a diagnostic. It is never a parse error, a 400 or a `valid: false`.
+Deadline expiration during preparation returns 504 `timeout` for `/api/v1/query`, exports, `/api/v1/validate`, SSE setup, and compare statement composition. If a deadline expires during capture planning before admission, the server returns 503 `service_unavailable` with `server at capacity: the query was not started` and records `capacity_refused` (applying equally to compare, sightings, and context). A cancelled preparation never returns a 400 parse error or `valid: false`.
 
-The window checks that run inside a store transaction, for a saved query or a schedule, parse without building patterns. They run on the blocking pool with no slot, so a row lock never waits for a slot.
+Window validation checks inside PostgreSQL store transactions (for saved queries and schedules) parse syntax without compiling regex patterns and run on the blocking pool without taking a preparation slot so database row locks never queue behind heavy queries.
 
 ## Rust tail and display
 
-`extract kv` splits execution into SQL plus a Rust tail. The tail evaluates the later stages and receives the pin scope at the split, so it does more than formatting. Display offsets apply after it, which keeps evaluation on UTC instants. Severity columns render as tokens in human-readable views and as numbers in machine formats. See [severity syntax](/reference/dsl/#severity-_severity).
+`extract kv` splits execution into a DuckDB SQL prefix followed by a Rust tail. The Rust tail inherits the `PinScope` at the split point and evaluates all trailing stages. Timezone display offsets apply after evaluation so all internal comparisons run on UTC timestamps. Severity columns display as canonical tokens in human-readable formats and as numeric values in machine formats. See [severity syntax](/reference/dsl/#severity-_severity).
 
 ## SSE streaming
 
-A live stream filters event-bus batches in Rust instead of querying DuckDB per event. Its filter and its stages share one pin snapshot for the stream's lifetime, so a repin reaches an existing stream only after you reconnect. The matcher follows the shared comparison rules and SQL three-valued logic.
+Live streams evaluate event-bus batches directly in Rust instead of invoking DuckDB per event. Filters and stages share one catalog pin snapshot for the stream's lifetime, so a repin takes effect on live streams only after reconnecting. The Rust matcher follows the same comparison table and three-valued SQL logic as batch queries.
 
-Matching runs regexes, so it runs off the reactor too. The stream's driver waits for the bus on the reactor and hands events to the blocking pool in chunks, with one job at a time for each stream. A chunk takes only the events that have already arrived, up to 256 (`LIVE_CHUNK_EVENTS`, calibrated in `docs/evidence/issue-336/live-chunk.txt`) and up to 256 KiB of string payload. The cap bounds batching, not event size: an event cannot be split, so one event over the cap runs alone. A stage can make an event's output far larger than its input, so a job also stops taking events once its frames reach 1 MiB (`LIVE_JOB_FRAME_BYTES`), and the events it did not take run in the next job. While a job runs, the driver receives nothing, and the bus's ring is the bounded queue in front of the stream. A stream that goes away mid-job stops at its next event or regex call. Its state drops inside the job, which then releases the stream's SSE slot and regex reservation.
+Because matching evaluates regexes, SSE streams also run matching off the Tokio reactor:
 
-Not every stage can stream, and the server refuses the ones that cannot. See [batch and streaming differences](/reference/dsl/#batch-and-streaming-differences). The event bus is bounded and lossy, so a lag notification means events were missed with no durable backlog to replay.
+- The stream driver receives batches on the reactor and dispatches chunks to the blocking pool, keeping at most one active job per stream.
+- Each chunk takes already-buffered events up to 256 events and 256 KiB of string payload. An individual event larger than 256 KiB runs alone because events are never split.
+- A job stops accepting additional events once its serialized SSE frames reach 1 MiB, deferring remaining events to the next job.
+- While a job runs, the driver pauses reads from the event bus, using the bus ring buffer as the bounded queue. If a client disconnects mid-job, the job stops at its next event or regex call and releases its SSE slot and regex reservation on drop.
+
+Streaming rejects pipeline stages that require bounded sets or full-window aggregation. See [batch and streaming differences](/reference/dsl/#batch-and-streaming-differences). Because the event bus is bounded and lossy, a lag notification signals dropped events with no durable replay backlog.

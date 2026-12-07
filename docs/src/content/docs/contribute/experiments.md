@@ -3,66 +3,40 @@ title: Run a full-app experiment
 description: Exercise real Trawl daemons, authentication, ingestion, and Chromium in disposable infrastructure.
 ---
 
-`bin/app-experiment` builds this checkout, prepares an isolated Trawl
-installation, sends seeded synthetic events, and checks the application through
-Chromium and the HTTP API. It owns its PostgreSQL container, keys, TLS files,
-daemons, and browser. It needs no existing Trawl server and no development data.
+`bin/app-experiment` builds the current checkout, creates an isolated Trawl deployment, sends seeded synthetic logs, and verifies end-to-end behavior through both Chromium and the HTTP API. It manages its own PostgreSQL container, API keys, TLS certificates, daemons, and browser without touching any existing server or development database.
 
 ## Run the default scenario
 
-Run it from the worktree that holds the change you want to check:
+Run the script from the worktree containing the change you want to verify:
 
 ```bash
 bin/app-experiment --seed 42 --events 1000 --rate 200
 ```
 
-The runner prints an artifact directory and a browser URL, then checks login,
-queries, HTTP ingest, live results, compaction, and restart behavior. A
-successful run exits `0` and writes `status: passed` to that run's
-`report.json`, with every cleanup flag true. A printed URL only means startup
-worked.
+The runner prints an artifact directory and browser URL, then verifies sign-in, queries, HTTP ingest, live streaming, compaction, and restart recovery. A passing run exits `0` and writes `status: passed` to its `report.json` with every cleanup flag set to `true`. A printed browser URL alone confirms only that startup succeeded.
 
-Read `bin/app-experiment --help` and the
-[experiment runbook](https://github.com/jakub/trawl/blob/main/scripts/app-experiment/README.md)
-for the prerequisites, the remaining options, and the ownership checks.
+See `bin/app-experiment --help` and the [experiment runbook](https://github.com/jakub/trawl/blob/main/scripts/app-experiment/README.md) for prerequisites, flags, and cleanup ownership checks.
 
-Use a disk-backed build cache. If you set `CARGO_TARGET_DIR`, use the same value
-for preparation and for later runs, and give concurrent worktrees separate
-caches. `--skip-build` reuses a prepared checkout only while its preparation
-manifest still matches, and it refuses a stale one.
+Use a disk-backed Cargo build cache. If you set `CARGO_TARGET_DIR`, keep the same path across preparation and subsequent runs, and assign separate target directories to concurrent worktrees. `--skip-build` reuses a prepared build only while its preparation manifest matches and rejects stale artifacts.
 
 ## Keep the browser open
+
+To inspect the live application manually after automated checks succeed, add `--hold-seconds`:
 
 ```bash
 bin/app-experiment --seed 42 --events 1000 --rate 200 --hold-seconds 600
 ```
 
-The hold starts only after the whole scenario passes, including the restart
-check, and it ends at its deadline. Open the printed URL and log in with the key
-in that run's `private/browser-key` file. Keep the runner supervised until the
-hold ends.
+The hold begins only after the full scenario passes (including the restart check) and exits automatically when the timer expires. Open the printed URL and sign in using the API key in that run's `private/browser-key` file. Keep the runner supervised until the hold finishes.
 
-Ctrl+C or SIGTERM during the hold requests cleanup, exits `1`, and records
-`status: interrupted`, even when every check had passed. Let the hold reach its
-deadline if you want an exit-`0`, `passed` run. The run's credentials are
-temporary, so keep them out of screenshots and published evidence.
+Sending Ctrl+C or `SIGTERM` during the hold triggers cleanup, exits `1`, and writes `status: interrupted` even if every automated check passed. Wait for the hold timer to expire when you need a `passed` exit-`0` report. Exclude the run's temporary credentials from screenshots and published evidence.
 
 ## Capture visual evidence
 
-Use the supervised hold to inspect the changed pages and capture screenshots
-in both themes. Record the source revision, viewport, seeded workload, and UI
-state with each capture. For a before-and-after comparison, run the experiment
-in each revision's isolated worktree with the same seed and capture settings.
-Review expected visual changes explicitly. The default scenario checks browser
-behavior but does not compare screenshot pixels.
+Use a supervised hold to inspect modified pages and capture screenshots in both light and dark themes. Record the source commit, viewport dimensions, seed parameters, and UI state alongside every capture. For before-and-after comparisons, run the experiment in separate worktrees for each revision with identical seed and viewport settings. Review visual changes explicitly because the default scenario tests browser interactions without pixel-diffing screenshots.
 
 ## Extend the scenario
 
-The default scenario does not cover Vector, native syslog, retention, report
-scheduling, repin, or backup and restore. Add a scenario with explicit expected
-results for the behavior you changed. Debug-build timings are not release
-performance measurements.
+The default scenario does not cover Vector, native syslog, retention eviction, scheduled reports, repin, or backup and restore. Add a targeted scenario with explicit assertions when modifying those subsystems, and never treat debug-build timings as release performance benchmarks.
 
-After a forced stop, follow the runbook's ownership checks before you remove
-anything. A PID in an old report may now belong to another process. Copy any
-evidence you cite out of the worktree before you delete it.
+After an unclean stop, follow the ownership checks in the experiment runbook before killing processes or removing artifacts because an old PID in a stale report may have been reused. Copy any evidence you cite out of a temporary worktree before deleting that worktree.

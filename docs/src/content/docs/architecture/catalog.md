@@ -1,44 +1,60 @@
 ---
-title: Catalog and conformance
-description: Understand why every field has one stored type and how conflicts are recorded.
+title: Field catalog
+description: Understand why every field keeps one canonical type across hot and cold storage and how Trawl records type conflicts.
 ---
 
-Why does a field keep one type across the whole install? A query has to mean the same thing today as it did last week. If `duration` were an integer in one Parquet file and a string in the next, `duration > 100` would compare numbers in one file and text in the other. The field catalog pins one type per field name, and every writer and reader applies that pin.
+Every field in Trawl keeps one canonical type across the entire installation so queries return consistent results across recent events and historical Parquet files. Without a shared schema authority, `duration > 100` could compare numbers in one file and strings in another. The field catalog in PostgreSQL pins one type per field name, and both compaction and hot-buffer queries enforce that pin.
 
-A new field gets its pin at its first typed batch, and an all-null batch defers the decision. Trawl `TRY_CAST`s the non-null values against a fixed ladder, `BIGINT`, `DOUBLE`, `TIMESTAMP`, then `BOOLEAN`. The first candidate with at least a 90 percent success rate wins, and otherwise the field pins as `VARCHAR`. `SEVERITY` is declared or chosen by an operator, never inferred.
+When a new field appears, compaction pins its type on the first batch containing non-null values. An all-null batch defers the decision. Compaction evaluates non-null text values against a fixed four-step type ladder (`BIGINT`, `DOUBLE`, `TIMESTAMP`, `BOOLEAN`), selecting the first type that succeeds on at least 90 percent of values. If no type reaches 90 percent, the field pins as `VARCHAR`. `SEVERITY` is never inferred. It is either a declared field or explicitly chosen by an operator.
+
+## Type ladder and guarded casts
+
+Every type conversion starts from a column's canonical text form rather than DuckDB's per-batch JSON type inference. A bare `TRY_CAST` is too permissive for log data: casting `1.5` to `BIGINT` silently rounds to `2`, and casting `TRUE` to `BOOLEAN` accepts a form the stored value cannot reproduce. Guarded casts reject values that would lose precision or change their text form.
+
+| Type | Inference order | Guarded cast rule |
+| --- | --- | --- |
+| `BIGINT` | 1 | Casts text to `BIGINT` only when its `DECIMAL(38,6)` value equals the integer result, rejecting decimals such as `1.5`. |
+| `DOUBLE` | 2 | Parses text with `TRY_CAST(... AS DOUBLE)` into an IEEE 754 floating-point number. |
+| `TIMESTAMP` | 3 | Parses text through `TIMESTAMPTZ` under `TimeZone='UTC'`, applying explicit offsets and treating zoneless values as UTC. |
+| `BOOLEAN` | 4 | Casts text to `BOOLEAN` only when casting back to `VARCHAR` reproduces the exact input (`true` or `false`). |
+| `VARCHAR` | Fallback | Keeps the canonical text form unchanged. |
+| `SEVERITY` | Explicit only | Maps recognized ASCII severity tokens and dialect numbers (OpenTelemetry 1 through 24 or syslog 0 through 7) to a `BIGINT`. |
+
+Inference scores candidate types with the exact same guarded-cast expressions that compaction writes, so inference and storage always agree.
 
 ## Write-time conformance
 
-Pins land in PostgreSQL and reach the in-process cache before any Parquet carrying them is published. If that write fails, compaction keeps the WAL and publishes nothing.
+New pins commit to PostgreSQL and update the in-process pin cache before `trawld` publishes any Parquet file containing them. If the catalog write fails, compaction leaves the WAL files on disk and publishes nothing.
 
-Conformance reads a column's text form, then applies a guarded cast. A bare `TRY_CAST` is not enough. Casting `1.5` to `BIGINT` rounds, and casting `TRUE` to boolean accepts a spelling the stored value cannot reproduce. A value outside the guarded domain becomes NULL in the typed column and counts as a conflict. The original text stays in `_raw`, subject to the ingest cap.
+Any non-null value outside a column's guarded domain becomes `NULL` in the typed Parquet column and increments conflict counters. The original event payload stays in `_raw` (subject to the ingest size cap), allowing later recovery through repin. Every DuckDB connection that conforms data sets `TimeZone='UTC'` before running conformance SQL.
 
-`TIMESTAMP` reads through `TIMESTAMPTZ`, applies an explicit offset, and treats a zoneless value as UTC. Every connection that conforms sets `TimeZone='UTC'`. The ladder scores with the same expressions that write, so the score and the stored value agree.
-
-Compaction and rollup combine conformant files with `UNION ALL BY NAME`, and never resolve a type conflict by stringifying the column. An invariant violation keeps the inputs and reports the failure, because file damage and a restore against the wrong catalog need a person.
+Compaction and daily rollup merge conformant Parquet files with `UNION ALL BY NAME` and never downgrade a conflicting column to `VARCHAR`. If an existing file violates its catalog pin, compaction preserves the inputs and reports an error because corrupted files or a mismatched database restore require operator intervention.
 
 ## Hot and cold agreement
 
-A hot snapshot carries the pins for the keys it contains, recomputed on every snapshot call. A pin published a moment ago must not wait for the next ingest generation.
+Each hot-buffer snapshot attaches the current catalog pins for every key it contains, recomputed on every snapshot build so newly published pins take effect immediately without waiting for the next ingest generation.
 
-The query emitter conforms only the hot branch, because cold columns already carry the catalog's type on disk. Both branches use the same expressions, so the first Parquet file never changes how recent events read. Comparison typing uses the full catalog snapshot, not only the keys in the hot file. See [query execution](/architecture/query-execution/).
+The SQL emitter applies conformance expressions only to the hot branch, because cold Parquet files already store conformed columns on disk. Because both branches execute the same guarded-cast expressions, compacting a batch into Parquet never changes how a query evaluates it. Filter and comparison typing uses the full catalog snapshot rather than only the keys present in the hot snapshot. See [query execution](/architecture/query-execution/).
 
-## Capacity
+## Capacity and bookkeeping
 
-The catalog holds at most 10,000 pins. At capacity a new column is not stored in Parquet, and its values stay in `_raw`. One compaction batch may claim at most half the free slots. Boot conformance is exempt, since its columns are already on disk.
+The catalog supports up to 10,000 pinned fields. At capacity, compaction drops unpinned columns from Parquet output while keeping their original values inside `_raw`. A single compaction batch can claim at most half of the remaining free slots. Boot conformance is exempt because its columns already exist on disk.
 
-Alert on `trawl_catalog_pinned_fields` against `trawl_catalog_pin_capacity`, because the rejection counter reports exhaustion only after it happens. Ingest never reclaims a pin. Use `trawl schema gc-pins` to retire entries no current Parquet footer mentions.
+Ingest never reclaims pins automatically. See [field catalog and repin](/operate/catalog/) to monitor pin capacity alerts and reclaim unused pins.
 
-Bookkeeping runs after Parquet publication, retrying transient failures inside a two-second budget per batch. Exhausting it records `catalog_bookkeeping_timeout` and increments `trawl_catalog_bookkeeping_timeouts_total`. A lost observation makes schema listings stale, but never revokes a durable Parquet write.
+Catalog observation bookkeeping (recording which services and environments observed each field) runs after Parquet publication inside a two-second retry budget per batch. Exhausting that budget logs `catalog_bookkeeping_timeout` and increments `trawl_catalog_bookkeeping_timeouts_total`. Missed observations can leave schema listings temporarily stale, but never roll back or invalidate a durable Parquet write.
 
 ## Conflict evidence and degraded pins
 
-`field_conflicts` keeps the newest 100 conflict rows per field, each with up to five sanitized samples of the rejected values. Durable per-field aggregates keep the episode count, the first and last conflict, and lifetime nulled-row totals after that window rolls off.
+`trawld` records conformance failures in PostgreSQL to help operators spot bad pins or broken senders:
 
-The analyzer turns that evidence into a verdict. A field degrades after conflicts span at least 24 hours and reach either 100 nulled rows or three episodes. The verdict is advisory and never triggers a repin on its own.
+- **`field_conflicts`** retains the newest 100 conflict episodes per field, each storing up to five sanitized sample values that failed the guarded cast.
+- **Per-field aggregates** retain lifetime episode counts, first and last conflict timestamps, and total nulled rows even after individual episodes roll off.
 
-A query response can include `degraded_fields` for the fields the query bound, even when it projected them away. An SSE stream carries no equivalent notice. Fixing the sender does not recover the shelved values. Acknowledgement records an episode high-water mark and hides the badge until a new episode passes it.
+The catalog analyzer marks a field as a **degraded pin** when conflicts span at least 24 hours and reach either 100 nulled rows or three separate episodes. This status is advisory and never starts a repin automatically.
+
+Query responses include `degraded_fields` for any degraded pin the query referenced, even if a later stage projected the field away. Live SSE streams do not emit degraded-pin notices. Fixing an upstream sender stops new conflicts without recovering previously nulled values. Acknowledging a degraded pin records an episode high-water mark and hides the warning badge until a newer conflict episode exceeds it.
 
 ## Repin
 
-Repin retypes one field across the corpus through a shadow rewrite, and can recover values from `_raw`. Read [repin cutover](/architecture/recovery/#repin-cutover) for the mechanism and the [CLI reference](/reference/cli/) for the procedure.
+Repin changes one field's pinned type across the entire corpus through a shadow rewrite and can recover previously nulled values from `_raw`. See [repin cutover](/architecture/recovery/#repin-cutover) for the crash-safe replacement protocol and [field catalog and repin](/operate/catalog/) for operational steps.

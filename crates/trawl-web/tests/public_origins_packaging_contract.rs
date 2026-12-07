@@ -163,15 +163,20 @@ fn every_documented_example_loads() {
     );
     let access = read("docs/src/content/docs/operate/access.md");
     let deployment = read("docs/src/content/docs/operate/deployment.md");
+    let deploy_debian = read("docs/src/content/docs/operate/deploy-debian.md");
+    let deploy_tarball = read("docs/src/content/docs/operate/deploy-tarball.md");
+    let deploy_k8s = read("docs/src/content/docs/operate/deploy-kubernetes.md");
     let guides = declared_origin_lists(&access)
         .into_iter()
         .chain(declared_origin_lists(&deployment))
+        .chain(declared_origin_lists(&deploy_debian))
+        .chain(declared_origin_lists(&deploy_tarball))
         .collect::<Vec<_>>();
     assert!(
         !guides.is_empty(),
         "the operator guides must show public_origins at all"
     );
-    let helm = yaml_origin_lists(&deployment);
+    let helm = yaml_origin_lists(&deploy_k8s);
     assert!(
         !helm.is_empty(),
         "the deployment guide must show web.publicOrigins for Helm"
@@ -373,7 +378,7 @@ fn sidecar_mount_paths(statefulset: &str) -> Vec<PathBuf> {
 
 #[test]
 fn every_documented_helm_tls_example_renders_a_config_trawl_web_accepts() {
-    let deployment = read("docs/src/content/docs/operate/deployment.md");
+    let deployment = read("docs/src/content/docs/operate/deploy-kubernetes.md");
     let examples = documented_helm_tls_examples(&deployment);
     for mode in ["auto", "secret", "certManager"] {
         assert!(

@@ -1,51 +1,30 @@
 ---
-title: Ask Trawl from Claude
-description: Connect Claude Code or Claude Desktop to a Trawl server through the MCP server, and follow a search URL on your phone.
+title: Query with AI agents
+description: Connect Claude Code or Claude Desktop to Trawl through the MCP server and open search links in the browser.
 ---
 
-Claude asks Trawl questions in plain language through the
-[MCP server](/reference/mcp/). Claude runs `trawl mcp` on your machine, and
-`trawl mcp` talks to your Trawl server with one API key. This page sets that up
-for Claude Code and Claude Desktop.
+AI agents such as Claude can query Trawl in plain language through the local [MCP server](/reference/mcp/). Your agent runs `trawl mcp` on your machine, and `trawl mcp` talks to `trawld` using a dedicated API key.
 
-You need `trawl` on the machine where Claude runs, and a Trawl server you can
-reach from it. [Install](/getting-started/) `trawl` first if you have not.
+Before starting, make sure `trawl` is installed on the machine running your agent ([Install Trawl](/getting-started/)) and can reach your Trawl API endpoint.
 
-## Give Claude its own key
+## Create a dedicated API key
 
-Use a key that only Claude holds, so you can read its name in the audit trail
-and revoke it alone. A key that reads logs needs three permissions:
+Give the agent its own API key so its activity stands out in audit logs and you can revoke it independently. A read-only agent key needs three permissions:
 
-- `query` runs searches and reads the results they keep.
-- `schema_read` lists the fields of a service.
-- `validate` checks a query without running it.
+- `query` runs searches and reads captured results.
+- `schema_read` inspects services and their fields.
+- `validate` checks query syntax and semantics without scanning data.
 
-Leave out `export`, `stream`, and `query_cancel`. The MCP server has no tool
-that uses them. Add `server_manage` only if you want `orient` to report how far
-back each environment's data reaches. That permission also reads the dashboard
-and cancels any key's query.
+Omit `export`, `stream`, and `query_cancel` because the MCP server has no tools that use them. Add `server_manage` only if you want `orient` to report how far back each environment's data extends, keeping in mind that `server_manage` also grants access to the server dashboard and lets the key cancel any user's query.
 
-To let Claude keep a case file, add `investigation_read` and
-`investigation_write`. An [investigation](/reference/mcp/#investigation) is the
-agent's case file: the question it works on, every search and correlation read
-it ran for it, the rows it kept as evidence and why, and its findings. You read
-the same investigation from your own key, in the browser or through your own profile,
-while Claude works, and the kept evidence still reads after the source logs
-leave the corpus, until its retention ends. [Create a key for an agent](/operate/access/#create-a-key-for-an-agent)
-has the role with all five permissions, and the read-only role for you.
+To let the agent maintain a shared investigation, also grant `investigation_read` and `investigation_write`. An [investigation](/reference/mcp/#investigation) records the question, every attached search and correlation read, the rows kept as evidence with reasons, and the agent's findings. You can follow and add to the same investigation in the browser under your own key ([Work an investigation in the browser](/use/investigations/)), and kept evidence stays readable past corpus retention until evidence retention expires.
 
-1. Ask the operator for a key with these permissions, or create one. The steps
-   are in [Create a key for an agent](/operate/access/#create-a-key-for-an-agent).
-2. Check what the key can do with the `whoami` call in
-   [Keep a key in a curl config file](/operate/access/#keep-a-key-in-a-curl-config-file).
-   The response lists the permissions.
+1. Ask an administrator for a key with those permissions, or follow [Create a key for an agent](/operate/access/#create-a-key-for-an-agent), which includes ready-made agent and human roles.
+2. Verify the key's permissions using the `whoami` check in [Keep a key in a curl config file](/operate/access/#keep-a-key-in-a-curl-config-file).
 
-## Save a profile for Claude
+## Save a profile for the agent
 
-`trawl mcp` reads its server and key from a named profile, never from the
-environment. Create a profile named `agent`, as
-[Keep more than one server in profiles](/start/connect/#keep-more-than-one-server-in-profiles)
-shows:
+`trawl mcp` reads its server address and API key from a named CLI profile and ignores Trawl environment variables. Add an `agent` profile to `~/.config/trawl/config.toml` (see [Keep more than one server in profiles](/start/connect/#keep-more-than-one-server-in-profiles)):
 
 ```toml
 [profiles.agent]
@@ -57,49 +36,40 @@ token = "PASTE_THE_AGENT_KEY_HERE"
 chmod 0600 ~/.config/trawl/config.toml
 ```
 
-Use the API URL, not the browser URL. If you keep the key in a file instead,
-leave `token` out of the profile and pass `--token-file PATH` to `trawl mcp`.
-Give the profile one key source only. `trawl mcp` refuses two.
+Use the `trawld` API URL here, not the `trawl-web` browser URL. If you prefer storing the key in a separate file, omit `token` from the profile and pass `--token-file PATH` to `trawl mcp`. Supply only one token source, because `trawl mcp` rejects configurations that provide both.
 
-Check that the profile works before you involve Claude:
+Verify the profile before connecting an agent:
 
 ```bash
 trawl doctor -p agent
 ```
 
-## Add the server to Claude Code
+## Connect Claude Code
 
-1. Register the command:
+1. Register the MCP server with Claude Code:
 
    ```bash
    claude mcp add trawl -- trawl mcp --profile agent
    ```
 
-   To make the server available in every project, add `--scope user` before
-   the name: `claude mcp add --scope user trawl -- trawl mcp --profile agent`.
-2. Start `claude` and run `/mcp`. Expect `trawl` listed as connected.
-3. Ask a question:
+   To enable the server across every project, pass `--scope user` before the server name (`claude mcp add --scope user trawl -- trawl mcp --profile agent`).
+2. Start `claude` and run `/mcp`. Confirm that `trawl` appears as connected.
+3. Ask a test question:
 
    ```text
    Which services logged errors in the last hour?
    ```
 
-Claude calls `orient` first. The reply tells it your environments, services,
-and hosts, the time now, what the key may do, and the query language. Claude
-then calls `search`, and answers from the summary and facets. It asks for more
-rows with `read`, which does not run the query again.
+On its first turn, Claude calls `orient` to discover your environments, services, hosts, current server time, key permissions, and DSL syntax. It then calls `search`, summarizes the results and facets, and calls `read` when it needs more rows without re-running the query.
 
-`trawl mcp` refuses to start when `TRAWL_URL`, `TRAWL_TOKEN`, `TRAWL_PROFILE`, or
-`TRAWL_INSECURE` is set in the shell that starts `claude`, and Claude reports
-that the server failed. Unset them, then reconnect with `/mcp`.
+:::caution
+`trawl mcp` exits with an error on startup if `TRAWL_URL`, `TRAWL_TOKEN`, `TRAWL_PROFILE`, or `TRAWL_INSECURE` is exported in the shell that launches `claude`. Unset those variables and reconnect with `/mcp`.
+:::
 
-## Add the server to Claude Desktop
+## Connect Claude Desktop
 
-1. Open the Claude Desktop configuration file. In **Settings**, open
-   **Developer** and select **Edit Config**. The file is
-   `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS
-   and `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
-2. Add the server under `mcpServers`:
+1. Open the Claude Desktop configuration file from **Settings** > **Developer** > **Edit Config**. The file is at `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS and `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
+2. Add the `trawl` entry under `mcpServers`:
 
    ```json
    {
@@ -112,83 +82,48 @@ that the server failed. Unset them, then reconnect with `/mcp`.
    }
    ```
 
-   If Claude Desktop cannot find `trawl`, give `command` as the full path to the
-   binary, such as `/usr/local/bin/trawl`.
-3. Quit Claude Desktop and start it again. Expect the `trawl` tools in the
-   tools menu of a new conversation.
+   If Claude Desktop cannot locate `trawl` on `PATH`, set `command` to the full binary path such as `/usr/local/bin/trawl`.
+3. Quit and reopen Claude Desktop, then start a new conversation and verify that the `trawl` tools appear in the tools menu.
 
-Claude Desktop runs the same command, so the profile and the refusals are the
-same as for Claude Code.
+Claude Desktop launches the exact same command as Claude Code, so the same profile and environment-variable rules apply.
 
-## Read a result
+## Interpret agent results
 
-Every answer starts with a sentence about the outcome, then the facts you need
-to trust the rows:
+Every search response opens with a concise outcome summary followed by the metadata you need to verify the data:
 
-- **Rows produced and captured.** The first says how many rows the query
-  returned. The second says how many the server kept. If it kept fewer, the
-  answer says it truncated.
-- **What the query itself cut.** The answer says whether the query sampled,
-  limited, or deduplicated rows.
-- **What this reply left out.** The answer says how many cells it abbreviated,
-  how many columns it left out, and how many captured rows follow.
+- **Rows produced and captured.** Shows how many rows matched the query versus how many `trawld` captured, noting clearly if results were truncated.
+- **Query-side limits.** Reports whether the query sampled, capped, or deduplicated rows.
+- **Reply omissions.** Counts abbreviated cells, omitted columns, and remaining captured rows not shown in the current page.
 
-Ask Claude to show the rest of the rows, or to show a cut cell in full, and it
-reads the saved result. A saved result expires. The answer names the time it is
-readable until. After that, Claude runs the query again.
+Ask the agent to fetch more rows or expand an abbreviated cell and it will call `read` on the captured result without re-executing the query. A captured result expires after a server-configured window, and each reply states when it expires. After expiration, the agent runs the query again.
 
-Claude often adds a hint, such as one service dominating the rows, a sender
-whose events arrive late, or a field the catalog holds no pin or observation
-for. Each hint names
-the rows it was computed over.
+Responses can also include automated hints, such as one service dominating the result set, a sender delivering late events, or a field with no catalog pin or observations. Each hint states exactly which rows it inspected.
 
-## Follow a lead across rows, services, and hours
+## Correlate across rows, services, and time
 
-After a search, ask about what you found. "What happened around row 3?" calls
-`context`, which reads the rows just before and after that row on the same
-environment and host. "Where else does 10.0.4.17 appear this week?" calls
-`sightings`, which counts the matches in each service and environment, with the
-first and last time seen, and names the fields that hold the value. "Did auth
-failures rise this hour against the last?" calls `compare`, which counts the
-same filter in both hours from one read and ranks the groups that changed most.
-Each answer is a new saved result that Claude can page with `read`, and each
-says what its counts are over. The key needs `query` only. In an
-investigation, Claude can attach these reads as it attaches a search: each one
-is then a step of the case file, and its result is kept as evidence. That needs
-the two investigation permissions too. The tools are in
-[the MCP server reference](/reference/mcp/#correlation-tools).
+After an initial search, ask follow-up questions to pivot across related logs:
 
-## Follow a search URL on your phone
+- **Surrounding events (`context`).** Ask "What happened around row 3?" to fetch rows immediately before and after that event on the same environment and host.
+- **Cross-service sightings (`sightings`).** Ask "Where else does 10.0.4.17 appear this week?" to count matches across services and environments with first-seen and last-seen timestamps and matching field names.
+- **Period comparisons (`compare`).** Ask "Did auth failures rise this hour against the last?" to compare both windows in one pass and rank the groups that changed most.
 
-When the server has a link origin, each search answer ends with a search URL.
-Open it on your phone, signed in to the browser UI, to see the same query over
-the same time range in Search.
+Each correlation call produces its own captured result that the agent can page with `read` using only the `query` permission. Inside an investigation, the agent can attach correlation reads just like searches so their rows become kept evidence (requiring `investigation_read` and `investigation_write`). See [correlation tools](/reference/mcp/#correlation-tools) for full details.
 
-The operator sets the origin once in the trawld configuration:
+## Open search links in the browser
+
+When `trawld` has a configured browser origin, every search response ends with a direct search link. Opening that link in any desktop or mobile browser where you are signed in to Trawl loads the same query over the exact same time bounds in **Search**.
+
+Configure `link_origin` once in your `trawld` server config using the URL users open in their browser:
 
 ```toml
 [server]
 link_origin = "https://trawl.example.com"
 ```
 
-Use the address people open in a browser. See
-[`link_origin`](/reference/configuration/#server). Without it, the answer says
-there is no search URL and why. Claude cannot build a link by itself.
+See [`link_origin`](/reference/configuration/#server) for configuration details. Without `link_origin`, the agent's reply notes that no search URL was generated because the server has no configured origin.
 
-## If the connection fails
+## Troubleshoot connection issues
 
-- **Claude reports the server failed at start.** Run
-  `trawl mcp --profile agent < /dev/null` in a terminal. A refusal prints one
-  line that names the cause, such as a variable that is set or a profile that is
-  missing, and exits with `2`. A working profile prints
-  `trawl: the MCP session did not start: the client closed the connection
-  before initializing` and exits with `1`, because the closed stdin ended the
-  session before a client spoke: that line means the setup is right and the
-  problem is in Claude's configuration. The exit codes are in
-  [the MCP server reference](/reference/mcp/#exit-codes).
-- **The first tool call is refused.** The refusal names an error code and a
-  request id. A `forbidden` code means the key lacks a permission from the
-  list above. A rate-limit refusal names how long to wait.
-- **The server is unreachable.** `trawl mcp` does not contact the server at
-  startup, so the failure shows on the first call. Run
-  `trawl doctor -p agent` to see which check fails.
+- **The agent reports that the MCP server failed to start.** Run `trawl mcp --profile agent < /dev/null` in a terminal. Exit code `2` prints a single-line cause such as a blocked environment variable or a missing profile. Exit code `1` with `trawl: the MCP session did not start: the client closed the connection before initializing` confirms your profile is healthy and points to an issue in the agent's MCP configuration. See [MCP exit codes](/reference/mcp/#exit-codes).
+- **The first tool call fails.** Check the error code and request ID in the response. A `forbidden` error means the key is missing a required permission from the list above, while a rate-limit error states how long to wait before retrying.
+- **The server cannot be reached.** Because `trawl mcp` does not contact `trawld` at startup, connectivity errors appear on the first tool call. Run `trawl doctor -p agent` to see which check fails.
