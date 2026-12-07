@@ -872,7 +872,7 @@ fn slots_to_aligned(slots: &[Slot]) -> JsValue {
     for slot in slots {
         #[expect(
             clippy::cast_precision_loss,
-            reason = "bucket starts in epoch milliseconds are far below 2^53; a count is the plotted y value, and the accessible label sums the exact integers"
+            reason = "the plotted x and y are approximate f64 coordinates; the accessible label sums the exact integer counts"
         )]
         {
             xs.push(&JsValue::from_f64(slot.start_ms as f64 / 1000.0));

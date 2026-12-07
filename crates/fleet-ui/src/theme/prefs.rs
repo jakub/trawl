@@ -6,7 +6,7 @@
     all(not(target_arch = "wasm32"), not(test)),
     allow(
         dead_code,
-        reason = "parse_stored in this module constructs Stored and ParseOutcome, and its only caller, theme::runtime, is built only for wasm32 and destructures them; no native non-test code calls the parser"
+        reason = "parse_stored in this module constructs Stored and ParseOutcome, and its only production caller, theme::runtime, is built only for wasm32 and destructures them; no native non-test code calls the parser"
     )
 )]
 

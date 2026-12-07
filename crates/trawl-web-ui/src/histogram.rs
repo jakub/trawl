@@ -89,7 +89,7 @@ impl Series {
     #[must_use]
     #[expect(
         clippy::cast_precision_loss,
-        reason = "the cast is exact below 2^53 microseconds; the seconds value is an axis coordinate, not an exact instant"
+        reason = "the seconds value is an approximate axis coordinate, not an exact instant"
     )]
     pub fn min_secs(&self) -> f64 {
         self.start_micros as f64 / 1e6
@@ -98,7 +98,7 @@ impl Series {
     #[must_use]
     #[expect(
         clippy::cast_precision_loss,
-        reason = "the cast is exact below 2^53 microseconds; the seconds value is an axis coordinate, not an exact instant"
+        reason = "the seconds value is an approximate axis coordinate, not an exact instant"
     )]
     pub fn max_secs(&self) -> f64 {
         self.bound_micros(self.buckets.len()) as f64 / 1e6
@@ -900,7 +900,7 @@ mod tests {
 
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the fixtures pass epoch seconds no later than DAY0 (2026), about 1.8e15 microseconds, far inside i64"
+        reason = "every fixture passes epoch seconds below 1.8e9, so the microseconds stay below 1.8e15, far inside i64"
     )]
     fn span(min_secs: f64, max_secs: f64) -> Series {
         let start_micros = (min_secs * 1e6).round() as i64;

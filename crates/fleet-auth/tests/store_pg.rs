@@ -1571,7 +1571,7 @@ async fn dropped_verifications_leave_no_more_transactions_than_the_pool_has_conn
 
     #[expect(
         clippy::disallowed_methods,
-        reason = "the test owns a one-connection store pool so the four verifications queue behind its one held connection while the fixture pool stays free to take the row lock and count transactions (ADR-0021 ruling 3)"
+        reason = "the test owns a one-connection store pool so the four verifications queue behind its one held connection while the fixture pool stays free to create the trigger, poll pg_stat_activity and count verification_runs (ADR-0021 ruling 3)"
     )]
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
