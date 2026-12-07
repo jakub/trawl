@@ -27,17 +27,17 @@ The syslog listener publishes its frame values as ordinary `syslog_*` and `sd_*`
 
 ## WAL writer
 
-A batch writes one file per environment and service group under `wal/{env}/`. The filename carries the validated service, the arrival milliseconds, and a random suffix. The writer creates a new `.tmp` file, writes and fsyncs it, hard-links it under its `.ndjson` name, removes the `.tmp`, then fsyncs the parent directory. The first write into an environment also fsyncs the WAL root, which holds the environment directory's entry. A write is acknowledged only after every fsync succeeds, so a successful write is durable before its events reach the hot buffer. Service names are validated, not rewritten, so two legal names never share a path.
+A batch writes one file per environment and service group under `wal/{env}/`. The filename carries the validated service, the arrival milliseconds, and a random suffix. For an HTTP request, the writer writes all groups as one batch. It stages every group's `.tmp` file concurrently and fsyncs each file. Next, it hard-links the staged files under their `.ndjson` names environment by environment, removes each `.tmp` file, and fsyncs each environment directory that received a link once. The first write into an environment also fsyncs the WAL root, which holds the environment directory's entry. Syslog and self-telemetry write one group at a time through the same steps. A write is acknowledged only after every fsync succeeds, so a successful write is durable before its events reach the hot buffer. Service names are validated, not rewritten, so two legal names never share a path.
 
 The writer never replaces an existing file. The link fails when the name already exists, where a rename would replace the file. A name that exists, or that a pending [publication marker](/architecture/recovery/#publication-markers) in the environment lists, gets a fresh name. If eight names in a row are taken, the write fails, and the writer removes the `.tmp` and publishes nothing.
 
 The writer reads the service's marker before it takes a name. It reads a regular file only: it never follows a symlink, and a FIFO does not make it wait. If that marker is not a regular file, is invalid, is over its size limit, or cannot be read, the writer cannot tell which names it claims. The write then fails the same way, before any link, and every write for that environment and service fails until the marker is resolved. A missing marker claims no name.
 
-A failure after the link either completes the write, withdraws the file durably, or reports that the file stayed:
+A failure after a link either completes the write, withdraws the linked files durably, or reports each affected file as left visible:
 
-- If the `.tmp` cannot be removed, the write still succeeds and logs `wal_tmp_unlink_failed`. No WAL scan reads a `.tmp` file.
-- If the directory fsync fails, the write fails. The writer removes the `.ndjson` file and fsyncs the directory again.
-- If that removal or its fsync fails, the writer reports the file as left visible. Compaction can merge the file, or a power loss can bring it back, so an HTTP sender that retries the batch duplicates its rows. Telemetry does not retry such a batch.
+- If a `.tmp` file cannot be removed, the write still succeeds and logs `wal_tmp_unlink_failed`. No WAL scan reads a `.tmp` file.
+- If an environment directory fsync fails, every group linked into that environment in the request is rejected. The writer withdraws every one of those `.ndjson` files and, if at least one removal succeeds, fsyncs the directory again.
+- Each file whose removal fails, or every linked file of that environment if the second fsync fails, is reported as left visible. Compaction can merge a file left visible, or a power loss can bring back a removal that was not synced, so an HTTP sender that retries the request duplicates its rows. Self-telemetry does not retry a batch reported as left visible.
 
 ## Hot buffer and the publication guard
 

@@ -500,36 +500,44 @@ failure alerts; never subtract attempt counts from event counts.
 
 `TrawlWalDurabilityDegraded` observes
 `trawl_wal_durability_failures_total{operation="parent_directory_sync"}`, in
-failed operations. `WalWriter::write` failed to sync a WAL directory: the
-environment directory after the writer linked a new file into it, or the WAL
+failed directory syncs. The WAL writer failed to sync a WAL directory: the
+environment directory after it linked one or more files into it, or the WAL
 root before the first write into an environment. A write is acknowledged only
-after that sync, so the write is rejected. Before it returns the error, the
-writer removes the new file and syncs the directory again. A file that it
-cannot remove durably stays in the WAL, as steps 2 and 3 describe.
-Each lane then follows its own failure path:
+after that sync, so every group covered by the failed sync is rejected. Before
+it returns the error, the writer withdraws every linked file and, if at least
+one removal succeeds, syncs the directory again. The counter increments for
+every failed directory sync, so one incident can add 2 when both the initial
+sync and the withdrawal sync fail. Any file that cannot be removed durably is
+left visible in the WAL, as steps 2 and 3 describe. Each producer then follows
+its own failure path:
 
-- HTTP ingest answers a redacted 500 and counts the failed group under
+- HTTP ingest answers a redacted 500 after it publishes any acknowledged
+  groups from other environments, and counts each failed group under
   `TrawlHttpPersistenceRejection`. The sender retries.
 - Syslog discards the group and counts it under `TrawlSyslogWalDiscard`.
 - Telemetry counts the attempt under `TrawlTelemetryWalWriteFailure`. It
   retains the batch for retry, unless the removal failed or was not durable.
 
 1. Find `wal_dir_fsync_failed` and its `cause_kind`, the kind of the
-   filesystem error. The `withdrawn` field says whether the new file was
-   removed. The error text is at DEBUG only. See
+   filesystem error. Read `linked`, the count of linked files covered by the
+   failed sync, and `withdrawn`, the count of files removed. The error text
+   is at DEBUG only. See
    [read the error text of a failure](/operate/health/#read-the-error-text-of-a-failure).
-2. If `withdrawn` is `false`, `withdraw_cause_kind` names the kind of the removal error. The
-   file stays in the WAL, and compaction merges it, although the write was
-   rejected. A sender that retries that batch duplicates it. Telemetry does
-   not retry such a batch.
-3. If `withdrawn` is `true`, read `withdrawal_durable`. The writer syncs the
-   directory again after it removes the file. `true` means that the removal
-   is durable. `false` means that the second sync failed too, and
-   `withdrawal_sync_cause_kind` names its kind. The file is gone now, but a
-   power loss before the next successful sync of that directory can restore
-   it. The next boot then hydrates it, and compaction merges a batch whose
-   write was rejected. Telemetry does not retry such a batch either. That
-   second failure increments the counter again.
+2. If `withdrawn` is less than `linked`, at least one file stayed in the WAL.
+   Read `withdraw_cause_kind` on each affected group's `wal_write_failed`
+   event, or `pipeline_wal_write_failed` for syslog, to see the removal error
+   kind. Compaction can merge those files even though their writes were
+   rejected. A sender that retries the request duplicates their rows.
+   Telemetry does not retry such a batch.
+3. If `withdrawn` is greater than `0`, read `withdrawal_durable`. The writer
+   syncs the directory again after it removes the files. `true` means that
+   the removals are durable. `false` means that the second sync failed too,
+   and `withdrawal_sync_cause_kind` names its error kind. The removed files
+   are gone now, but a power loss before the next successful sync of that
+   directory can restore them. The next boot then hydrates them, and
+   compaction merges groups whose writes were rejected. Telemetry does not
+   retry such a batch either. That second sync failure increments
+   `trawl_wal_durability_failures_total` a second time.
 4. Inspect filesystem and storage health, and address the reported sync
    failure.
 

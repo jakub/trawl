@@ -2476,13 +2476,15 @@ curl --fail-with-body --config "$TRAWL_CURL_CONFIG" -H "Content-Type: applicatio
 
 A rejected event does not stop its siblings. Repairs do not change `accepted` or `rejected`. A body whose first non-blank byte is not `[` is read as newline-delimited JSON, so a single event object is accepted and a line that is not an event object counts as one rejected event with the response still 200. A sender that reads only the status code, such as Vector, does not see these rejections. [Ingest events rejected](/operate/operational-alerts/#ingest-events-rejected) alerts on them. See [connect and verify a sender](/operate/ingestion/) for an end-to-end check.
 
-trawld writes one WAL file per environment and service group. If any group's
-WAL write fails, including its directory fsync, the whole request answers
-500 `internal_error` and the body carries no filesystem detail. Groups that
-wrote before or after the failed one are still accepted and published, so a
-retry of the whole request duplicates them. The events of each failed group
+trawld writes an HTTP request's groups as one batch, with one WAL file per
+environment and service group. A group that fails before its link fails alone.
+If an environment directory fsync fails, trawld rejects every group of that
+environment in the request. Groups in other environments are unaffected. If
+any group fails, trawld publishes the acknowledged groups and then answers 500
+`internal_error` with no filesystem detail in the body, so a whole-request
+retry can duplicate the acknowledged groups. The events of each failed group
 are counted in `trawl_ingest_events_rejected_total{reason="wal_failure"}`.
-A persistence rejection does not establish permanent loss; the sender may
+A persistence rejection does not establish permanent loss. The sender may
 retry.
 
 Before it writes anything, trawld reserves hot-buffer space for the whole

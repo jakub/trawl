@@ -197,13 +197,17 @@ A marker claims the files it names until recovery removes it. While it exists:
 
 ### Directory fsync is part of the acknowledgement
 
-The marker protocol assumes that an existing WAL file holds rows that are not yet in Parquet. That holds only if every acknowledged WAL file is durable. The WAL writer therefore acknowledges a write only after the WAL directory fsync succeeds. The first write into an environment also fsyncs the WAL root. If a directory fsync fails, the write fails, and the writer removes the new `.ndjson` file and fsyncs the directory again. If the removal or that second fsync fails, the writer reports the file as left visible. Compaction can then merge it, and a power loss can bring back a removal that was not synced, so an HTTP sender that retries the batch duplicates its rows. Each producer handles the failure on its existing path:
+The marker protocol assumes that an existing WAL file holds rows that are not yet in Parquet. That holds only if every acknowledged WAL file is durable. The WAL writer therefore acknowledges a write only after the WAL directory fsync succeeds. For an HTTP request, one directory fsync covers every file linked into that environment. The first write into an environment also fsyncs the WAL root.
 
-- HTTP ingest answers a redacted HTTP 500.
+If a directory fsync fails, the writer rejects every group that sync covered and withdraws every linked `.ndjson` file, continuing even if an earlier removal fails. If at least one removal succeeds, the writer fsyncs the directory again. Each file whose removal and second fsync both succeed is `NotPublished`. Each file whose removal fails, or every linked file when the second fsync fails or is skipped because every removal failed, is left visible. Compaction can merge a file left visible, and a power loss can bring back a removal that was not synced, so an HTTP sender that retries the request can duplicate those rows. Each producer handles the failure on its existing path:
+
+- HTTP ingest publishes any acknowledged groups from other environments and answers a redacted HTTP 500.
 - Syslog discards the group and counts it.
 - Self-telemetry keeps the batch for retry. If the writer reported the file as left visible, telemetry releases the batch instead, because compaction can still merge that file.
 
 The writer also never replaces an existing WAL file. It publishes with a hard link, which fails when the name exists, so a name that a file or a pending marker already holds gets a fresh one.
+
+A crash during staging can leave `.tmp` files in the WAL environment directories. At boot, before hydration and before any producer starts, trawld removes the files in WAL environment directories whose names match the writer's own staging pattern (`{service}_{unix_millis}_{4 lowercase hex}.tmp`) and logs `wal_staging_swept` with `removed` and `failed` counts. Other files, including publication-marker staging files and `.merged` files, stay untouched.
 
 [Ingest and publication](/architecture/data-flow/#wal-writer) describes the WAL writer.
 
