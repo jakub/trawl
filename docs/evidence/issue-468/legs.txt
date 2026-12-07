@@ -1,4 +1,4 @@
-# #468 build legs at ea7e85fe4f864308a54791218ff40fb5d67e77ee (the tree this file is committed on top of)
+# #468 build legs at d9b716b131f14c538de8ce2a2caae62b745e5431 (the tree this file is committed on top of)
 rustc 1.98.0 (88d9e12ae 2026-08-18)
 clippy 0.1.98 (88d9e12ae1 2026-08-18)
 # cargo output filter: ^(warning|error)|-->|Finished|exit:
@@ -6,25 +6,25 @@ clippy 0.1.98 (88d9e12ae1 2026-08-18)
 === $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets --no-default-features -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.07s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.66s
 exit: 0
 
 === $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.84s
 exit: 0
 
 === $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --lib --bins --no-default-features -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.70s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.98s
 exit: 0
 
 === $ RUSTFLAGS="-D warnings" cargo clippy --workspace --lib --bins --no-default-features --features trawl-cli/clipboard
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.65s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.97s
 exit: 0
 
 === $ git grep -nE 'expect\(clippy::allow_attributes|^\s*clippy::allow_attributes,?$'  (single-line and multi-line forms)
@@ -158,7 +158,7 @@ crates/trawl-server/src/owner_only.rs:453:#[allow(
 crates/trawl-server/src/tls.rs:853:            #[allow(
 crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254:#[allow(dead_code)]
 
-=== outer allow inventory, multi-line aware (perl, whole-file): #[allow( / #[cfg_attr(..allow( / #[<newline> allow( (inner #![ attributes are listed under too_many_lines)
+=== outer allow inventory, multi-line aware (perl, whole-file): #[allow( / #[cfg_attr(..allow( / #[<newline> allow( (inner #![ attributes are listed in the next section)
 crates/trawl-engine/src/scratch.rs:654: #[allow( clippy::cast_possible_truncation,
 crates/trawl-engine/src/scratch.rs:741: #[allow( clippy::cast_sign_loss, clippy::unn
 crates/trawl-engine/src/scratch.rs:1188: #[allow( clippy::cast_sign_loss, cli
@@ -166,6 +166,36 @@ crates/trawl-server/src/layout_guard.rs:158: #[allow(clippy::all)] mod tests { f
 crates/trawl-server/src/owner_only.rs:453: #[allow( clippy::cast_possible_truncation, reason =
 crates/trawl-server/src/tls.rs:853: #[allow( clippy::useless_conversion,
 crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_code)] mod pg_tests { fn u() { wal_writer()
+
+=== inner allow/expect inventory: git grep -nE '^\s*#!\[(cfg_attr\(.*)?(allow|expect)\(' (multi-line attributes show their first line)
+crates/trawl-engine/tests/duckdb_probe.rs:9:#![allow(
+crates/trawl-engine/tests/regex_cost.rs:155:#![allow(
+crates/trawl-engine/tests/result_parquet.rs:8:#![allow(
+crates/trawl-server/tests/admission_stall.rs:23:#![allow(
+crates/trawl-server/tests/capacity_metrics.rs:12:#![allow(
+crates/trawl-server/tests/catalog_surface.rs:7:#![allow(
+crates/trawl-server/tests/common/mod.rs:11:#![allow(
+crates/trawl-server/tests/common/mod.rs:15:#![allow(
+crates/trawl-server/tests/gc_pins.rs:9:#![allow(
+crates/trawl-server/tests/hot_query.rs:5:#![allow(
+crates/trawl-server/tests/http_api.rs:7:#![allow(
+crates/trawl-server/tests/ingest_repair_logging.rs:11:#![allow(
+crates/trawl-server/tests/investigations_api.rs:16:#![allow(
+crates/trawl-server/tests/investigations_attach.rs:11:#![allow(
+crates/trawl-server/tests/live_chunk_calibration.rs:7:#![expect(
+crates/trawl-server/tests/live_chunk_calibration.rs:11:#![expect(
+crates/trawl-server/tests/live_chunk_calibration.rs:15:#![expect(
+crates/trawl-server/tests/publication_consistency.rs:7:#![allow(
+crates/trawl-server/tests/query_resources.rs:13:#![allow(
+crates/trawl-server/tests/repin.rs:5:#![allow(
+crates/trawl-server/tests/request_limit/routes.rs:19:#![allow(
+crates/trawl-server/tests/request_limit/support.rs:8:#![allow(
+crates/trawl-server/tests/results_abort.rs:20:#![allow(
+crates/trawl-server/tests/results_capture.rs:16:#![allow(
+crates/trawl-server/tests/results_lifecycle.rs:10:#![allow(
+crates/trawl-server/tests/startup_pg.rs:8:#![allow(
+crates/trawl-server/tests/timestamp_repair.rs:7:#![allow(
+crates/trawl-server/tests/trawld_doctor/storage.rs:7:#![allow(
 
 # note: matches in layout_guard.rs and tests/ingest_preview_touches_nothing.rs are inside string literals; context follows
 --- crates/trawl-server/src/layout_guard.rs:158 context
@@ -352,7 +382,7 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "families() and reported() are tables of independent named regex templates"
       1 reason = "exact below 2^53 µs, 285 years"
       1 reason = "evidence_budget_exceeded"
-      1 reason = "every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix; the other long tests are one scenario each"
+      1 reason = "every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix, export_outcomes_are_recorded_once walks each outcome per export format, and the other long tests are one scenario each"
       1 reason = "every f64 cast to usize is a ratio of non-negative durations, or a quantile in [0, 1] times a count"
       1 reason = "every_column_type_is_stored_exactly_and_reads_back is one scenario whose 13-column fixture is written inline"
       1 reason = "event and sample counts cast to f64 are far below 2^52, so the rates and ranks start from exact counts"
