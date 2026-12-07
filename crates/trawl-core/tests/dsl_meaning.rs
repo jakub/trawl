@@ -490,7 +490,7 @@ fn refused_at(dsl: &str, part: &str, fragment: &'static str) -> (String, Want) {
     (dsl.to_string(), err(fragment, start..start + part.len()))
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_155, clippy::too_many_lines)]
 fn pattern_rows() -> Vec<(String, Want)> {
     let over = "a".repeat(1025);
     let quoted_over = format!("\"{over}\"");

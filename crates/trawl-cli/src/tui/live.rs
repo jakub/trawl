@@ -19,7 +19,7 @@ impl App {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[expect(trawl_probe_25, clippy::too_many_lines)]
     pub(crate) fn start_live_stream(&mut self) {
         let query = self.active_tab().editor.text().trim().to_owned();
 

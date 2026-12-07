@@ -153,7 +153,7 @@ mod tests {
     fn count_value_reads_a_counter_as_the_json_round_trip_did() {
         assert_eq!(count_value(0), EvalValue::Int(0));
         assert_eq!(count_value(7), EvalValue::Int(7));
-        #[allow(clippy::cast_sign_loss)]
+        #[expect(trawl_probe_143, clippy::cast_sign_loss)]
         let max = i64::MAX as u64;
         assert_eq!(count_value(max), EvalValue::Int(i64::MAX));
         assert_eq!(count_value(max + 1), EvalValue::UInt(max + 1));

@@ -1424,7 +1424,7 @@ fn decode_frame<T: serde::de::DeserializeOwned>(
 
 /// reqwest reports every failure collecting a body as a decode error, a
 /// stall past the request's deadline included.
-#[allow(clippy::needless_pass_by_value)] // the error is consumed on the timeout path
+#[expect(trawl_probe_104, clippy::needless_pass_by_value)] // the error is consumed on the timeout path
 fn body_read_error(e: reqwest::Error, request_id: Option<String>) -> ClientError {
     if e.is_timeout() {
         body_timeout(e, request_id)
@@ -1750,7 +1750,7 @@ fn normalize_base_url(url: String) -> String {
     }
 }
 
-#[allow(clippy::needless_pass_by_value)] // used as `.map_err(sanitize_reqwest_error)`
+#[expect(trawl_probe_105, clippy::needless_pass_by_value)] // used as `.map_err(sanitize_reqwest_error)`
 fn sanitize_reqwest_error(e: reqwest::Error) -> ClientError {
     let (kind, message) = if e.is_connect() && rejected_certificate(&e) {
         let origin = e.url().map_or_else(String::new, |url| {
@@ -1804,7 +1804,7 @@ const UPLOAD_CUT_OFF: &str = "the server closed the connection before the upload
 /// sanitizer only at sites that send a body, and a reset after a complete
 /// upload reads the same, which is why the message says the size "may" be
 /// the cause.
-#[allow(clippy::needless_pass_by_value)] // used as `.map_err(sanitize_upload_error)`
+#[expect(trawl_probe_106, clippy::needless_pass_by_value)] // used as `.map_err(sanitize_upload_error)`
 fn sanitize_upload_error(e: reqwest::Error) -> ClientError {
     if !e.is_timeout() && !e.is_connect() && connection_cut(&e) {
         return ClientError::Network(NetworkError::new(NetworkKind::UploadCutOff, UPLOAD_CUT_OFF));

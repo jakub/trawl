@@ -158,7 +158,7 @@ fn render_search_bar(
     frame.render_widget(paragraph, area);
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_73, clippy::too_many_lines)]
 fn render_table(
     app: &App,
     frame: &mut Frame<'_>,
@@ -591,7 +591,7 @@ fn render_placeholder(app: &App, frame: &mut Frame<'_>, area: Rect) {
         Line::from(Span::styled(label("Server", &server_version), dim)),
     ];
 
-    #[allow(clippy::cast_possible_truncation)] // content is always 9 lines
+    #[expect(trawl_probe_74, clippy::cast_possible_truncation)] // content is always 9 lines
     let content_height = content.len() as u16;
     let top_pad = (inner.height.saturating_sub(content_height)) / 2;
     let mut lines: Vec<Line<'_>> = (0..top_pad).map(|_| Line::from("")).collect();
@@ -605,7 +605,7 @@ fn render_placeholder(app: &App, frame: &mut Frame<'_>, area: Rect) {
 /// editor's current draft. Spans are UTF-8 byte offsets; a span that cannot
 /// index `query` shows the message and hint without an excerpt, and a span
 /// is never clamped.
-#[allow(clippy::too_many_arguments)]
+#[expect(trawl_probe_75, clippy::too_many_arguments)]
 fn render_error_display(
     app: &App,
     frame: &mut Frame<'_>,
@@ -713,7 +713,7 @@ pub fn is_bar_chartable(result: &trawl_engine::value::QueryResult) -> bool {
     has_string && has_numeric
 }
 
-#[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
+#[expect(trawl_probe_76, clippy::cast_precision_loss, clippy::too_many_lines)]
 fn render_line_chart(
     app: &App,
     frame: &mut Frame<'_>,
@@ -902,7 +902,7 @@ fn format_axis_value(v: f64) -> String {
     } else if v >= 1_000.0 {
         format!("{:.1}K", v / 1_000.0)
     } else if (v - v.floor()).abs() < f64::EPSILON {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(trawl_probe_77, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let i = v as u64;
         format!("{i}")
     } else {
@@ -910,7 +910,7 @@ fn format_axis_value(v: f64) -> String {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(trawl_probe_78, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn render_bar_chart(
     app: &App,
     frame: &mut Frame<'_>,
@@ -1131,7 +1131,7 @@ fn render_sparkline(
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(trawl_probe_79, clippy::cast_possible_truncation)]
 fn render_series_label(
     frame: &mut Frame<'_>,
     theme: &Theme,
@@ -1212,7 +1212,7 @@ fn stacked_labels(series: &[ChartSeries], inner_width: u16) -> Option<(Vec<Strin
     Some((labels, u16::try_from(label_w).ok()?))
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(trawl_probe_80, clippy::cast_possible_truncation)]
 fn render_stacked_sparklines(
     app: &App,
     frame: &mut Frame<'_>,
@@ -1406,7 +1406,7 @@ fn compute_column_widths(
                 }
             }
 
-            #[allow(clippy::cast_possible_truncation)]
+            #[expect(trawl_probe_81, clippy::cast_possible_truncation)]
             let width = max_width.clamp(MIN_COL, cap) as u16;
             width
         })

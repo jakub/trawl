@@ -287,7 +287,7 @@ pub struct PageRead {
 }
 
 /// For `skip_serializing_if`, which passes the field by reference.
-#[allow(clippy::trivially_copy_pass_by_ref)]
+#[expect(trawl_probe_172, clippy::trivially_copy_pass_by_ref)]
 fn is_zero(n: &u64) -> bool {
     *n == 0
 }

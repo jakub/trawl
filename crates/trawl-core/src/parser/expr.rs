@@ -60,7 +60,7 @@ fn nested<'src, T: 'src>(
     })
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_137, clippy::too_many_lines)]
 pub(crate) fn expr<'src>()
 -> impl Parser<'src, ParserInput<'src>, Spanned<Expr>, ParserExtra<'src>> + Clone {
     recursive(|expr| {

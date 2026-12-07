@@ -105,7 +105,7 @@ impl App {
                 format!(" {label} ")
             };
 
-            #[allow(clippy::cast_possible_truncation)]
+            #[expect(trawl_probe_17, clippy::cast_possible_truncation)]
             let span_width = unicode_display_width(&label_text) as u16;
 
             if click_x >= x && click_x < x + span_width {
@@ -200,7 +200,7 @@ impl App {
             }
             MainTab::Schema => {
                 // Only clicks in the left tree half (55% of panel width) should select.
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(trawl_probe_18, clippy::cast_possible_truncation)]
                 let tree_width = (u32::from(area.width) * 55 / 100) as u16;
                 if col >= area.x + tree_width {
                     return;
@@ -341,7 +341,7 @@ fn apply_scroll_delta(current: usize, delta: i32, max: usize) -> usize {
     if delta < 0 {
         current.saturating_sub(delta.unsigned_abs() as usize)
     } else {
-        #[allow(clippy::cast_sign_loss)] // delta is positive here
+        #[expect(trawl_probe_19, clippy::cast_sign_loss)] // delta is positive here
         (current + delta as usize).min(max)
     }
 }

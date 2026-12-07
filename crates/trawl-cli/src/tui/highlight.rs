@@ -101,7 +101,7 @@ impl<'a> Highlighter<'a> {
 
     /// Display only, never correctness: nothing may consult it for what a
     /// query means (ADR-0014 ruling 5).
-    #[allow(clippy::too_many_lines)]
+    #[expect(trawl_probe_24, clippy::too_many_lines)]
     fn tokenize(text: &str) -> Vec<(TokenType, std::string::String)> {
         let mut tokens = Vec::new();
         let mut chars = text.chars().peekable();

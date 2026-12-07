@@ -203,7 +203,7 @@ fn flatten_tree<'a>(schema: &'a SchemaBrowser, theme: &Theme) -> Vec<TreeNode<'a
                     } else if pct_100 == 0 {
                         Some(("< 1%".to_owned(), theme.status_error))
                     } else {
-                        #[allow(clippy::cast_possible_truncation)]
+                        #[expect(trawl_probe_56, clippy::cast_possible_truncation)]
                         let pct = pct_100.min(100) as u8;
                         let color = if pct >= 80 {
                             theme.status_success
@@ -255,7 +255,7 @@ fn type_color(data_type: &str, theme: &Theme) -> Color {
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_57, clippy::too_many_lines)]
 fn render_schema_tree(schema: &SchemaBrowser, theme: &Theme, frame: &mut Frame<'_>, area: Rect) {
     let nodes = flatten_tree(schema, theme);
     let selected = schema.selected;
@@ -272,7 +272,7 @@ fn render_schema_tree(schema: &SchemaBrowser, theme: &Theme, frame: &mut Frame<'
     }
 
     let total = nodes.len();
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_58, clippy::cast_possible_truncation)]
     let visible_height = area.height as usize;
     let needs_scrollbar = total > visible_height;
 
@@ -446,7 +446,7 @@ fn render_history_list(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Re
             .add_modifier(Modifier::BOLD),
     );
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_59, clippy::cast_possible_truncation)]
     let visible_height = area.height as usize;
     let offset = compute_center_offset(selected, visible_height, total);
     let mut state = ListState::default().with_offset(offset);
@@ -568,7 +568,7 @@ fn format_schedule_window(
     Some(parts.join(", "))
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_60, clippy::too_many_lines)]
 fn render_saved_panel(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect) {
     let Some(ref saved) = app.saved_cache else {
         let paragraph =
@@ -599,7 +599,7 @@ fn render_saved_list(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect
         return;
     };
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_61, clippy::cast_possible_truncation)]
     let max_width = area.width as usize;
     let items: Vec<ListItem<'_>> = saved
         .queries
@@ -650,7 +650,7 @@ fn render_saved_list(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect
     };
     let list = List::new(items).highlight_style(highlight);
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_62, clippy::cast_possible_truncation)]
     let visible_height = area.height as usize;
     let offset = compute_center_offset(selected, visible_height, total);
     let mut state = ListState::default().with_offset(offset);
@@ -673,7 +673,7 @@ fn render_saved_list(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_63, clippy::too_many_lines)]
 fn render_saved_detail(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect) {
     let area = Rect {
         x: area.x + 1,
@@ -705,7 +705,7 @@ fn run_budget(sched: &trawl_api::ScheduleResponse) -> String {
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_64, clippy::too_many_lines)]
 fn render_saved_detail_inner(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect) {
     let Some(ref saved) = app.saved_cache else {
         return;
@@ -728,7 +728,7 @@ fn render_saved_detail_inner(app: &App, theme: &Theme, frame: &mut Frame<'_>, ar
             .add_modifier(Modifier::BOLD),
     )));
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_65, clippy::cast_possible_truncation)]
     let sep_width = area.width.min(40) as usize;
     lines.push(Line::from(Span::styled(
         "\u{2500}".repeat(sep_width),
@@ -829,7 +829,7 @@ fn render_saved_detail_inner(app: &App, theme: &Theme, frame: &mut Frame<'_>, ar
     )));
 
     let header_height = header_lines + 1;
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_66, clippy::cast_possible_truncation)]
     let header_h = (header_height as u16).min(area.height);
     let [header_area, list_area] =
         Layout::vertical([Constraint::Length(header_h), Constraint::Min(1)]).areas(area);
@@ -904,7 +904,7 @@ fn render_saved_detail_inner(app: &App, theme: &Theme, frame: &mut Frame<'_>, ar
             .add_modifier(Modifier::BOLD),
     );
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_67, clippy::cast_possible_truncation)]
     let visible_height = list_area.height as usize;
     let offset = compute_center_offset(detail.run_selected, visible_height, run_total);
     let mut state = ListState::default().with_offset(offset);
@@ -927,7 +927,7 @@ fn render_saved_detail_inner(app: &App, theme: &Theme, frame: &mut Frame<'_>, ar
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_68, clippy::too_many_lines)]
 fn render_saved_run_results(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect) {
     let Some(ref detail) = app.panel.saved_detail else {
         return;
@@ -961,7 +961,7 @@ fn render_saved_run_results(app: &App, theme: &Theme, frame: &mut Frame<'_>, are
     )));
 
     // After the title: the header, the separator and the footer.
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_69, clippy::cast_possible_truncation)]
     let visible_rows = (area.height as usize).saturating_sub(lines.len() + 3);
     let total_rows = result.rows.len();
     let start = detail.result_scroll.min(total_rows);
@@ -983,7 +983,7 @@ fn render_saved_run_results(app: &App, theme: &Theme, frame: &mut Frame<'_>, are
         .collect();
     lines.push(Line::from(header_spans));
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_70, clippy::cast_possible_truncation)]
     let sep_width = area.width as usize;
     lines.push(Line::from(Span::styled(
         "\u{2500}".repeat(sep_width),

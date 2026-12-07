@@ -296,7 +296,7 @@ struct AckArgs {
 /// and [`RepinArgs::flags`] is the one place the command line turns into the
 /// bundle [`schema::run_repin`] takes.
 #[derive(clap::Args)]
-#[allow(clippy::struct_excessive_bools)]
+#[expect(trawl_probe_11, clippy::struct_excessive_bools)]
 struct RepinArgs {
     /// Field name (folded to the catalog's ASCII-lowercase spelling).
     field: String,
@@ -812,7 +812,7 @@ fn warn_if_insecure(cfg: &config::Config, stderr: &mut impl Write) -> io::Result
 /// Connection resolution mirrors `query`, not `validate`: only
 /// `fields --data` has a serverless fallback, so everywhere else a
 /// resolution failure must surface as itself.
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_12, clippy::too_many_lines)]
 async fn run_schema(
     cmd: SchemaSubcommand,
     conn: impl Fn() -> Result<cli::ConnectionParams, CliError>,

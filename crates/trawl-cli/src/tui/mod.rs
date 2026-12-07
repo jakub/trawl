@@ -129,7 +129,7 @@ pub struct App {
     query_tx: mpsc::UnboundedSender<QueryResult>,
     mutation_rx: mpsc::UnboundedReceiver<MutationResult>,
     mutation_tx: mpsc::UnboundedSender<MutationResult>,
-    #[allow(dead_code)]
+    #[expect(trawl_probe_26, dead_code)]
     pub sample_values_cache: std::collections::HashMap<(String, Option<String>), Vec<String>>,
     driver_rx: Option<mpsc::UnboundedReceiver<DriverCommand>>,
     driver_socket_path: Option<PathBuf>,
@@ -571,7 +571,7 @@ impl App {
                 tab.column_config = Some(ColumnConfig::init(&response.result.columns));
                 tab.result = Some(response);
                 tab.live_capped = query_result.capped;
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(trawl_probe_27, clippy::cast_possible_truncation)]
                 let duration_ms = query_result.duration.as_millis() as u64;
                 tab.status = TabStatus::Success { duration_ms };
                 tab.scroll_offset = 0;
@@ -598,7 +598,7 @@ impl App {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[expect(trawl_probe_28, clippy::too_many_lines)]
     pub fn handle_key(&mut self, key: event::KeyEvent) {
         if self.popup.is_some() {
             self.handle_popup_key(key);
@@ -754,7 +754,7 @@ fn apply_whoami_result(app: &mut App, whoami_result: Result<WhoAmIResponse, Clie
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_29, clippy::too_many_lines)]
 pub async fn run(
     config: &Config,
     display_zone: DisplayZone,
@@ -2157,7 +2157,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[allow(clippy::too_many_lines)]
+    #[expect(trawl_probe_30, clippy::too_many_lines)]
     async fn terminal_loaded_query_keeps_raw_text() {
         use ratatui::Terminal;
         use ratatui::backend::TestBackend;

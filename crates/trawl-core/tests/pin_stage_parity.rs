@@ -295,7 +295,7 @@ fn compare_form_coverage_in_both_pipeline_lanes() {
 
     // (pin, dsl comparison, op+literal for form resolution, event value —
     // a wire shape whose ndjson inference is the pin's physical type)
-    #[allow(clippy::type_complexity)]
+    #[expect(trawl_probe_162, clippy::type_complexity)]
     let cells: &[(
         CanonicalType,
         &str,

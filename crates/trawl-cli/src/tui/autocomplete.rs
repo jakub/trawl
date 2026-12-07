@@ -10,7 +10,7 @@ use trawl_core::parser::suggest::{KNOWN_FUNCTIONS, KNOWN_PIPE_STAGES, quote_dsl_
 #[derive(Debug, Clone)]
 pub struct SchemaField {
     pub name: String,
-    #[allow(dead_code)]
+    #[expect(trawl_probe_15, dead_code)]
     pub is_numeric: bool,
 }
 

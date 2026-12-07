@@ -99,7 +99,7 @@ pub fn render(app: &App, frame: &mut Frame<'_>, scroll: usize) {
     let max_scroll = help_text.len().saturating_sub(1);
     let clamped_scroll = scroll.min(max_scroll);
 
-    #[allow(clippy::cast_possible_truncation)] // scroll offset bounded by content length
+    #[expect(trawl_probe_46, clippy::cast_possible_truncation)] // scroll offset bounded by content length
     let paragraph = Paragraph::new(help_text)
         .block(block)
         .alignment(Alignment::Left)

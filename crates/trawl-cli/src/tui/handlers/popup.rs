@@ -8,7 +8,7 @@ use super::super::state::Popup;
 use super::super::{App, MutationResult};
 
 impl App {
-    #[allow(clippy::too_many_lines)]
+    #[expect(trawl_probe_21, clippy::too_many_lines)]
     pub(crate) fn handle_popup_key(&mut self, key: event::KeyEvent) {
         if let Some(Popup::Help { ref mut scroll }) = self.popup {
             match (key.modifiers, key.code) {

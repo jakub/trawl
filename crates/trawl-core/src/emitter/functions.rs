@@ -240,7 +240,7 @@ fn string_literal(arg: &Expr) -> Option<&str> {
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(trawl_probe_116, clippy::too_many_lines)]
 pub(crate) fn translate_function(
     name: &str,
     args: &[String],

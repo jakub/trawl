@@ -567,7 +567,7 @@ fn theirs_printed(result: &CallToolResult) -> Vec<u64> {
 }
 
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // one session's writes, each step asserted in order
+#[expect(trawl_probe_173, clippy::too_many_lines)] // one session's writes, each step asserted in order
 async fn overwrites_print_unseen_activity_once() {
     let header = |seq: u64, status: InvestigationStatus| Investigation {
         status,

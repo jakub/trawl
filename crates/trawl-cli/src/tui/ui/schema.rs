@@ -157,7 +157,7 @@ fn render_common_header_detail(
     frame.render_widget(p, area);
 }
 
-#[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
+#[expect(trawl_probe_83, clippy::too_many_lines, clippy::cast_precision_loss)]
 fn render_service_detail(
     schema: &SchemaBrowser,
     service_name: &str,
@@ -185,13 +185,13 @@ fn render_service_detail(
     let bytes_str = format_bytes(svc.total_bytes);
 
     let days = svc.daily_event_counts.len().max(1);
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(trawl_probe_84, clippy::cast_precision_loss)]
     let daily_rate = svc.total_events as f64 / days as f64;
     let hourly_rate = daily_rate / 24.0;
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(trawl_probe_85, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let daily_rate_u = daily_rate.max(0.0) as u64;
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(trawl_probe_86, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let hourly_rate_u = hourly_rate.max(0.0) as u64;
 
     let mut lines = vec![
@@ -297,7 +297,7 @@ fn render_service_detail(
         let target = chart_width.saturating_mul(2).max(1);
         let display_data = resample(&data, target);
 
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_87, clippy::cast_precision_loss)]
         let points: Vec<(f64, f64)> = display_data
             .iter()
             .enumerate()
@@ -460,7 +460,7 @@ fn format_non_null_pct(non_null: u64, total: u64) -> String {
     if non_null == 0 {
         return "0%".to_owned();
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(trawl_probe_88, clippy::cast_precision_loss)]
     let pct = (non_null as f64 / total as f64) * 100.0;
     if pct < 0.1 {
         format!("< 0.1% ({})", format_count(non_null))
@@ -475,15 +475,15 @@ fn format_bytes(bytes: u64) -> String {
     const GB: u64 = 1024 * 1024 * 1024;
 
     if bytes >= GB {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_89, clippy::cast_precision_loss)]
         let val = bytes as f64 / GB as f64;
         format!("{val:.1} GB")
     } else if bytes >= MB {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_90, clippy::cast_precision_loss)]
         let val = bytes as f64 / MB as f64;
         format!("{val:.1} MB")
     } else if bytes >= KB {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_91, clippy::cast_precision_loss)]
         let val = bytes as f64 / KB as f64;
         format!("{val:.1} KB")
     } else {
@@ -493,15 +493,15 @@ fn format_bytes(bytes: u64) -> String {
 
 fn format_count(count: u64) -> String {
     if count >= 1_000_000_000 {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_92, clippy::cast_precision_loss)]
         let val = count as f64 / 1_000_000_000.0;
         format!("{val:.1}B")
     } else if count >= 1_000_000 {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_93, clippy::cast_precision_loss)]
         let val = count as f64 / 1_000_000.0;
         format!("{val:.1}M")
     } else if count >= 1_000 {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_94, clippy::cast_precision_loss)]
         let val = count as f64 / 1_000.0;
         format!("{val:.1}K")
     } else {
@@ -521,20 +521,20 @@ fn resample(data: &[u64], target_len: usize) -> Vec<u64> {
     let mut out = Vec::with_capacity(target_len);
 
     for i in 0..target_len {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_95, clippy::cast_precision_loss)]
         let src_pos = if target_len == 1 {
             0.0
         } else {
             (i as f64) * ((src_len - 1) as f64) / ((target_len - 1) as f64)
         };
 
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(trawl_probe_96, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let lo = (src_pos as usize).min(src_len - 1);
         let hi = (lo + 1).min(src_len - 1);
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(trawl_probe_97, clippy::cast_precision_loss)]
         let frac = src_pos - lo as f64;
 
-        #[allow(
+        #[expect(trawl_probe_98,
             clippy::cast_precision_loss,
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss

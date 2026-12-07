@@ -249,7 +249,7 @@ fn render_event_detail(app: &App, frame: &mut Frame<'_>, row_index: usize, scrol
     let max_scroll = lines.len().saturating_sub(1);
     let clamped_scroll = scroll.min(max_scroll);
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_71, clippy::cast_possible_truncation)]
     let paragraph = Paragraph::new(lines)
         .block(block)
         .wrap(ratatui::widgets::Wrap { trim: false })
@@ -407,7 +407,7 @@ fn render_set_schedule(frame: &mut Frame<'_>, theme: &Theme, form: &ScheduleForm
         ScheduleField::Window => (&form.window, 1),
         ScheduleField::Lag => (&form.lag, 2),
     };
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(trawl_probe_72, clippy::cast_possible_truncation)]
     let cursor_x = area.x + 1 + 10 + editor.cursor.1 as u16;
     let cursor_y = area.y + 3 + row_index; // border + name + blank
     // saturating: a terminal narrow enough to give the popup zero width would

@@ -1694,7 +1694,7 @@ impl WelfordState {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(trawl_probe_145, clippy::cast_precision_loss)]
     fn update(&mut self, x: f64) {
         self.count += 1;
         let delta = x - self.mean;
@@ -1703,7 +1703,7 @@ impl WelfordState {
         self.m2 += delta * delta2;
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(trawl_probe_146, clippy::cast_precision_loss)]
     fn stddev(&self) -> Option<f64> {
         if self.count < 2 {
             None
@@ -2023,7 +2023,7 @@ fn snapshot_stats(
     rows
 }
 
-#[allow(clippy::cast_possible_wrap)]
+#[expect(trawl_probe_147, clippy::cast_possible_wrap)]
 fn snapshot_timechart(
     accumulators: &[CompiledAcc],
     group_by: &[String],
@@ -2059,7 +2059,7 @@ fn snapshot_timechart(
     rows
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(trawl_probe_148, clippy::cast_possible_truncation)]
 fn snapshot_frequency(
     counters: &HashMap<GroupKey, HashMap<Option<String>, u64>>,
     field: &str,
@@ -2101,7 +2101,7 @@ fn make_group_key(group_by: &[String], event: &Row) -> GroupKey {
 /// `extract kv`. The wire string is read by the same RFC 3339 parse
 /// ingest accepted it with, so a leap second such as
 /// `2016-12-31T23:59:60Z` buckets here too.
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_wrap)]
+#[expect(trawl_probe_149, clippy::cast_precision_loss, clippy::cast_possible_wrap)]
 fn event_time_bucket(event: &Row, span_secs: u64, ctx: &EvalContext) -> i64 {
     // The exact `_time` key, not `bind_event_key` as the rest of this
     // lane uses: ingest folds every name to lowercase and the pipeline
@@ -2122,7 +2122,7 @@ fn event_time_bucket(event: &Row, span_secs: u64, ctx: &EvalContext) -> i64 {
 ///
 /// Numbers only, never a numeric-looking string: widening it would make
 /// `sum(x)` start counting text the SQL lane does not.
-#[allow(clippy::cast_precision_loss)]
+#[expect(trawl_probe_150, clippy::cast_precision_loss)]
 fn extract_f64(event: &Row, field: &str) -> Option<f64> {
     event_value(event, field).and_then(|v| match v {
         EvalValue::Int(n) => Some(*n as f64),
@@ -2256,7 +2256,7 @@ fn feed_acc_f64_vec(acc: &CompiledAcc, values: &mut Vec<f64>, event: &Row, cappe
 /// A computed double is stored as one, non-finite included: nulling a
 /// value JSON cannot spell is a wire concern the wire door owns
 /// ([`row::to_json`]). An empty accumulator is NULL.
-#[allow(clippy::cast_precision_loss)]
+#[expect(trawl_probe_151, clippy::cast_precision_loss)]
 fn snapshot_acc(state: &AccState) -> EvalValue {
     match state {
         AccState::Count(n) => row::count_value(*n),
@@ -2308,7 +2308,7 @@ fn snapshot_median(values: &[f64]) -> EvalValue {
     }
 }
 
-#[allow(
+#[expect(trawl_probe_152,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss

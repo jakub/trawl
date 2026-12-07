@@ -18,7 +18,7 @@
 
 // The whole module builds HTML by mapping snippet emitters over slices;
 // the fold+write! shape clippy prefers buries the templates in plumbing.
-#![allow(clippy::format_collect)]
+#![expect(trawl_probe_175, clippy::format_collect)]
 
 use std::fmt::Write as _;
 use std::fs;

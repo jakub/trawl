@@ -207,7 +207,7 @@ struct Civil {
 }
 
 impl Civil {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(trawl_probe_8, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn new(micros: i64, offset: FixedOffset) -> Self {
         let offset_minutes = (offset.local_minus_utc() + 30).div_euclid(60);
         let local = i128::from(micros) + i128::from(offset_minutes) * 60 * MICROS_PER_SEC;
@@ -249,7 +249,7 @@ impl Civil {
 
 /// Days since 1970-01-01 to a proleptic Gregorian (year, month, day), by
 /// Howard Hinnant's `civil_from_days`.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(trawl_probe_9, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
