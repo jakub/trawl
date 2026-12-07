@@ -201,7 +201,7 @@ pub(crate) fn compare_values(
             } else if let Some(ev) = extract_f64(event_val) {
                 #[expect(
                     clippy::cast_precision_loss,
-                    reason = "mirrors DuckDB's BIGINT → DOUBLE promotion against a DOUBLE event value"
+                    reason = "mirrors DuckDB's BIGINT → DOUBLE promotion"
                 )]
                 Some(apply_f64(ev, *fv as f64, op))
             } else {

@@ -15,11 +15,11 @@
 )]
 #![allow(
     clippy::unused_async_trait_impl,
-    reason = "the Fake implements the async `Backend` trait over fixtures and awaits nothing"
+    reason = "the async `Backend` trait fixes the signature of Fake methods that await nothing"
 )]
 #![allow(
     clippy::unused_self,
-    reason = "`Fake::answer` is called as a method from every `Backend` impl"
+    reason = "the Fake's `Backend` methods call `answer` as a method"
 )]
 
 use std::collections::HashMap;

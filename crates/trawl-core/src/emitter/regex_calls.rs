@@ -138,7 +138,7 @@ fn fold(name: &str) -> String {
 
 #[expect(
     clippy::too_many_lines,
-    reason = "one branch per SQL token class the scanner recognizes"
+    reason = "one character-scanning loop over the SQL text"
 )]
 fn tokenize(sql: &str) -> Vec<Tok> {
     let chars: Vec<char> = sql.chars().collect();

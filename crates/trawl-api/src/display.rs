@@ -126,7 +126,7 @@ pub fn downsample(values: &[u64], target_width: usize) -> Vec<u64> {
     for i in 0..target_width {
         #[expect(
             clippy::cast_possible_truncation,
-            reason = "the product is at most values.len()"
+            reason = "the product is at most values.len() up to float rounding"
         )]
         #[expect(clippy::cast_sign_loss, reason = "both factors are non-negative")]
         let start = (i as f64 * bucket_size_f) as usize;

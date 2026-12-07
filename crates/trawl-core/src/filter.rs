@@ -606,12 +606,12 @@ fn parse_epoch_i64(val: i64) -> Option<chrono::DateTime<chrono::Utc>> {
 
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "secs takes the whole seconds and nanos the fraction, below 1e9"
+    reason = "saturates for |val| >= 2^63; nanos is below 1e9 otherwise"
 )]
 #[expect(clippy::cast_sign_loss, reason = "nanos takes .abs() before the cast")]
 #[expect(
     clippy::cast_precision_loss,
-    reason = "secs as f64 only subtracts the whole seconds back out of val"
+    reason = "secs as f64 is subtracted from val to compute nanos"
 )]
 fn parse_epoch_f64(val: f64) -> Option<chrono::DateTime<chrono::Utc>> {
     let secs = val as i64;

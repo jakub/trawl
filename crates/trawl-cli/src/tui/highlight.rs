@@ -103,7 +103,7 @@ impl<'a> Highlighter<'a> {
     /// query means (ADR-0014 ruling 5).
     #[expect(
         clippy::too_many_lines,
-        reason = "one scanning branch per DSL TokenType"
+        reason = "one character-scanning loop over the DSL text"
     )]
     fn tokenize(text: &str) -> Vec<(TokenType, std::string::String)> {
         let mut tokens = Vec::new();

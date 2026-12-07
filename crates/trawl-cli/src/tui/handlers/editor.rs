@@ -68,10 +68,7 @@ impl App {
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one match arm per editor key binding"
-    )]
+    #[expect(clippy::too_many_lines, reason = "dispatches every editor key binding")]
     pub(crate) fn handle_editor_key(&mut self, key: event::KeyEvent) {
         tracing::debug!(
             "editor key: modifiers={:?}, code={:?}",

@@ -401,7 +401,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::too_many_lines, reason = "one row per case")]
     fn health_answers_judge_status_and_body() {
         use HealthStatus::{Degraded, Ok as Healthy, Unavailable};
         use Reported::{Error, Ok, Refusing, RestartBacklog, RollupPending, Unknown};

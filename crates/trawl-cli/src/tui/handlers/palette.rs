@@ -15,7 +15,7 @@ use super::super::ui;
 impl App {
     #[expect(
         clippy::too_many_lines,
-        reason = "one match arm per command palette key binding"
+        reason = "dispatches every command palette key binding"
     )]
     pub(crate) fn handle_command_palette_key(&mut self, key: event::KeyEvent) {
         match (key.modifiers, key.code) {

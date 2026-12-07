@@ -133,10 +133,7 @@ fn render_body(snapshot: &DashboardSnapshot, frame: &mut Frame<'_>, area: Rect) 
     render_queries(snapshot, frame, row5_area);
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "the ratio only fills a gauge bar"
-)]
+#[expect(clippy::cast_precision_loss, reason = "the ratio only feeds a Gauge")]
 fn render_executor_pool(snapshot: &DashboardSnapshot, frame: &mut Frame<'_>, area: Rect) {
     let block = panel_block(" EXECUTOR POOL ");
 

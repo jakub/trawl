@@ -201,7 +201,7 @@ fn render_service_detail(
 
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the rate is at most total_events, a u64"
+        reason = "only shown through format_count; the cast saturates past u64::MAX"
     )]
     #[expect(
         clippy::cast_sign_loss,
@@ -489,7 +489,7 @@ fn format_non_null_pct(non_null: u64, total: u64) -> String {
     }
     #[expect(
         clippy::cast_precision_loss,
-        reason = "shown as a percentage rounded to one decimal place"
+        reason = "pct only feeds the displayed percentage text"
     )]
     let pct = (non_null as f64 / total as f64) * 100.0;
     if pct < 0.1 {
@@ -601,7 +601,7 @@ fn resample(data: &[u64], target_len: usize) -> Vec<u64> {
         )]
         #[expect(
             clippy::cast_possible_truncation,
-            reason = "the blend lies between data[lo] and data[hi], both u64"
+            reason = "a blend of two u64 samples; the cast saturates past u64::MAX"
         )]
         #[expect(
             clippy::cast_sign_loss,

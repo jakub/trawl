@@ -410,7 +410,7 @@ fn render_set_schedule(frame: &mut Frame<'_>, theme: &Theme, form: &ScheduleForm
         ScheduleField::Window => (&form.window, 1),
         ScheduleField::Lag => (&form.lag, 2),
     };
-    #[expect(clippy::cast_possible_truncation, reason = "x is clamped to the popup")]
+    #[expect(clippy::cast_possible_truncation, reason = "ratatui positions are u16")]
     let cursor_x = area.x + 1 + 10 + editor.cursor.1 as u16;
     let cursor_y = area.y + 3 + row_index; // border + name + blank
     // saturating: a terminal narrow enough to give the popup zero width would

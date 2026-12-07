@@ -733,7 +733,7 @@ fn eval_unary(op: UnaryOp, operand: EvalValue) -> EvalValue {
             EvalValue::Int(n) => n.checked_neg().map_or(EvalValue::Null, EvalValue::Int),
             #[expect(
                 clippy::cast_precision_loss,
-                reason = "u64 has no signed type to negate in, so a negated UInt is a Float"
+                reason = "EvalValue has no signed type wider than i64, so a negated UInt is a Float"
             )]
             EvalValue::UInt(n) => EvalValue::Float(-(n as f64)),
             EvalValue::Float(n) => EvalValue::Float(-n),
@@ -749,7 +749,7 @@ fn eval_unary(op: UnaryOp, operand: EvalValue) -> EvalValue {
 /// can detect un-implemented scalars.
 #[expect(
     clippy::too_many_lines,
-    reason = "one match arm per scalar function name"
+    reason = "one match over the scalar function names"
 )]
 fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<EvalValue> {
     let v = match name {
