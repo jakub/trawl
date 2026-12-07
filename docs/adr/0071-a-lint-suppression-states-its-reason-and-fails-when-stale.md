@@ -1,12 +1,12 @@
 # A lint suppression states its reason and fails when stale
 
-status: accepted (2026-12-06).
+status: accepted (2026-12-06); amended (2026-12-07): both lints are `deny`, because `#[allow(warnings)]` silences a `warn` lint, see the Amendment.
 
 On 2026-12-06, trawl had about 540 lint suppressions (`#[allow(...)]` and `#[cfg_attr(..., allow(...))]`) without a reason. A clippy run with every outer `allow` changed to `expect` reported 102 of them as unfulfilled: the lint no longer fired, so the suppression did nothing. Nothing reports such a suppression, so it stays and hides the lint from the next change that trips it. This ADR sets one rule for every suppression in the workspace.
 
 ## Decision
 
-**Every suppression carries `reason = "..."`, and the default form is `#[expect]`.** The workspace sets `clippy::allow_attributes_without_reason` and `clippy::allow_attributes` to `warn`. `trawl-crashdump` does not inherit `[workspace.lints]`, so its own `[lints.clippy]` table sets both lints too. The level is `warn`, like the rest of the pedantic set, because CI and lefthook already run clippy with `-D warnings`. `#[expect]` raises rustc's `unfulfilled_lint_expectations` when the lint it suppresses stops firing, so a stale suppression fails the build that stopped needing it. `unfulfilled_lint_expectations` stays at rustc's default level. The release script builds macOS and aarch64 without `-D warnings`, and a `deny` there would fail a tag build on a platform that no clippy leg checks.
+**Every suppression carries `reason = "..."`, and the default form is `#[expect]`.** The workspace sets `clippy::allow_attributes_without_reason` and `clippy::allow_attributes` to `warn`. `trawl-crashdump` does not inherit `[workspace.lints]`, so its own `[lints.clippy]` table sets both lints too. The level is `warn`, like the rest of the pedantic set, because CI and lefthook already run clippy with `-D warnings`. *(Amended 2026-12-07: both lints are `deny`. See the amendment of that date.)* `#[expect]` raises rustc's `unfulfilled_lint_expectations` when the lint it suppresses stops firing, so a stale suppression fails the build that stopped needing it. `unfulfilled_lint_expectations` stays at rustc's default level. The release script builds macOS and aarch64 without `-D warnings`, and a `deny` there would fail a tag build on a platform that no clippy leg checks.
 
 **A suppression takes the narrowest form that every build can check.**
 
@@ -27,4 +27,18 @@ Forms 3 and 4 cannot report that they went stale. Each one is a reviewed excepti
 
 - **A reason only, without `allow_attributes`.** Every suppression would explain itself, but none would report that it went stale. That meets half the goal.
 - **`allow` `clippy::too_many_lines` in the whole workspace.** This removes the most repetitive reasons, but a new long production function would then arrive with no prompt for review.
-- **`deny` instead of `warn`.** No gate gets stricter, because every gate already passes `-D warnings`. Local runs without that flag would stop at the first crate.
+- **`deny` instead of `warn`.** No gate gets stricter, because every gate already passes `-D warnings`. Local runs without that flag would stop at the first crate. *(Adopted 2026-12-07: a gate does get stricter. See the amendment.)*
+
+## Amendment (2026-12-07): both lints are `deny`
+
+The 2026-12-06 decision assumed `-D warnings` makes `warn` and `deny` equal. It does not. `#[allow(warnings)]` allows every lint at the `warn` level, and the two lints are checked inside the scope of the attribute that trips them. So a bare `#[allow(warnings)]` silenced both lints on itself and on everything under it, and `-D warnings` never saw a warning to promote. A probe crate on 1.98.0 showed:
+
+| Level | Bare `#[allow(warnings)]` | `#[allow(warnings, reason = "...")]` | Stacked escape (`#[expect(clippy::allow_attributes, reason)]` over a reasoned `allow`) |
+| - | - | - | - |
+| `warn` | silent | silent | compiles |
+| `deny` | both lints fire | `allow_attributes` fires | compiles |
+| `forbid` | both lints fire | `allow_attributes` fires | E0453, the `expect` conflicts with `forbid` |
+
+**The rule.** `clippy::allow_attributes` and `clippy::allow_attributes_without_reason` are `deny` in `[workspace.lints.clippy]` and in `trawl-crashdump`'s own table. A local run without `-D warnings` now stops at the first crate with a bare `allow`, which is the intent. `forbid` is not used, because it rejects the stacked escape that the OS-width casts need.
+
+An inner `#![allow(warnings, reason = "...")]` still passes, because `allow_attributes` does not check inner attributes. Like every inner allow, it is a reviewed exception.
