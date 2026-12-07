@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
-use std::sync::Barrier;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant, SystemTime};
 
 use clap::Parser;
 use trawl_server::ingest::wal::WalWriter;
@@ -16,7 +17,7 @@ struct Args {
     #[arg(long, default_value_t = 200)]
     requests: usize,
     #[arg(long, default_value_t = 100)]
-    events: usize,
+    events_per_group: usize,
     #[arg(long, default_value_t = 5)]
     warmup: usize,
     #[arg(long, default_value_t = 3)]
@@ -42,53 +43,139 @@ fn group_body(service: &str, events: usize) -> Vec<u8> {
     body
 }
 
-fn run_mode(wal_dir: &Path, args: &Args, batch: bool) -> Vec<Duration> {
+/// Why a writer stopped before its last request.
+enum Stop {
+    /// Another writer failed, so this one stopped without an error of its own.
+    Peer,
+    Failed(String),
+}
+
+/// Holds every writer until all of them finished warming up, and lets
+/// them all go at once when one of them fails instead.
+struct StartGate {
+    arrived: Mutex<usize>,
+    released: Condvar,
+    writers: usize,
+    failed: AtomicBool,
+}
+
+impl StartGate {
+    fn arrive(&self) -> Result<(), Stop> {
+        let mut arrived = self.arrived.lock().expect("start gate lock");
+        *arrived += 1;
+        self.released.notify_all();
+        let arrived = self
+            .released
+            .wait_while(arrived, |arrived| {
+                *arrived < self.writers && !self.failed.load(Ordering::Acquire)
+            })
+            .expect("start gate lock");
+        drop(arrived);
+        self.check()
+    }
+
+    fn fail(&self) {
+        self.failed.store(true, Ordering::Release);
+        let _arrived = self.arrived.lock().expect("start gate lock");
+        self.released.notify_all();
+    }
+
+    fn check(&self) -> Result<(), Stop> {
+        if self.failed.load(Ordering::Acquire) {
+            Err(Stop::Peer)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn run_mode(wal_dir: &Path, args: &Args, batch: bool) -> Result<Vec<Duration>, String> {
     let writer = WalWriter::new(wal_dir.to_path_buf());
-    writer.ensure_dir().expect("create the WAL root");
+    writer
+        .ensure_dir()
+        .map_err(|e| format!("create the WAL root {}: {e}", wal_dir.display()))?;
     let bodies: Vec<(String, Vec<u8>)> = (0..args.services)
         .map(|n| {
             let service = format!("svc{n:02}");
-            let body = group_body(&service, args.events);
+            let body = group_body(&service, args.events_per_group);
             (service, body)
         })
         .collect();
-    let start = Barrier::new(args.writers);
-    let mut all = Vec::new();
-    std::thread::scope(|scope| {
+    let gate = StartGate {
+        arrived: Mutex::new(0),
+        released: Condvar::new(),
+        writers: args.writers,
+        failed: AtomicBool::new(false),
+    };
+    let groups: Vec<(&str, &str, &[u8])> = bodies
+        .iter()
+        .map(|(service, body)| ("prod", service.as_str(), body.as_slice()))
+        .collect();
+    let request = || -> Result<Duration, Stop> {
+        let began = Instant::now();
+        if batch {
+            for outcome in writer.write_batch(&groups) {
+                outcome.map_err(|e| Stop::Failed(format!("batch write: {e}")))?;
+            }
+        } else {
+            for &(env, service, body) in &groups {
+                writer
+                    .write(env, service, body)
+                    .map_err(|e| Stop::Failed(format!("serial write: {e}")))?;
+            }
+        }
+        Ok(began.elapsed())
+    };
+    let writer_run = || -> Result<Vec<Duration>, Stop> {
+        for _ in 0..args.warmup {
+            gate.check()?;
+            request()?;
+        }
+        gate.arrive()?;
+        (0..args.requests)
+            .map(|_| {
+                gate.check()?;
+                request()
+            })
+            .collect()
+    };
+    let results: Vec<Result<Vec<Duration>, Stop>> = std::thread::scope(|scope| {
         let handles: Vec<_> = (0..args.writers)
             .map(|_| {
                 scope.spawn(|| {
-                    let groups: Vec<(&str, &str, &[u8])> = bodies
-                        .iter()
-                        .map(|(service, body)| ("prod", service.as_str(), body.as_slice()))
-                        .collect();
-                    let request = || {
-                        let began = Instant::now();
-                        if batch {
-                            for outcome in writer.write_batch(&groups) {
-                                outcome.expect("batch write");
-                            }
-                        } else {
-                            for &(env, service, body) in &groups {
-                                writer.write(env, service, body).expect("serial write");
-                            }
-                        }
-                        began.elapsed()
-                    };
-                    for _ in 0..args.warmup {
-                        request();
+                    let result = writer_run();
+                    if result.is_err() {
+                        gate.fail();
                     }
-                    start.wait();
-                    (0..args.requests).map(|_| request()).collect::<Vec<_>>()
+                    result
                 })
             })
             .collect();
-        for handle in handles {
-            all.extend(handle.join().expect("writer thread"));
-        }
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err(Stop::Failed("a writer thread panicked".to_owned())))
+            })
+            .collect()
     });
+    let mut all = Vec::new();
+    let mut first_error = None;
+    for result in results {
+        match result {
+            Ok(times) => all.extend(times),
+            Err(Stop::Peer) => {}
+            Err(Stop::Failed(e)) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    if let Some(e) = first_error {
+        return Err(e);
+    }
     all.sort();
-    all
+    Ok(all)
 }
 
 fn percentile(sorted: &[Duration], p: f64) -> f64 {
@@ -131,8 +218,19 @@ fn summary(times: &mut [Duration]) -> String {
 }
 
 fn main() {
-    let args = Args::parse();
-    std::fs::create_dir_all(&args.dir).expect("create --dir");
+    if let Err(e) = run(&Args::parse()) {
+        eprintln!("wal_bench: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn run(args: &Args) -> Result<(), String> {
+    std::fs::create_dir_all(&args.dir)
+        .map_err(|e| format!("create --dir {}: {e}", args.dir.display()))?;
+    let started = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_err(|e| format!("read the clock: {e}"))?
+        .as_nanos();
     let mut serial_all = Vec::new();
     let mut batch_all = Vec::new();
     for round in 1..=args.rounds {
@@ -142,12 +240,21 @@ fn main() {
             [("batch", true), ("serial", false)]
         };
         for (label, batch) in order {
-            let wal_dir = args
-                .dir
-                .join(format!("wal-r{round}-{label}-{}", std::process::id()));
-            let mut times = run_mode(&wal_dir, &args, batch);
+            let wal_dir = args.dir.join(format!(
+                "wal-{started}-{}-r{round}-{label}",
+                std::process::id()
+            ));
+            std::fs::create_dir(&wal_dir)
+                .map_err(|e| format!("create the run directory {}: {e}", wal_dir.display()))?;
+            let mut times = run_mode(&wal_dir, args, batch).map_err(|e| {
+                format!(
+                    "round {round} {label}: {e}; its files stay in {}",
+                    wal_dir.display()
+                )
+            })?;
             let files = count_files(&wal_dir);
-            std::fs::remove_dir_all(&wal_dir).expect("remove the run's WAL files");
+            std::fs::remove_dir_all(&wal_dir)
+                .map_err(|e| format!("remove the run directory {}: {e}", wal_dir.display()))?;
             println!(
                 "round={round} mode={label} services={} files={files} {}",
                 args.services,
@@ -162,13 +269,14 @@ fn main() {
     }
     for (label, times) in [("serial", &mut serial_all), ("batch", &mut batch_all)] {
         println!(
-            "mode={label} services={} writers={} events={} rounds={} warmup={} {}",
+            "mode={label} services={} writers={} events_per_group={} rounds={} warmup={} {}",
             args.services,
             args.writers,
-            args.events,
+            args.events_per_group,
             args.rounds,
             args.warmup,
             summary(times),
         );
     }
+    Ok(())
 }

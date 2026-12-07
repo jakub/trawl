@@ -37,10 +37,10 @@ echo "load1:      $(load1) at start, waited ${waited}s for quiet"
 echo "requests:   $requests per writer per run, $warmup unrecorded warm-up, $rounds rounds with alternating mode order"
 echo
 
-one=$("$bench" --dir "$dir" --services 1 --writers 4 --requests "$requests" --events 100 --warmup "$warmup" --rounds "$rounds")
+one=$("$bench" --dir "$dir" --services 1 --writers 4 --requests "$requests" --events-per-group 100 --warmup "$warmup" --rounds "$rounds")
 echo "$one"
 echo
-twelve=$("$bench" --dir "$dir" --services 12 --writers 4 --requests "$requests" --events 100 --warmup "$warmup" --rounds "$rounds")
+twelve=$("$bench" --dir "$dir" --services 12 --writers 4 --requests "$requests" --events-per-group 100 --warmup "$warmup" --rounds "$rounds")
 echo "$twelve"
 echo
 
