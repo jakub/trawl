@@ -259,7 +259,7 @@ async fn validate_database(url: &str, expected_database: &str) -> Result<()> {
 async fn validate_database_inner(url: &str, expected_database: &str) -> Result<()> {
     #[expect(
         clippy::disallowed_methods,
-        reason = "A short-lived, single-connection validation pool that closes before returning (ADR-0021 ruling 3)"
+        reason = "this validation function owns a one-connection pool scoped to the call, and awaits its close on the success path (ADR-0021 ruling 3)"
     )]
     let pool = PgPoolOptions::new()
         .max_connections(1)
@@ -292,7 +292,7 @@ async fn validate_database_inner(url: &str, expected_database: &str) -> Result<(
 async fn validate_extensions(url: &str, database: &str, required: &[&str]) -> Result<()> {
     #[expect(
         clippy::disallowed_methods,
-        reason = "A short-lived, single-connection validation pool that closes before returning (ADR-0021 ruling 3)"
+        reason = "this validation function owns a one-connection pool scoped to the call, and awaits its close on the success path (ADR-0021 ruling 3)"
     )]
     let pool = PgPoolOptions::new()
         .max_connections(1)
@@ -334,7 +334,7 @@ async fn validate_docker_capabilities(url: &str) -> Result<()> {
 async fn validate_docker_capabilities_inner(url: &str) -> Result<()> {
     #[expect(
         clippy::disallowed_methods,
-        reason = "A short-lived, single-connection validation pool that closes before returning (ADR-0021 ruling 3)"
+        reason = "this validation function owns a one-connection pool scoped to the call, and awaits its close on the success path (ADR-0021 ruling 3)"
     )]
     let pool = PgPoolOptions::new()
         .max_connections(1)

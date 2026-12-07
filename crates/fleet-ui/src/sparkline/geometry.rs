@@ -16,7 +16,7 @@ pub fn spark_path(data: &[u64], w: f64, h: f64) -> Option<SparkPath> {
 
     #[expect(
         clippy::cast_precision_loss,
-        reason = "a sample value scales into an SVG coordinate rounded to two decimals, which is coarser than the f64 precision lost past 2^53"
+        reason = "the path is a visual approximation: counts past 2^53 round to the nearest f64 before scaling into an SVG coordinate"
     )]
     let max = data.iter().copied().max().unwrap_or(0).max(1) as f64;
     #[expect(
@@ -36,7 +36,7 @@ pub fn spark_path(data: &[u64], w: f64, h: f64) -> Option<SparkPath> {
             let x = (i as f64 / last_idx) * w;
             #[expect(
                 clippy::cast_precision_loss,
-                reason = "a sample value scales into an SVG coordinate rounded to two decimals, which is coarser than the f64 precision lost past 2^53"
+                reason = "the path is a visual approximation: counts past 2^53 round to the nearest f64 before scaling into an SVG coordinate"
             )]
             let y = h - (*v as f64 / max) * (h - 2.0) - 1.0;
             format!("{x:.2},{y:.2}")
