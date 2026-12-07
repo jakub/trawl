@@ -78,6 +78,22 @@ pub async fn prepare_corpus(state: &AppState, config: &Config) -> Result<(), Str
 
     let wal_dir = config.wal_dir();
     let report = tokio::task::spawn_blocking(move || {
+        let (removed, failed) = remove_staging_leftovers(&wal_dir);
+        if failed == 0 {
+            tracing::info!(
+                event_type = "wal_staging_swept",
+                removed,
+                failed,
+                "boot removed WAL staging leftovers"
+            );
+        } else {
+            tracing::warn!(
+                event_type = "wal_staging_swept",
+                removed,
+                failed,
+                "boot removed WAL staging leftovers, and some paths could not be listed or removed"
+            );
+        }
         crate::ingest::hydration::hydrate_at_boot(&wal_dir, &hot, SystemTime::now())
     })
     .await
@@ -85,6 +101,83 @@ pub async fn prepare_corpus(state: &AppState, config: &Config) -> Result<(), Str
     .map_err(|e| format!("boot hydration failed: {e}"))?;
     gate.finish_hydration(report.overhang)
         .map_err(|e| format!("boot hydration: {e}"))
+}
+
+/// Remove the staging files the WAL writer itself names, from every env
+/// directory, and return how many were removed and how many could not be.
+/// A listing that fails, of the WAL root, an env directory or one entry,
+/// counts as one that could not be: the sweep did not look there.
+///
+/// A file goes only if it is a regular file named `{wal name stem}.tmp`.
+/// Marker staging files, `.merged` files, directories, symlinks and every
+/// other name stay.
+fn remove_staging_leftovers(wal_dir: &Path) -> (u64, u64) {
+    let (mut removed, mut failed) = (0, 0);
+    let mut sweep_failed = |path: &Path, error: &dyn std::fmt::Display| {
+        failed += 1;
+        tracing::debug!(
+            event_type = "wal_staging_sweep_failed",
+            path = %path.display(),
+            error = %error,
+            "WAL staging sweep could not list or remove a path at boot"
+        );
+    };
+    let mut skipped_env_entries = 0;
+    let envs = match crate::env_dirs::try_list_env_dirs_observed(wal_dir, || {
+        skipped_env_entries += 1;
+    }) {
+        Ok(envs) => envs,
+        Err(e) => {
+            sweep_failed(wal_dir, &e);
+            Vec::new()
+        }
+    };
+    for _ in 0..skipped_env_entries {
+        sweep_failed(wal_dir, &"an entry of the WAL root could not be read");
+    }
+    for (_, dir) in envs {
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                sweep_failed(&dir, &e);
+                continue;
+            }
+        };
+        for entry in entries {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(e) => {
+                    sweep_failed(&dir, &e);
+                    continue;
+                }
+            };
+            match entry.file_type() {
+                Ok(t) if t.is_file() => {}
+                Ok(_) => continue,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    sweep_failed(&entry.path(), &e);
+                    continue;
+                }
+            }
+            let name = entry.file_name();
+            let is_staging = name
+                .to_str()
+                .and_then(|n| n.strip_suffix(".tmp"))
+                .is_some_and(|stem| {
+                    crate::ingest::wal::WalName::parse(&format!("{stem}.ndjson")).is_some()
+                });
+            if !is_staging {
+                continue;
+            }
+            match std::fs::remove_file(entry.path()) {
+                Ok(()) => removed += 1,
+                Err(e) => sweep_failed(&entry.path(), &e),
+            }
+        }
+    }
+    (removed, failed)
 }
 
 /// Record `interrupted` on every step a process that ended left running,
@@ -169,7 +262,7 @@ fn count_wal_files(wal_dir: &Path) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::count_wal_files;
+    use super::{count_wal_files, remove_staging_leftovers};
 
     #[test]
     fn counts_ndjson_in_env_directories_only() {
@@ -194,5 +287,84 @@ mod tests {
             std::fs::write(path, body).unwrap();
         }
         assert_eq!(count_wal_files(wal), 3);
+    }
+
+    #[test]
+    fn boot_removes_only_writer_staging_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let wal = tmp.path();
+        assert_eq!(remove_staging_leftovers(&wal.join("missing")), (0, 0));
+
+        let removed = [
+            "prod/api_1_0001.tmp",
+            "prod/web_2_00ab.tmp",
+            "lab/my_svc_3_ffff.tmp",
+        ];
+        let kept_files = [
+            "prod/api_4_0004.ndjson.tmp",
+            "prod/api_5_0005.ndjson.merged",
+            "prod/.publish-api.json.next.123",
+            "prod/svc.tmp",
+            "prod/api_6_0006.ndjson",
+            "loose_7_0007.tmp",
+            "Not An Env/api_8_0008.tmp",
+            "prod/nested/api_9_0009.tmp",
+        ];
+        for rel in removed.iter().chain(&kept_files) {
+            let path = wal.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
+        }
+        let dir_like = wal.join("prod/api_10_000a.tmp");
+        std::fs::create_dir(&dir_like).unwrap();
+        std::fs::write(dir_like.join("inner"), "x").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(
+                wal.join("prod/api_6_0006.ndjson"),
+                wal.join("prod/api_11_000b.tmp"),
+            )
+            .unwrap();
+        }
+
+        assert_eq!(remove_staging_leftovers(wal), (3, 0));
+        for rel in removed {
+            assert!(!wal.join(rel).exists(), "{rel} should be gone");
+        }
+        for rel in kept_files {
+            assert!(wal.join(rel).exists(), "{rel} should stay");
+        }
+        assert!(dir_like.join("inner").exists());
+        #[cfg(unix)]
+        assert!(wal.join("prod/api_11_000b.tmp").symlink_metadata().is_ok());
+
+        assert_eq!(remove_staging_leftovers(wal), (0, 0));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_sweep_that_cannot_list_a_directory_reports_it_failed() {
+        use std::os::unix::fs::PermissionsExt;
+
+        crate::ingest::hydration::enforce_mode_bits_on_this_thread();
+        let tmp = tempfile::tempdir().unwrap();
+        let wal = tmp.path().join("wal");
+        std::fs::write(&wal, "not a directory").unwrap();
+        assert_eq!(remove_staging_leftovers(&wal), (0, 1), "the root is a file");
+        std::fs::remove_file(&wal).unwrap();
+
+        for rel in ["prod/api_1_0001.tmp", "lab/api_2_0002.tmp"] {
+            let path = wal.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
+        }
+        let lab = wal.join("lab");
+        std::fs::set_permissions(&lab, std::fs::Permissions::from_mode(0o000)).unwrap();
+        assert!(std::fs::read_dir(&lab).is_err());
+        let swept = remove_staging_leftovers(&wal);
+        std::fs::set_permissions(&lab, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(swept, (1, 1), "prod is swept, lab could not be listed");
+        assert!(!wal.join("prod/api_1_0001.tmp").exists());
+        assert!(lab.join("api_2_0002.tmp").exists());
     }
 }

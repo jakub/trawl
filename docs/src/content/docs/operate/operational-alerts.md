@@ -361,10 +361,11 @@ sender may retry; this is not confirmed permanent loss. Malformed input,
 producer policy rejections, and field-conformance outcomes are excluded.
 
 1. Read daemon WAL errors and the sender's response, retry, and buffer state.
-2. A request with any failed group answers a redacted HTTP 500. Groups that
-   did write in the same request are still accepted and published, so a
-   retry of the whole request duplicates them. A failed three-event group
-   increments this metric by three.
+2. A request with any failed group answers a redacted HTTP 500. A failed
+   environment directory fsync rejects every group of that environment in
+   the request together. Groups that did write in the same request are
+   still accepted and published, so a retry of the whole request duplicates
+   them. A failed three-event group increments this metric by three.
 3. Correct the storage problem and reconcile accepted siblings before a
    controlled retry. Preserve sender copies and any temporary WAL bytes.
 
@@ -500,36 +501,52 @@ failure alerts; never subtract attempt counts from event counts.
 
 `TrawlWalDurabilityDegraded` observes
 `trawl_wal_durability_failures_total{operation="parent_directory_sync"}`, in
-failed operations. `WalWriter::write` failed to sync a WAL directory: the
-environment directory after the writer linked a new file into it, or the WAL
-root before the first write into an environment. A write is acknowledged only
-after that sync, so the write is rejected. Before it returns the error, the
-writer removes the new file and syncs the directory again. A file that it
-cannot remove durably stays in the WAL, as steps 2 and 3 describe.
-Each lane then follows its own failure path:
+failed directory syncs. The WAL writer failed to sync a WAL directory: the
+environment directory after it linked one or more files into it, or the WAL
+root or one of its ancestors before any file was linked, at boot or before the
+first write into an environment. A write is acknowledged only after that sync,
+so every group covered by the failed sync is rejected. Before
+it returns the error, the writer withdraws every linked file and, if at least
+one removal succeeds, syncs the directory again. The counter increments for
+every failed directory sync, so one incident can add 2 when both the initial
+sync and the withdrawal sync fail. Any file that cannot be removed durably is
+left visible in the WAL, as steps 2 and 3 describe. Each producer then follows
+its own failure path:
 
-- HTTP ingest answers a redacted 500 and counts the failed group under
+- HTTP ingest answers a redacted 500 after it publishes any acknowledged
+  groups from other environments, and counts each failed group under
   `TrawlHttpPersistenceRejection`. The sender retries.
 - Syslog discards the group and counts it under `TrawlSyslogWalDiscard`.
 - Telemetry counts the attempt under `TrawlTelemetryWalWriteFailure`. It
   retains the batch for retry, unless the removal failed or was not durable.
 
 1. Find `wal_dir_fsync_failed` and its `cause_kind`, the kind of the
-   filesystem error. The `withdrawn` field says whether the new file was
-   removed. The error text is at DEBUG only. See
+   filesystem error. For an environment directory, read `linked_files`, the
+   count of linked files covered by the failed sync, and `withdrawn_files`,
+   the count of files removed. An event for the WAL root or an ancestor comes
+   before any link and carries neither count; steps 2 and 3 do not apply to
+   it. The error text is at DEBUG only. See
    [read the error text of a failure](/operate/health/#read-the-error-text-of-a-failure).
-2. If `withdrawn` is `false`, `withdraw_cause_kind` names the kind of the removal error. The
-   file stays in the WAL, and compaction merges it, although the write was
-   rejected. A sender that retries that batch duplicates it. Telemetry does
-   not retry such a batch.
-3. If `withdrawn` is `true`, read `withdrawal_durable`. The writer syncs the
-   directory again after it removes the file. `true` means that the removal
-   is durable. `false` means that the second sync failed too, and
-   `withdrawal_sync_cause_kind` names its kind. The file is gone now, but a
-   power loss before the next successful sync of that directory can restore
-   it. The next boot then hydrates it, and compaction merges a batch whose
-   write was rejected. Telemetry does not retry such a batch either. That
-   second failure increments the counter again.
+2. If `withdrawn_files` is less than `linked_files`, that many removals
+   failed. It does not mean that the files are present: a removal that finds
+   the file already gone also counts as failed. For HTTP ingest, read
+   `left_visible` and `withdraw_cause_kind` on each affected group's
+   `wal_write_failed` event. For syslog, read them on
+   `pipeline_wal_write_failed`. Telemetry emits neither event: the error
+   text of a failed telemetry write, which includes the removal error, appears
+   only in the stderr report, at most one line a minute. These fields show which files may remain and the removal
+   error kind. Compaction can merge a file that remains even though its write
+   was rejected. A sender that retries the request duplicates its rows.
+   Telemetry does not retry such a batch.
+3. If `withdrawn_files` is greater than `0`, read `withdrawal_durable`. The
+   writer syncs the directory again after it removes the files. `true` means that
+   the removals are durable. `false` means that the second sync failed too,
+   and `withdrawal_sync_cause_kind` names its error kind. The removed files
+   are gone now, but a power loss before the next successful sync of that
+   directory can restore them. The next boot then hydrates them, and
+   compaction merges groups whose writes were rejected. Telemetry does not
+   retry such a batch either. That second sync failure increments
+   `trawl_wal_durability_failures_total` a second time.
 4. Inspect filesystem and storage health, and address the reported sync
    failure.
 

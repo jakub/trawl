@@ -963,3 +963,78 @@ async fn wal_failure_counts_only_acknowledged_groups() {
         ],
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stage_failure_is_logged_in_the_request_span() {
+    sinks();
+    let server = common::setup().await;
+    let (token, _) = mint(&server, "stage-sender").await;
+    let mut state = server.state.clone();
+    state.ingest.envs = Arc::from(vec!["prod".to_owned(), "locked".to_owned()]);
+    let wal = state.ingest.wal_writer.clone().expect("ingest is enabled");
+    std::fs::remove_file(wal.write("prod", "warm", b"{}\n").unwrap()).unwrap();
+    // `locked` is a regular file, so every staging file below it fails to
+    // be created, whatever the uid.
+    std::fs::write(wal.dir().join("locked"), b"").unwrap();
+    // Four stagers, each holding one group until all four have started: at
+    // least one failed group is staged off the request's thread.
+    wal.stage_barrier_for_test(4);
+    let app = server.router_over(state, |_| {});
+
+    let events: Vec<Value> = [
+        ("locked", "rl-stage-a"),
+        ("prod", "rl-stage-b"),
+        ("locked", "rl-stage-c"),
+        ("prod", "rl-stage-d"),
+    ]
+    .into_iter()
+    .map(|(env, service)| {
+        let mut event = addressed(service);
+        event["env"] = json!(env);
+        event
+    })
+    .collect();
+    let mut request = Request::post("/api/v1/ingest")
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", "application/x-ndjson")
+        .body(Body::from(ndjson(&events)))
+        .unwrap();
+    request
+        .extensions_mut()
+        .insert(std::net::SocketAddr::from(([127, 0, 0, 1], 40_303)));
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let request_id = response.headers()["x-request-id"]
+        .to_str()
+        .unwrap()
+        .to_owned();
+
+    let (failed, _) = lines_of(&request_id, "wal_write_failed");
+    let mut services: Vec<_> = failed
+        .iter()
+        .inspect(|line| {
+            assert_eq!(level(line), "WARN", "{line}");
+            assert_eq!(
+                field(line, "batch_env").as_deref(),
+                Some("locked"),
+                "{line}"
+            );
+            assert_eq!(
+                field(line, "cause_kind").as_deref(),
+                Some("io_other"),
+                "{line}"
+            );
+        })
+        .map(|line| field(line, "batch_service").unwrap())
+        .collect();
+    services.sort_unstable();
+    assert_eq!(services, ["rl-stage-a", "rl-stage-c"], "{failed:#?}");
+    let unattributed: Vec<String> = stdout_lines()
+        .into_iter()
+        .filter(|line| field(line, "event_type").as_deref() == Some("wal_write_failed"))
+        .filter(|line| field(line, "request_id").is_none())
+        .collect();
+    assert!(unattributed.is_empty(), "{unattributed:#?}");
+    let (line, record) = one_line(&request_id, COMPLETE, "INFO");
+    assert_fields(&line, &record, &[("accepted", "2"), ("services", "2")]);
+}

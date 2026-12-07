@@ -178,6 +178,27 @@ async fn boot_hydration_counts_planted_wal_once_and_publishes_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn boot_removes_writer_staging_leftovers() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = seed_data_root(dir.path());
+    let env_dir = dir.path().join("wal/prod");
+    std::fs::create_dir_all(&env_dir).unwrap();
+    let staging = env_dir.join(format!("{SERVICE}_1700000000000_0001.tmp"));
+    let foreign = env_dir.join("notes.tmp");
+    std::fs::write(&staging, b"{\"half\":").unwrap();
+    std::fs::write(&foreign, b"kept").unwrap();
+
+    let server = setup_observing_boot(dir.path(), data, None, &mut |_| {}).await;
+
+    assert!(!staging.exists(), "the writer's staging leftover is gone");
+    assert!(foreign.exists(), "a name the writer never makes stays");
+    assert_eq!(
+        server.state.query.hot_buffer.clone().unwrap().event_count(),
+        0
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn boot_hydration_above_the_caps_leaves_overhang() {
     let dir = tempfile::tempdir().unwrap();
     let data = seed_data_root(dir.path());

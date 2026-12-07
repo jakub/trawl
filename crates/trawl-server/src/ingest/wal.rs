@@ -5,13 +5,14 @@
 //! Write-ahead log for crash-safe event ingestion.
 //!
 //! Ingest writes one WAL file per `(env, service)` batch; compaction later
-//! converts those files to parquet. [`WalWriter::write`] carries the
+//! converts those files to parquet. [`WalWriter::write_batch`] carries the
 //! durability sequence and the reason for each step.
 
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::time::SystemTime;
 
 use parking_lot::Mutex;
@@ -20,8 +21,21 @@ use super::publication_marker;
 use crate::error::CauseKind;
 
 /// How many names one write tries before it gives up. Every fresh name
-/// carries a new random nonce; the bound keeps a write from looping.
+/// carries the next nonce; the bound keeps a write from looping.
 const MAX_NAME_ATTEMPTS: usize = 8;
+
+/// Helper threads one batch may use to stage its groups, besides the
+/// calling thread.
+const HELPERS_PER_REQUEST: usize = 15;
+
+/// Staging helper threads the process may run at once, across batches.
+const HELPERS_PER_PROCESS: usize = 64;
+
+static HELPER_BUDGET: HelperBudget = HelperBudget::new(HELPERS_PER_PROCESS);
+
+/// The nonce of the next generated WAL name. Names repeat only when 65536
+/// of them share one millisecond.
+static NEXT_NONCE: AtomicU16 = AtomicU16::new(0);
 
 /// A WAL write that was not acknowledged.
 ///
@@ -93,7 +107,8 @@ pub struct WalName {
     pub service: String,
     /// Milliseconds since the Unix epoch when the writer named the file.
     pub millis: u64,
-    /// Random, so writes within one millisecond get distinct names.
+    /// Drawn from a process-wide counter, so writes within one millisecond
+    /// get distinct names.
     pub nonce: u16,
 }
 
@@ -116,6 +131,10 @@ impl WalName {
 
     pub fn file_name(&self) -> String {
         format!("{}.ndjson", self.stem())
+    }
+
+    fn tmp_file_name(&self) -> String {
+        format!("{}.tmp", self.stem())
     }
 
     fn stem(&self) -> String {
@@ -141,6 +160,315 @@ pub(crate) fn encode_line(
 /// A directory's `(device, inode)`, which tells a recreated directory apart
 /// from the one whose entry was synced.
 type DirIdentity = (u64, u64);
+
+type Outcome = Result<PathBuf, WalWriteError>;
+
+/// The groups of one env in a batch, in request order.
+#[derive(Debug)]
+struct EnvBatch<'a> {
+    env: &'a str,
+    dir: PathBuf,
+    groups: Vec<usize>,
+}
+
+/// Staging helper slots shared by every batch in the process. Taking slots
+/// never waits: a batch that finds none stages on its own thread.
+#[derive(Debug)]
+struct HelperBudget {
+    free: AtomicUsize,
+    #[cfg(test)]
+    capacity: usize,
+}
+
+impl HelperBudget {
+    const fn new(slots: usize) -> Self {
+        Self {
+            free: AtomicUsize::new(slots),
+            #[cfg(test)]
+            capacity: slots,
+        }
+    }
+
+    /// Take up to `wanted` free slots, possibly none.
+    fn take(&self, wanted: usize) -> HelperSlots<'_> {
+        let count = self
+            .free
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |free| {
+                (free > 0).then(|| free - free.min(wanted))
+            })
+            .map_or(0, |free| free.min(wanted));
+        HelperSlots {
+            budget: self,
+            count,
+        }
+    }
+}
+
+/// Slots one batch took from a [`HelperBudget`], given back on drop.
+#[derive(Debug)]
+struct HelperSlots<'a> {
+    budget: &'a HelperBudget,
+    count: usize,
+}
+
+impl Drop for HelperSlots<'_> {
+    fn drop(&mut self) {
+        if self.count > 0 {
+            self.budget.free.fetch_add(self.count, Ordering::AcqRel);
+        }
+    }
+}
+
+/// One batch's staging jobs, shared by the calling thread and its helpers,
+/// each taking the next unstaged job. It reaches no writer state: helpers
+/// must not log, count or lock, because the batch's log context and metrics
+/// recorder belong to the calling thread.
+#[derive(Debug)]
+struct Wave<'a> {
+    jobs: &'a [StageJob<'a>],
+    next: AtomicUsize,
+    #[cfg(any(test, feature = "test-support"))]
+    barrier: Option<StageBarrier>,
+    #[cfg(test)]
+    panic_in_helpers: bool,
+}
+
+impl Wave<'_> {
+    /// Stage jobs until none is left, returning each with its position.
+    fn stage(&self) -> Vec<(usize, Result<StagingFile, StageError>)> {
+        let mut staged = Vec::new();
+        loop {
+            let position = self.next.fetch_add(1, Ordering::Relaxed);
+            let Some(job) = self.jobs.get(position) else {
+                return staged;
+            };
+            staged.push((
+                position,
+                WalWriter::stage_as(StageRun {
+                    job,
+                    #[cfg(any(test, feature = "test-support"))]
+                    barrier: self.barrier.as_ref(),
+                }),
+            ));
+        }
+    }
+}
+
+/// Holds the first `parties` staging jobs of a batch at one point of
+/// `stage_as` until all of them have reached it, then lets every later job
+/// through. Under `cfg(test)` that point is inside the traced file's
+/// `sync_all`, so every held stager is inside its fsync call at once; a
+/// stager that fails before its fsync arrives when its file is dropped. Under
+/// the `test-support` feature alone it is after the events are written.
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Debug)]
+struct StageBarrier {
+    parties: usize,
+    arrived: Mutex<usize>,
+    all_arrived: parking_lot::Condvar,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl StageBarrier {
+    fn arrive(&self) {
+        if let Some((seen, parties)) = self.arrive_timed_out() {
+            panic!("only {seen} of {parties} WAL stagers started within 10 s");
+        }
+    }
+
+    fn arrive_timed_out(&self) -> Option<(usize, usize)> {
+        let mut arrived = self.arrived.lock();
+        *arrived += 1;
+        if *arrived >= self.parties {
+            self.all_arrived.notify_all();
+            return None;
+        }
+        let wait = self.all_arrived.wait_while_for(
+            &mut arrived,
+            |arrived| *arrived < self.parties,
+            std::time::Duration::from_secs(10),
+        );
+        wait.timed_out().then_some((*arrived, self.parties))
+    }
+}
+
+#[cfg(test)]
+type StageFile<'a> = stage_trace::TracedFile<'a>;
+#[cfg(not(test))]
+type StageFile<'a> = File;
+
+#[cfg(test)]
+mod stage_trace {
+    use std::cell::Cell;
+    use std::fs::File;
+    use std::io::Write;
+    use std::path::{Path, PathBuf};
+
+    use parking_lot::Mutex;
+
+    use super::StageBarrier;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(super) enum Step {
+        Synced,
+        Linked,
+    }
+
+    static TRACE: Mutex<Vec<(Step, PathBuf)>> = Mutex::new(Vec::new());
+
+    pub(super) fn len() -> usize {
+        TRACE.lock().len()
+    }
+
+    pub(super) fn since(start: usize, root: &Path) -> Vec<(Step, PathBuf)> {
+        TRACE.lock()[start..]
+            .iter()
+            .filter(|(_, path)| path.starts_with(root))
+            .cloned()
+            .collect()
+    }
+
+    pub(super) fn linked(tmp: &Path) {
+        TRACE.lock().push((Step::Linked, tmp.to_owned()));
+    }
+
+    pub(super) struct TracedFile<'a> {
+        inner: File,
+        path: PathBuf,
+        barrier: Cell<Option<&'a StageBarrier>>,
+    }
+
+    impl<'a> TracedFile<'a> {
+        pub(super) fn new(inner: File, path: PathBuf, barrier: Option<&'a StageBarrier>) -> Self {
+            Self {
+                inner,
+                path,
+                barrier: Cell::new(barrier),
+            }
+        }
+
+        pub(super) fn sync_all(&self) -> std::io::Result<()> {
+            if let Some(barrier) = self.barrier.take() {
+                barrier.arrive();
+            }
+            self.inner.sync_all()?;
+            TRACE.lock().push((Step::Synced, self.path.clone()));
+            Ok(())
+        }
+    }
+
+    impl Drop for TracedFile<'_> {
+        fn drop(&mut self) {
+            if let Some(barrier) = self.barrier.take() {
+                let _ = barrier.arrive_timed_out();
+            }
+        }
+    }
+
+    impl Write for TracedFile<'_> {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.inner.write(buf)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.inner.flush()
+        }
+    }
+}
+
+#[cfg(test)]
+const HELPER_PANIC_AT: &str = "injected panic in a WAL staging helper that owns ";
+
+#[cfg(test)]
+thread_local! {
+    static PANIC_BEFORE_FSYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// One group's staging work. It holds no reference to the writer.
+#[derive(Debug)]
+struct StageJob<'a> {
+    group: usize,
+    tmp: PathBuf,
+    events: &'a [u8],
+    #[cfg(test)]
+    fault: Option<StageFault>,
+}
+
+/// One staging attempt: a job and, under test or test-support, the barrier
+/// its attempt arrives at.
+#[derive(Clone, Copy)]
+struct StageRun<'a> {
+    job: &'a StageJob<'a>,
+    #[cfg(any(test, feature = "test-support"))]
+    barrier: Option<&'a StageBarrier>,
+}
+
+#[derive(Debug)]
+enum StageError {
+    /// The staging name is taken.
+    Taken(std::io::Error),
+    Failed(std::io::Error),
+}
+
+impl StageError {
+    fn into_io(self) -> std::io::Error {
+        match self {
+            Self::Taken(e) | Self::Failed(e) => e,
+        }
+    }
+}
+
+/// A staging file this writer created. Dropping it removes the file, unless
+/// [`StagingFile::into_path`] has taken the name over.
+#[derive(Debug)]
+struct StagingFile {
+    path: PathBuf,
+    armed: bool,
+}
+
+impl StagingFile {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn into_path(mut self) -> PathBuf {
+        self.armed = false;
+        std::mem::take(&mut self.path)
+    }
+}
+
+impl Drop for StagingFile {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// A copy of `error` for each group one shared failure rejects. The copy
+/// keeps the error's kind, so each group's `cause_kind` stays correct.
+fn copy_error(error: &std::io::Error) -> std::io::Error {
+    match error.raw_os_error() {
+        Some(code) => std::io::Error::from_raw_os_error(code),
+        None => std::io::Error::new(error.kind(), error.to_string()),
+    }
+}
+
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StageFault {
+    Write,
+    Fsync,
+}
+
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WithdrawFault {
+    Fail,
+    /// Remove the file before the withdrawal's unlink, which then fails
+    /// with `NotFound`.
+    Vanish,
+}
 
 /// The process-wide order in which WAL files were acknowledged, for tests
 /// that check write order. Filename millis tie within a millisecond, and
@@ -175,6 +503,12 @@ pub struct WalWriter {
     forced_names: Mutex<std::collections::VecDeque<WalName>>,
     #[cfg(test)]
     synced_dirs: Mutex<Vec<PathBuf>>,
+    #[cfg(test)]
+    synced_listings: Mutex<Vec<(PathBuf, Vec<String>)>>,
+    #[cfg(test)]
+    stage_faults: Mutex<HashMap<(String, String), StageFault>>,
+    #[cfg(test)]
+    withdraw_faults: Mutex<HashMap<(String, String), WithdrawFault>>,
     /// Parks the next write that creates an env directory, after the
     /// creation and before its root sync: the write waits on the barrier
     /// once to say it is parked and once more to resume.
@@ -182,6 +516,12 @@ pub struct WalWriter {
     pause_after_create: Mutex<Option<std::sync::Arc<std::sync::Barrier>>>,
     #[cfg(test)]
     panic_after_writes: std::sync::atomic::AtomicUsize,
+    #[cfg(any(test, feature = "test-support"))]
+    stage_barrier: Mutex<Option<StageBarrier>>,
+    #[cfg(test)]
+    panic_in_helpers: std::sync::atomic::AtomicBool,
+    #[cfg(test)]
+    helpers_spawned: AtomicUsize,
 }
 
 impl WalWriter {
@@ -200,9 +540,21 @@ impl WalWriter {
             #[cfg(test)]
             synced_dirs: Mutex::new(Vec::new()),
             #[cfg(test)]
+            synced_listings: Mutex::new(Vec::new()),
+            #[cfg(test)]
+            stage_faults: Mutex::new(HashMap::new()),
+            #[cfg(test)]
+            withdraw_faults: Mutex::new(HashMap::new()),
+            #[cfg(test)]
             pause_after_create: Mutex::new(None),
             #[cfg(test)]
             panic_after_writes: std::sync::atomic::AtomicUsize::new(usize::MAX),
+            #[cfg(any(test, feature = "test-support"))]
+            stage_barrier: Mutex::new(None),
+            #[cfg(test)]
+            panic_in_helpers: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            helpers_spawned: AtomicUsize::new(0),
         }
     }
 
@@ -222,11 +574,24 @@ impl WalWriter {
         &self.wal_dir
     }
 
-    /// Write events durably under a name no other file holds: stage them in
-    /// a new `.tmp`, fsync its data, link it under a free `.ndjson` name,
-    /// unlink the `.tmp`, then fsync the parent directory so the link
-    /// survives a crash. `Ok` is the acknowledgement: every step but the `.tmp`
+    /// Write one group as a batch of one: see [`WalWriter::write_batch`].
+    pub fn write(&self, env: &str, service: &str, events: &[u8]) -> Result<PathBuf, WalWriteError> {
+        self.write_batch(&[(env, service, events)])
+            .pop()
+            .expect("a batch has one outcome per group")
+    }
+
+    /// Write `(env, service, events)` groups durably, each under a name no
+    /// other file holds, and return one outcome per group in input order.
+    /// `Ok` is that group's acknowledgement: every step but its `.tmp`
     /// unlink, directory fsyncs included, has succeeded.
+    ///
+    /// Each env directory is made durable in the WAL root first, and a
+    /// failure there rejects every group of that env. Each group is then
+    /// staged in a new `.tmp` whose data is fsynced, linked under a free
+    /// `.ndjson` name, and its `.tmp` unlinked. Each env directory that
+    /// received a link is fsynced once, after all of its links. A group that
+    /// fails before its link fails alone.
     ///
     /// The fsync *before* the link prevents a torn write: without it the
     /// link can be journaled before the data blocks reach the device, so a
@@ -236,20 +601,293 @@ impl WalWriter {
     /// The writer never replaces an existing file (ADR-0041). The final name is
     /// published with a hard link, which fails on an existing entry where a
     /// rename would replace it.
-    pub fn write(&self, env: &str, service: &str, events: &[u8]) -> Result<PathBuf, WalWriteError> {
-        let env_dir = self.wal_dir.join(env);
-        self.ensure_env_dir(env, &env_dir)?;
-        let (name, tmp_path) = self.stage(&env_dir, service, events)?;
-        let final_path = match self.link_free_name(&env_dir, name, &tmp_path) {
-            Ok(path) => path,
+    ///
+    /// The groups are staged at the same time: the calling thread and up to
+    /// `HELPERS_PER_REQUEST` helper threads, as many as the process-wide
+    /// `HELPER_BUDGET` has free, each create, write, fsync and close one file
+    /// at a time. A helper that panics fails the whole batch before anything is
+    /// linked, so a retry duplicates nothing.
+    pub fn write_batch(
+        &self,
+        groups: &[(&str, &str, &[u8])],
+    ) -> Vec<Result<PathBuf, WalWriteError>> {
+        self.write_batch_using(groups, &HELPER_BUDGET)
+    }
+
+    fn write_batch_using(
+        &self,
+        groups: &[(&str, &str, &[u8])],
+        budget: &HelperBudget,
+    ) -> Vec<Outcome> {
+        let mut outcomes: Vec<Option<Outcome>> = groups.iter().map(|_| None).collect();
+        let envs = self.ready_envs(groups, &mut outcomes);
+
+        let mut env_of: Vec<Option<&EnvBatch<'_>>> = vec![None; groups.len()];
+        for batch in &envs {
+            for &group in &batch.groups {
+                env_of[group] = Some(batch);
+            }
+        }
+        let mut names: Vec<Option<WalName>> = vec![None; groups.len()];
+        let mut jobs = Vec::new();
+        for (group, &(_, service, events)) in groups.iter().enumerate() {
+            let Some(batch) = env_of[group] else {
+                continue;
+            };
+            match self.next_name(service) {
+                Ok(name) => {
+                    jobs.push(StageJob {
+                        group,
+                        tmp: batch.dir.join(name.tmp_file_name()),
+                        events,
+                        #[cfg(test)]
+                        fault: self
+                            .stage_faults
+                            .lock()
+                            .remove(&(batch.env.to_owned(), service.to_owned())),
+                    });
+                    names[group] = Some(name);
+                }
+                Err(e) => outcomes[group] = Some(Err(e.into())),
+            }
+        }
+
+        let first_attempts = self.stage_wave(&jobs, budget);
+        let mut staged: Vec<Option<StagingFile>> = groups.iter().map(|_| None).collect();
+        for (mut job, first) in jobs.into_iter().zip(first_attempts) {
+            let Some(name) = names[job.group].as_mut() else {
+                continue;
+            };
+            match self.restage_taken(&mut job, name, first) {
+                Ok(file) => staged[job.group] = Some(file),
+                Err(e) => outcomes[job.group] = Some(Err(e.into())),
+            }
+        }
+
+        for batch in &envs {
+            let mut linked = Vec::new();
+            for &group in &batch.groups {
+                let (Some(file), Some(name)) = (staged[group].take(), names[group].take()) else {
+                    continue;
+                };
+                match self.link_free_name(&batch.dir, name, file.path()) {
+                    Ok(path) => {
+                        self.release_tmp(file);
+                        linked.push((group, path));
+                    }
+                    Err(e) => outcomes[group] = Some(Err(e.into())),
+                }
+            }
+            self.commit_env(&batch.dir, linked, &mut outcomes);
+        }
+
+        outcomes
+            .into_iter()
+            .map(|outcome| outcome.expect("every group has an outcome"))
+            .collect()
+    }
+
+    /// Group `groups` by env in order of first appearance and make each env
+    /// directory durable. Every group of an env that fails here is rejected.
+    fn ready_envs<'a>(
+        &self,
+        groups: &[(&'a str, &str, &[u8])],
+        outcomes: &mut [Option<Outcome>],
+    ) -> Vec<EnvBatch<'a>> {
+        let mut envs: Vec<EnvBatch<'a>> = Vec::new();
+        for (group, &(env, _, _)) in groups.iter().enumerate() {
+            match envs.iter_mut().find(|batch| batch.env == env) {
+                Some(batch) => batch.groups.push(group),
+                None => envs.push(EnvBatch {
+                    env,
+                    dir: self.wal_dir.join(env),
+                    groups: vec![group],
+                }),
+            }
+        }
+        envs.retain(|batch| match self.ensure_env_dir(batch.env, &batch.dir) {
+            Ok(()) => true,
             Err(e) => {
-                let _ = std::fs::remove_file(&tmp_path);
-                return Err(e.into());
+                for &group in &batch.groups {
+                    outcomes[group] = Some(Err(WalWriteError::NotPublished(copy_error(&e))));
+                }
+                false
+            }
+        });
+        envs
+    }
+
+    /// Stage every job once, on this thread and on as many helper threads as
+    /// `budget` grants, and return each job's attempt in job order.
+    #[cfg_attr(
+        not(any(test, feature = "test-support")),
+        expect(
+            clippy::unused_self,
+            reason = "self holds the injected staging barrier only under test or test-support"
+        )
+    )]
+    fn stage_wave(
+        &self,
+        jobs: &[StageJob<'_>],
+        budget: &HelperBudget,
+    ) -> Vec<Result<StagingFile, StageError>> {
+        let wave = Wave {
+            jobs,
+            next: AtomicUsize::new(0),
+            #[cfg(any(test, feature = "test-support"))]
+            barrier: self.stage_barrier.lock().take(),
+            #[cfg(test)]
+            panic_in_helpers: self
+                .panic_in_helpers
+                .swap(false, std::sync::atomic::Ordering::Relaxed),
+        };
+        let slots =
+            (jobs.len() > 1).then(|| budget.take((jobs.len() - 1).min(HELPERS_PER_REQUEST)));
+        let helpers = slots.as_ref().map_or(0, |slots| slots.count);
+        let (staged, panic) = if helpers == 0 {
+            #[cfg(test)]
+            self.helpers_spawned.store(0, Ordering::Relaxed);
+            (wave.stage(), None)
+        } else {
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = (0..helpers)
+                    .filter_map(|_| {
+                        std::thread::Builder::new()
+                            .name("wal-stage".to_owned())
+                            .spawn_scoped(scope, || {
+                                #[cfg(test)]
+                                PANIC_BEFORE_FSYNC.set(wave.panic_in_helpers);
+                                wave.stage()
+                            })
+                            .ok()
+                    })
+                    .collect();
+                #[cfg(test)]
+                self.helpers_spawned.store(handles.len(), Ordering::Relaxed);
+                let mut staged = wave.stage();
+                let mut panic = None;
+                for handle in handles {
+                    match handle.join() {
+                        Ok(theirs) => staged.extend(theirs),
+                        Err(payload) => {
+                            panic.get_or_insert(payload);
+                        }
+                    }
+                }
+                (staged, panic)
+            })
+        };
+        if let Some(payload) = panic {
+            drop(staged);
+            drop(slots);
+            std::panic::resume_unwind(payload);
+        }
+        let mut by_job: Vec<Option<Result<StagingFile, StageError>>> =
+            jobs.iter().map(|_| None).collect();
+        for (position, attempt) in staged {
+            by_job[position] = Some(attempt);
+        }
+        by_job
+            .into_iter()
+            .map(|attempt| attempt.expect("every job was staged once"))
+            .collect()
+    }
+
+    /// Stage `job.events` in a new `job.tmp` and fsync them. The file is
+    /// created exclusively, so another writer's staging file, or one a crash
+    /// left behind, is never truncated. A staging file whose write or fsync
+    /// fails is removed.
+    fn stage_as(run: StageRun<'_>) -> Result<StagingFile, StageError> {
+        let job = run.job;
+        let file = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&job.tmp)
+        {
+            Ok(file) => file,
+            Err(e) => {
+                #[cfg(any(test, feature = "test-support"))]
+                if let Some(barrier) = run.barrier {
+                    barrier.arrive();
+                }
+                return Err(if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    StageError::Taken(e)
+                } else {
+                    StageError::Failed(e)
+                });
             }
         };
+        #[cfg(test)]
+        let file = stage_trace::TracedFile::new(file, job.tmp.clone(), run.barrier);
+        let mut file = file;
+        // Armed only after `create_new`, so it never removes a name this
+        // call did not create.
+        let staged = StagingFile {
+            path: job.tmp.clone(),
+            armed: true,
+        };
+        let filled = Self::fill(&mut file, run);
+        drop(file);
+        filled.map(|()| staged).map_err(StageError::Failed)
+    }
 
-        // The final name holds the batch now, and the directory sync below
-        // covers this unlink too.
+    fn fill(file: &mut StageFile<'_>, run: StageRun<'_>) -> std::io::Result<()> {
+        let job = run.job;
+        #[cfg(test)]
+        if job.fault == Some(StageFault::Write) {
+            return Err(std::io::Error::other("injected WAL staging write failure"));
+        }
+        let written = file.write_all(job.events);
+        #[cfg(all(feature = "test-support", not(test)))]
+        if let Some(barrier) = run.barrier {
+            barrier.arrive();
+        }
+        written?;
+        #[cfg(test)]
+        if PANIC_BEFORE_FSYNC.get() {
+            assert!(
+                job.tmp.is_file(),
+                "the panicking helper owns no staging file at {}",
+                job.tmp.display()
+            );
+            panic!("{HELPER_PANIC_AT}{}", job.tmp.display());
+        }
+        #[cfg(test)]
+        if job.fault == Some(StageFault::Fsync) {
+            return Err(std::io::Error::other("injected WAL staging fsync failure"));
+        }
+        file.sync_all()
+    }
+
+    /// Settle a group's first staging attempt: a taken `.tmp` name gets a
+    /// fresh name, up to [`MAX_NAME_ATTEMPTS`] names.
+    fn restage_taken(
+        &self,
+        job: &mut StageJob<'_>,
+        name: &mut WalName,
+        first: Result<StagingFile, StageError>,
+    ) -> std::io::Result<StagingFile> {
+        let mut attempt = first;
+        for _ in 1..MAX_NAME_ATTEMPTS {
+            if !matches!(attempt, Err(StageError::Taken(_))) {
+                break;
+            }
+            *name = self.next_name(&name.service)?;
+            job.tmp.set_file_name(name.tmp_file_name());
+            attempt = Self::stage_as(StageRun {
+                job,
+                #[cfg(any(test, feature = "test-support"))]
+                barrier: None,
+            });
+        }
+        attempt.map_err(StageError::into_io)
+    }
+
+    /// Unlink a linked group's staging file. The final name holds the batch
+    /// now, and the env directory sync after the links covers this unlink
+    /// too.
+    fn release_tmp(&self, staged: StagingFile) {
+        let tmp_path = staged.into_path();
         if let Err(e) = self.unlink_tmp(&tmp_path) {
             tracing::debug!(
                 event_type = "wal_tmp_unlink_failed",
@@ -265,114 +903,87 @@ impl WalWriter {
                  behind, and no WAL scan reads it"
             );
         }
-
-        // fsync the directory entry so the link is durable, not just the
-        // file's data. The link has already made the file visible to
-        // compaction, so a failed sync withdraws it before rejecting the
-        // write: an unacknowledged batch must not be merged, or the
-        // sender's retry would duplicate it. The unlink is synced in turn;
-        // until that sync succeeds, a power loss can bring the name back,
-        // so only a durable withdrawal is `NotPublished`.
-        if let Err(sync) = self.sync_directory(&env_dir) {
-            Self::count_directory_sync_failure();
-            let withdrawn = self.withdraw(&final_path);
-            let withdrawal_sync = withdrawn
-                .as_ref()
-                .ok()
-                .map(|()| self.sync_directory(&env_dir));
-            if let Some(Err(_)) = withdrawal_sync {
-                Self::count_directory_sync_failure();
-            }
-            let withdrawal_sync_error = withdrawal_sync.as_ref().and_then(|r| r.as_ref().err());
-            tracing::debug!(
-                event_type = "wal_dir_fsync_failed",
-                dir = %env_dir.display(),
-                error = %sync,
-                withdraw_error = withdrawn.as_ref().err().map(tracing::field::display),
-                withdrawal_sync_error = withdrawal_sync_error.map(tracing::field::display),
-                "WAL directory fsync failed; the write is rejected"
-            );
-            // `withdrawn = false` means compaction can still merge the file.
-            // `withdrawal_durable = false` means a power loss may restore it.
-            tracing::warn!(
-                event_type = "wal_dir_fsync_failed",
-                dir = %env_dir.display(),
-                cause_kind = CauseKind::of_io(&sync).as_str(),
-                withdrawn = withdrawn.is_ok(),
-                withdraw_cause_kind = withdrawn
-                    .as_ref()
-                    .err()
-                    .map(|e| CauseKind::of_io(e).as_str()),
-                withdrawal_durable = matches!(withdrawal_sync, Some(Ok(()))),
-                withdrawal_sync_cause_kind =
-                    withdrawal_sync_error.map(|e| CauseKind::of_io(e).as_str()),
-                "WAL directory fsync failed; the write is rejected"
-            );
-            // Without a withdrawal sync, the withdrawal itself failed.
-            let withdrawal = withdrawn.and(withdrawal_sync.unwrap_or(Ok(())));
-            return Err(match withdrawal {
-                Ok(()) => WalWriteError::NotPublished(sync),
-                Err(withdraw) => WalWriteError::LeftVisible {
-                    path: final_path,
-                    sync,
-                    withdraw,
-                },
-            });
-        }
-
-        #[cfg(test)]
-        {
-            use std::sync::atomic::Ordering;
-            let mut order = ACK_ORDER.lock();
-            let sequence = order.len() as u64;
-            order.insert(final_path.clone(), sequence);
-            drop(order);
-            let previous = self.panic_after_writes.fetch_update(
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-                |remaining| (remaining != usize::MAX).then(|| remaining.saturating_sub(1)),
-            );
-            assert_ne!(previous, Ok(1), "injected panic after durable WAL write");
-        }
-        Ok(final_path)
     }
 
-    /// Stage `events` in a new `.tmp` in `env_dir` and fsync them. The file
-    /// is created exclusively, so another writer's staging file, or one a
-    /// crash left behind, is never truncated: a taken `.tmp` name gets a
-    /// fresh name, up to [`MAX_NAME_ATTEMPTS`] names. A staging file whose
-    /// write or fsync fails is removed.
-    fn stage(
+    /// fsync `env_dir` once so its links are durable, not just the files'
+    /// data, and settle the outcome of every group `linked` into it.
+    ///
+    /// The links have already made the files visible to compaction, so a
+    /// failed sync withdraws every one of them before rejecting their
+    /// writes: an unacknowledged batch must not be merged, or the sender's
+    /// retry would duplicate it. The unlinks are synced in turn; until that
+    /// sync succeeds, a power loss can bring the names back, so only a group
+    /// whose unlink succeeded and was made durable is `NotPublished`.
+    fn commit_env(
         &self,
         env_dir: &Path,
-        service: &str,
-        events: &[u8],
-    ) -> std::io::Result<(WalName, PathBuf)> {
-        let mut attempt = 1;
-        let (name, tmp_path, mut file) = loop {
-            let name = self.next_name(service)?;
-            let tmp_path = env_dir.join(format!("{}.tmp", name.stem()));
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&tmp_path)
-            {
-                Ok(file) => break (name, tmp_path, file),
-                Err(e)
-                    if e.kind() == std::io::ErrorKind::AlreadyExists
-                        && attempt < MAX_NAME_ATTEMPTS =>
-                {
-                    attempt += 1;
-                }
-                Err(e) => return Err(e),
-            }
-        };
-        if let Err(e) = file.write_all(events).and_then(|()| file.sync_all()) {
-            drop(file);
-            let _ = std::fs::remove_file(&tmp_path);
-            return Err(e);
+        linked: Vec<(usize, PathBuf)>,
+        outcomes: &mut [Option<Outcome>],
+    ) {
+        if linked.is_empty() {
+            return;
         }
-        Ok((name, tmp_path))
+        let sync = match self.sync_directory(env_dir) {
+            Ok(()) => {
+                for (group, path) in linked {
+                    #[cfg(test)]
+                    self.acknowledged_for_test(&path);
+                    outcomes[group] = Some(Ok(path));
+                }
+                return;
+            }
+            Err(sync) => sync,
+        };
+        Self::count_directory_sync_failure();
+        let withdrawals: Vec<_> = linked.iter().map(|(_, path)| self.withdraw(path)).collect();
+        let withdrawn = withdrawals.iter().filter(|w| w.is_ok()).count();
+        let withdrawal_sync = (withdrawn > 0).then(|| self.sync_directory(env_dir));
+        if let Some(Err(_)) = withdrawal_sync {
+            Self::count_directory_sync_failure();
+        }
+        let withdrawal_sync_error = withdrawal_sync.as_ref().and_then(|r| r.as_ref().err());
+        let cause_kind = CauseKind::of_io(&sync).as_str();
+        let linked_files = linked.len();
+        let withdrawal_durable = matches!(withdrawal_sync, Some(Ok(())));
+        let withdrawal_sync_cause_kind =
+            withdrawal_sync_error.map(|e| CauseKind::of_io(e).as_str());
+        tracing::debug!(
+            event_type = "wal_dir_fsync_failed",
+            dir = %env_dir.display(),
+            cause_kind,
+            linked_files,
+            withdrawn_files = withdrawn,
+            withdrawal_durable,
+            withdrawal_sync_cause_kind,
+            error = %sync,
+            withdrawal_sync_error = withdrawal_sync_error.map(tracing::field::display),
+            "WAL directory fsync failed; every write linked into it is rejected"
+        );
+        // `withdrawn_files` below `linked_files` means compaction can still
+        // merge some files. `withdrawal_durable = false` means a power loss
+        // may restore the withdrawn ones.
+        tracing::warn!(
+            event_type = "wal_dir_fsync_failed",
+            dir = %env_dir.display(),
+            cause_kind,
+            linked_files,
+            withdrawn_files = withdrawn,
+            withdrawal_durable,
+            withdrawal_sync_cause_kind,
+            "WAL directory fsync failed; every write linked into it is rejected"
+        );
+        for ((group, path), withdrawal) in linked.into_iter().zip(withdrawals) {
+            let durable = withdrawal
+                .and_then(|()| withdrawal_sync_error.map_or(Ok(()), |e| Err(copy_error(e))));
+            outcomes[group] = Some(Err(match durable {
+                Ok(()) => WalWriteError::NotPublished(copy_error(&sync)),
+                Err(withdraw) => WalWriteError::LeftVisible {
+                    path,
+                    sync: copy_error(&sync),
+                    withdraw,
+                },
+            }));
+        }
     }
 
     /// Link the staged file at `tmp_path` under a free final name, trying
@@ -393,7 +1004,11 @@ impl WalWriter {
             }
             let final_path = env_dir.join(file_name);
             match std::fs::hard_link(tmp_path, &final_path) {
-                Ok(()) => return Ok(final_path),
+                Ok(()) => {
+                    #[cfg(test)]
+                    stage_trace::linked(tmp_path);
+                    return Ok(final_path);
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(e) => return Err(e),
             }
@@ -526,7 +1141,12 @@ impl WalWriter {
     )]
     fn sync_directory(&self, dir: &Path) -> std::io::Result<()> {
         #[cfg(test)]
-        self.synced_dirs.lock().push(dir.to_path_buf());
+        {
+            self.synced_dirs.lock().push(dir.to_path_buf());
+            self.synced_listings
+                .lock()
+                .push((dir.to_path_buf(), ndjson_names(dir)));
+        }
         #[cfg(any(test, feature = "test-support"))]
         if self
             .failing_directory_syncs
@@ -557,7 +1177,24 @@ impl WalWriter {
         {
             return Err(std::io::Error::other("injected WAL withdrawal failure"));
         }
+        #[cfg(test)]
+        match self.take_withdraw_fault(path) {
+            Some(WithdrawFault::Fail) => {
+                return Err(std::io::Error::other("injected WAL withdrawal failure"));
+            }
+            Some(WithdrawFault::Vanish) => std::fs::remove_file(path)?,
+            None => {}
+        }
         std::fs::remove_file(path)
+    }
+
+    #[cfg(test)]
+    fn take_withdraw_fault(&self, path: &Path) -> Option<WithdrawFault> {
+        let env = path.parent()?.file_name()?.to_str()?;
+        let service = WalName::parse(path.file_name()?.to_str()?)?.service;
+        self.withdraw_faults
+            .lock()
+            .remove(&(env.to_owned(), service))
     }
 
     #[cfg_attr(
@@ -601,6 +1238,73 @@ impl WalWriter {
         std::mem::take(&mut *self.synced_dirs.lock())
     }
 
+    /// Each directory sync so far, with the sorted `.ndjson` names its
+    /// directory held when the sync ran.
+    #[cfg(test)]
+    pub(crate) fn take_synced_listings_for_test(&self) -> Vec<(PathBuf, Vec<String>)> {
+        std::mem::take(&mut *self.synced_listings.lock())
+    }
+
+    /// Fail the next staging of `service` in `env` at its write or fsync.
+    #[cfg(test)]
+    pub(crate) fn fail_stage_for_test(&self, env: &str, service: &str, fault: StageFault) {
+        self.stage_faults
+            .lock()
+            .insert((env.to_owned(), service.to_owned()), fault);
+    }
+
+    /// Fault the next withdrawal of a file of `service` in `env`.
+    #[cfg(test)]
+    pub(crate) fn fail_withdraw_for_test(&self, env: &str, service: &str, fault: WithdrawFault) {
+        self.withdraw_faults
+            .lock()
+            .insert((env.to_owned(), service.to_owned()), fault);
+    }
+
+    /// Hold the next batch's first `stagers` staging jobs until all of them
+    /// have reached the same point, then release them. Under `cfg(test)` the
+    /// point is inside each stager's fsync call, after its staging file is
+    /// created and written, so the batch passes only if the fsyncs overlap.
+    /// A stager that fails before its fsync arrives without it. Under the
+    /// `test-support` feature alone the point is just before the fsync call.
+    /// A stager still held after 10 s panics, which fails the batch.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn stage_barrier_for_test(&self, stagers: usize) {
+        *self.stage_barrier.lock() = Some(StageBarrier {
+            parties: stagers,
+            arrived: Mutex::new(0),
+            all_arrived: parking_lot::Condvar::new(),
+        });
+    }
+
+    /// Make every helper thread of the next batch panic after writing its
+    /// first job, before its fsync.
+    #[cfg(test)]
+    pub(crate) fn panic_in_helpers_for_test(&self) {
+        self.panic_in_helpers
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// How many helper threads the last batch spawned.
+    #[cfg(test)]
+    pub(crate) fn helpers_spawned_for_test(&self) -> usize {
+        self.helpers_spawned.load(Ordering::Relaxed)
+    }
+
+    #[cfg(test)]
+    fn acknowledged_for_test(&self, path: &Path) {
+        let mut order = ACK_ORDER.lock();
+        let sequence = order.len() as u64;
+        order.insert(path.to_path_buf(), sequence);
+        drop(order);
+        let previous = self.panic_after_writes.fetch_update(
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+            |remaining| (remaining != usize::MAX).then(|| remaining.saturating_sub(1)),
+        );
+        assert_ne!(previous, Ok(1), "injected panic after durable WAL write");
+    }
+
     #[cfg(test)]
     pub(crate) fn fail_next_withdraw_for_test(&self) {
         self.fail_next_withdraw
@@ -633,13 +1337,31 @@ impl WalWriter {
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(std::io::Error::other)?
             .as_millis();
-
-        Ok(WalName {
-            service: service.to_owned(),
-            millis: u64::try_from(millis).map_err(std::io::Error::other)?,
-            nonce: rand::random(),
-        })
+        Ok(Self::name_at(
+            service,
+            u64::try_from(millis).map_err(std::io::Error::other)?,
+        ))
     }
+
+    fn name_at(service: &str, millis: u64) -> WalName {
+        WalName {
+            service: service.to_owned(),
+            millis,
+            nonce: NEXT_NONCE.fetch_add(1, Ordering::Relaxed),
+        }
+    }
+}
+
+#[cfg(test)]
+fn ndjson_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".ndjson"))
+        .collect();
+    names.sort();
+    names
 }
 
 /// Whether the pending publication marker of `service` in `env_dir` lists
@@ -673,6 +1395,552 @@ mod tests {
             .collect();
         names.sort();
         names
+    }
+
+    pub(super) fn logged<T>(f: impl FnOnce() -> T) -> (T, String) {
+        logged_at(tracing::Level::INFO, f)
+    }
+
+    fn logged_at<T>(level: tracing::Level, f: impl FnOnce() -> T) -> (T, String) {
+        #[derive(Clone)]
+        struct Sink(std::sync::Arc<Mutex<Vec<u8>>>);
+        impl Write for Sink {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let logs = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let sink = Sink(std::sync::Arc::clone(&logs));
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(level)
+            .with_writer(move || sink.clone())
+            .finish();
+        let value = tracing::subscriber::with_default(subscriber, f);
+        let text = String::from_utf8_lossy(&logs.lock()).into_owned();
+        (value, text)
+    }
+
+    /// A writer whose `prod` env directory is already durable, so the next
+    /// injected directory-sync failure hits the sync after the links.
+    fn warm_writer(root: &Path) -> WalWriter {
+        let writer = WalWriter::new(root.join("wal"));
+        std::fs::remove_file(writer.write("prod", "warm", b"{}\n").unwrap()).unwrap();
+        writer.take_synced_dirs_for_test();
+        writer.take_synced_listings_for_test();
+        writer
+    }
+
+    fn file_name(path: &Path) -> String {
+        path.file_name().unwrap().to_str().unwrap().to_owned()
+    }
+
+    fn dir_fsync_warnings(logs: &str) -> Vec<&str> {
+        logs.lines()
+            .filter(|line| {
+                line.contains("WARN") && line.contains("event_type=\"wal_dir_fsync_failed\"")
+            })
+            .collect()
+    }
+
+    fn outcome_kinds(outcomes: &[Outcome]) -> Vec<&'static str> {
+        outcomes
+            .iter()
+            .map(|outcome| match outcome {
+                Ok(_) => "acknowledged",
+                Err(WalWriteError::NotPublished(_)) => "not_published",
+                Err(WalWriteError::LeftVisible { .. }) => "left_visible",
+            })
+            .collect()
+    }
+
+    const PROD_ABC: [(&str, &str, &[u8]); 3] = [
+        ("prod", "a", b"{\"id\":1}\n"),
+        ("prod", "b", b"{\"id\":2}\n"),
+        ("prod", "c", b"{\"id\":3}\n"),
+    ];
+
+    #[test]
+    fn a_batch_syncs_each_env_directory_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let root = writer.dir().to_path_buf();
+        let groups: [(&str, &str, &[u8]); 3] = [
+            ("prod", "a", b"{\"id\":1}\n"),
+            ("lab", "b", b"{\"id\":2}\n"),
+            ("prod", "c", b"{\"id\":3}\n"),
+        ];
+        let paths: Vec<PathBuf> = writer
+            .write_batch(&groups)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+
+        for (path, (env, _, events)) in paths.iter().zip(groups) {
+            assert_eq!(path.parent().unwrap(), root.join(env));
+            assert_eq!(std::fs::read(path).unwrap(), events);
+        }
+        let mut prod = vec![file_name(&paths[0]), file_name(&paths[2])];
+        prod.sort();
+        assert_eq!(
+            writer.take_synced_listings_for_test(),
+            [
+                (root.clone(), Vec::new()),
+                (root.join("prod"), prod.clone()),
+                (root.join("lab"), vec![file_name(&paths[1])]),
+            ],
+            "the WAL root once for the new env, then each env directory once, \
+             after all of its links"
+        );
+        assert_eq!(
+            wal_names(&root.join("prod")),
+            prod,
+            "no staging file is left"
+        );
+    }
+
+    #[test]
+    fn a_batch_syncs_every_staged_file_before_linking_it() {
+        use super::stage_trace::{Step, len, since};
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let root = writer.dir().to_path_buf();
+        let groups: [(&str, &str, &[u8]); 4] = [
+            ("prod", "a", b"{\"id\":1}\n"),
+            ("lab", "b", b"{\"id\":2}\n"),
+            ("prod", "c", b"{\"id\":3}\n"),
+            ("lab", "d", b"{\"id\":4}\n"),
+        ];
+        let start = len();
+        let outcomes = writer.write_batch(&groups);
+        assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 4]);
+
+        let trace = since(start, &root);
+        let staged = |step: Step| -> Vec<&PathBuf> {
+            let mut paths: Vec<_> = trace
+                .iter()
+                .filter(|(s, _)| *s == step)
+                .map(|(_, path)| path)
+                .collect();
+            paths.sort();
+            paths
+        };
+        let synced = staged(Step::Synced);
+        assert_eq!(synced.len(), groups.len(), "{trace:?}");
+        assert!(
+            synced
+                .iter()
+                .all(|path| path.extension().is_some_and(|ext| ext == "tmp")),
+            "{trace:?}"
+        );
+        assert_eq!(
+            synced,
+            staged(Step::Linked),
+            "every staged file was linked, and only staged files"
+        );
+        for path in synced {
+            let position = |step: Step| {
+                trace
+                    .iter()
+                    .position(|(s, p)| *s == step && p == path)
+                    .unwrap_or_else(|| panic!("{step:?} {path:?} is missing: {trace:?}"))
+            };
+            assert!(
+                position(Step::Synced) < position(Step::Linked),
+                "{path:?} was linked before it was synced: {trace:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_failed_env_sync_withdraws_every_linked_group() {
+        use crate::metrics::test_support::sample;
+        let recorder = crate::metrics::prometheus_builder().build_recorder();
+        let handle = recorder.handle();
+        metrics::with_local_recorder(&recorder, || {
+            crate::metrics::init_operational_alert_metrics();
+            let tmp = tempfile::tempdir().unwrap();
+            let writer = warm_writer(tmp.path());
+            let env_dir = writer.dir().join("prod");
+
+            writer.fail_next_directory_sync_for_test();
+            let (outcomes, logs) =
+                logged_at(tracing::Level::DEBUG, || writer.write_batch(&PROD_ABC));
+
+            assert_eq!(outcome_kinds(&outcomes), ["not_published"; 3]);
+            let listings = writer.take_synced_listings_for_test();
+            assert_eq!(listings.len(), 2, "{listings:?}");
+            assert_eq!(listings[0].0, env_dir);
+            assert_eq!(listings[0].1.len(), 3, "one sync after all three links");
+            assert_eq!(
+                listings[1],
+                (env_dir.clone(), Vec::new()),
+                "every link was unlinked before the directory was synced once more"
+            );
+            assert!(wal_names(&env_dir).is_empty(), "nothing remains");
+            assert_eq!(sample(&handle, DIR_SYNC_FAILURES), 1);
+            let warnings = dir_fsync_warnings(&logs);
+            assert_eq!(warnings.len(), 1, "{logs}");
+            let debug: Vec<_> = logs
+                .lines()
+                .filter(|line| {
+                    line.contains("DEBUG") && line.contains("event_type=\"wal_dir_fsync_failed\"")
+                })
+                .collect();
+            assert_eq!(debug.len(), 1, "{logs}");
+            for field in [
+                "cause_kind=",
+                "linked_files=3",
+                "withdrawn_files=3",
+                "withdrawal_durable=true",
+            ] {
+                assert!(warnings[0].contains(field), "{field}: {}", warnings[0]);
+                assert!(debug[0].contains(field), "{field}: {}", debug[0]);
+            }
+            assert!(debug[0].contains(" error="), "{}", debug[0]);
+            assert!(!warnings[0].contains(" error="), "{}", warnings[0]);
+        });
+    }
+
+    #[test]
+    fn batch_withdrawal_outcomes() {
+        use crate::metrics::test_support::sample;
+        let recorder = crate::metrics::prometheus_builder().build_recorder();
+        let handle = recorder.handle();
+        metrics::with_local_recorder(&recorder, || {
+            crate::metrics::init_operational_alert_metrics();
+            let tmp = tempfile::tempdir().unwrap();
+            let writer = warm_writer(tmp.path());
+            let env_dir = writer.dir().join("prod");
+            let warning = |logs: &str| {
+                let warnings = dir_fsync_warnings(logs);
+                assert_eq!(warnings.len(), 1, "{logs}");
+                warnings[0].to_owned()
+            };
+
+            writer.fail_next_directory_sync_for_test();
+            writer.fail_withdraw_for_test("prod", "b", WithdrawFault::Fail);
+            let (outcomes, logs) = logged(|| writer.write_batch(&PROD_ABC));
+            assert_eq!(
+                outcome_kinds(&outcomes),
+                ["not_published", "left_visible", "not_published"]
+            );
+            let Err(WalWriteError::LeftVisible { path, .. }) = &outcomes[1] else {
+                unreachable!()
+            };
+            assert_eq!(wal_names(&env_dir), [file_name(path)]);
+            assert_eq!(
+                writer.take_synced_dirs_for_test(),
+                [env_dir.clone(), env_dir.clone()]
+            );
+            assert_eq!(sample(&handle, DIR_SYNC_FAILURES), 1);
+            let line = warning(&logs);
+            for field in [
+                "linked_files=3",
+                "withdrawn_files=2",
+                "withdrawal_durable=true",
+            ] {
+                assert!(line.contains(field), "{field}: {line}");
+            }
+            std::fs::remove_file(path).unwrap();
+
+            writer.fail_next_directory_sync_for_test();
+            writer.fail_withdraw_for_test("prod", "c", WithdrawFault::Vanish);
+            let outcomes = writer.write_batch(&PROD_ABC);
+            assert_eq!(
+                outcome_kinds(&outcomes),
+                ["not_published", "not_published", "left_visible"]
+            );
+            let Err(WalWriteError::LeftVisible { withdraw, .. }) = &outcomes[2] else {
+                unreachable!()
+            };
+            assert_eq!(withdraw.kind(), std::io::ErrorKind::NotFound);
+            assert!(wal_names(&env_dir).is_empty());
+            assert_eq!(
+                writer.take_synced_dirs_for_test(),
+                [env_dir.clone(), env_dir.clone()]
+            );
+            assert_eq!(sample(&handle, DIR_SYNC_FAILURES), 2);
+
+            writer.fail_next_directory_syncs_for_test(2);
+            let (outcomes, logs) = logged(|| writer.write_batch(&PROD_ABC));
+            assert_eq!(outcome_kinds(&outcomes), ["left_visible"; 3]);
+            assert!(
+                wal_names(&env_dir).is_empty(),
+                "the unlinks ran, but a power loss may undo them"
+            );
+            assert_eq!(
+                writer.take_synced_dirs_for_test(),
+                [env_dir.clone(), env_dir.clone()]
+            );
+            assert_eq!(
+                sample(&handle, DIR_SYNC_FAILURES),
+                4,
+                "both syncs of this batch failed"
+            );
+            let line = warning(&logs);
+            for field in ["withdrawn_files=3", "withdrawal_durable=false"] {
+                assert!(line.contains(field), "{field}: {line}");
+            }
+
+            writer.fail_next_directory_sync_for_test();
+            for (_, service, _) in PROD_ABC {
+                writer.fail_withdraw_for_test("prod", service, WithdrawFault::Fail);
+            }
+            let (outcomes, logs) = logged(|| writer.write_batch(&PROD_ABC));
+            assert_eq!(outcome_kinds(&outcomes), ["left_visible"; 3]);
+            assert_eq!(wal_names(&env_dir).len(), 3);
+            assert_eq!(
+                writer.take_synced_dirs_for_test(),
+                std::slice::from_ref(&env_dir),
+                "nothing was unlinked, so the directory is not synced again"
+            );
+            assert_eq!(sample(&handle, DIR_SYNC_FAILURES), 5);
+            let line = warning(&logs);
+            for field in ["withdrawn_files=0", "withdrawal_durable=false"] {
+                assert!(line.contains(field), "{field}: {line}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_marker_refusal_fails_only_its_group_in_a_batch() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let env_dir = writer.dir().join("prod");
+        std::fs::write(env_dir.join(".publish-b.json"), b"not json").unwrap();
+
+        let outcomes = writer.write_batch(&PROD_ABC);
+
+        let Err(WalWriteError::NotPublished(cause)) = &outcomes[1] else {
+            panic!("nothing was linked, so a retry is safe: {:?}", outcomes[1]);
+        };
+        assert!(cause.to_string().contains("is invalid"), "{cause}");
+        let a = outcomes[0].as_ref().unwrap();
+        let c = outcomes[2].as_ref().unwrap();
+        assert_eq!(std::fs::read(a).unwrap(), PROD_ABC[0].2);
+        assert_eq!(std::fs::read(c).unwrap(), PROD_ABC[2].2);
+        assert!(ack_sequence_for_test(a).is_some());
+        assert!(ack_sequence_for_test(c).is_some());
+        assert_eq!(
+            writer.take_synced_listings_for_test(),
+            [(env_dir.clone(), vec![file_name(a), file_name(c)])],
+            "the siblings were linked, then synced once"
+        );
+        assert_eq!(
+            wal_names(&env_dir),
+            [".publish-b.json".to_owned(), file_name(a), file_name(c)],
+            "no staging file is left"
+        );
+    }
+
+    #[test]
+    fn a_batch_leaves_no_staging_files_on_failure() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let env_dir = writer.dir().join("prod");
+        let name = |service: &str, nonce| WalName {
+            service: service.to_owned(),
+            millis: 1_000,
+            nonce,
+        };
+        let taken = name("d", 0xd);
+        std::fs::write(env_dir.join(taken.file_name()), b"existing\n").unwrap();
+        writer.force_names_for_test([
+            name("a", 0xa),
+            name("b", 0xb),
+            name("c", 0xc),
+            taken.clone(),
+            name("e", 0xe),
+        ]);
+        writer.force_names_for_test(std::iter::repeat_n(taken.clone(), MAX_NAME_ATTEMPTS - 1));
+        writer.fail_stage_for_test("prod", "b", StageFault::Write);
+        writer.fail_stage_for_test("prod", "c", StageFault::Fsync);
+
+        let outcomes = writer.write_batch(&[
+            ("prod", "a", b"{\"id\":1}\n"),
+            ("prod", "b", b"{\"id\":2}\n"),
+            ("prod", "c", b"{\"id\":3}\n"),
+            ("prod", "d", b"{\"id\":4}\n"),
+            ("prod", "e", b"{\"id\":5}\n"),
+        ]);
+
+        assert_eq!(
+            outcome_kinds(&outcomes),
+            [
+                "acknowledged",
+                "not_published",
+                "not_published",
+                "not_published",
+                "acknowledged"
+            ]
+        );
+        let Err(WalWriteError::NotPublished(cause)) = &outcomes[3] else {
+            unreachable!()
+        };
+        assert_eq!(cause.kind(), std::io::ErrorKind::AlreadyExists, "{cause}");
+        assert!(writer.forced_names.lock().is_empty());
+        assert_eq!(
+            wal_names(&env_dir),
+            [
+                name("a", 0xa).file_name(),
+                taken.file_name(),
+                name("e", 0xe).file_name()
+            ],
+            "the stage failures and the link failure left no staging file"
+        );
+        assert_eq!(
+            std::fs::read(env_dir.join(taken.file_name())).unwrap(),
+            b"existing\n"
+        );
+
+        let budget = HelperBudget::new(HELPERS_PER_PROCESS);
+        let before = wal_names(&env_dir);
+        writer.take_synced_dirs_for_test();
+        writer.stage_barrier_for_test(4);
+        writer.panic_in_helpers_for_test();
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            writer.write_batch_using(&PROD_ABCD, &budget)
+        }));
+        let payload = panicked.expect_err("a helper panic fails the whole batch");
+        let message = payload
+            .downcast_ref::<String>()
+            .expect("the helper's panic carries its staging path");
+        let owned = Path::new(
+            message
+                .strip_prefix(HELPER_PANIC_AT)
+                .unwrap_or_else(|| panic!("not the injected helper panic: {message}")),
+        );
+        assert_eq!(owned.parent(), Some(env_dir.as_path()));
+        assert!(
+            owned.extension().is_some_and(|ext| ext == "tmp"),
+            "{owned:?} is a staging file"
+        );
+        assert!(
+            !owned.exists(),
+            "the panicking helper's staging file is gone"
+        );
+        assert_eq!(writer.helpers_spawned_for_test(), 3);
+        assert_eq!(
+            wal_names(&env_dir),
+            before,
+            "no staging file is left and nothing was linked"
+        );
+        assert!(
+            writer.take_synced_dirs_for_test().is_empty(),
+            "nothing was linked, so no directory was synced"
+        );
+        assert_eq!(
+            budget.free.load(Ordering::Relaxed),
+            HELPERS_PER_PROCESS,
+            "the helper slots are back"
+        );
+    }
+
+    const PROD_ABCD: [(&str, &str, &[u8]); 4] = [
+        ("prod", "a", b"{\"id\":1}\n"),
+        ("prod", "b", b"{\"id\":2}\n"),
+        ("prod", "c", b"{\"id\":3}\n"),
+        ("prod", "d", b"{\"id\":4}\n"),
+    ];
+
+    #[test]
+    fn a_batch_stages_its_groups_concurrently() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let budget = HelperBudget::new(HELPERS_PER_PROCESS);
+        // Serial file work would hold the first stager at the barrier, after
+        // it has written its staging file, until its hang guard fails the
+        // batch.
+        writer.stage_barrier_for_test(PROD_ABCD.len());
+
+        let outcomes = writer.write_batch_using(&PROD_ABCD, &budget);
+
+        assert_eq!(writer.helpers_spawned_for_test(), 3);
+        for (outcome, (_, _, events)) in outcomes.iter().zip(PROD_ABCD) {
+            assert_eq!(std::fs::read(outcome.as_ref().unwrap()).unwrap(), events);
+        }
+        assert_eq!(budget.free.load(Ordering::Relaxed), HELPERS_PER_PROCESS);
+    }
+
+    #[test]
+    fn production_batches_take_helpers_from_the_process_budget() {
+        const TRIES: usize = 200;
+        assert_eq!(HELPER_BUDGET.capacity, 64, "the process helper cap");
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+
+        let mut stages_alone = false;
+        for _ in 0..TRIES {
+            let held = HELPER_BUDGET.take(usize::MAX);
+            let outcomes = writer.write_batch(&PROD_ABCD);
+            assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 4]);
+            drop(held);
+            if writer.helpers_spawned_for_test() == 0 {
+                stages_alone = true;
+                break;
+            }
+        }
+        assert!(
+            stages_alone,
+            "with every free process slot held, a production batch stages alone"
+        );
+
+        let mut takes_helpers = false;
+        for _ in 0..TRIES {
+            let outcomes = writer.write_batch(&PROD_ABCD);
+            assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 4]);
+            if writer.helpers_spawned_for_test() >= 1 {
+                takes_helpers = true;
+                break;
+            }
+        }
+        assert!(
+            takes_helpers,
+            "with the slots released, a production batch takes helpers"
+        );
+    }
+
+    #[test]
+    fn the_helper_budget_bounds_staging_threads() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let services: Vec<String> = (0..20).map(|i| format!("s{i:02}")).collect();
+        let groups: Vec<(&str, &str, &[u8])> = services
+            .iter()
+            .map(|service| ("prod", service.as_str(), b"{}\n".as_slice()))
+            .collect();
+        let budget = HelperBudget::new(HELPERS_PER_PROCESS);
+        let free = || budget.free.load(Ordering::Relaxed);
+        let write = || {
+            let outcomes = writer.write_batch_using(&groups, &budget);
+            assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 20]);
+            writer.helpers_spawned_for_test()
+        };
+
+        assert_eq!(write(), HELPERS_PER_REQUEST, "a request's own cap");
+        assert_eq!(free(), HELPERS_PER_PROCESS);
+
+        let held: Vec<_> = (0..4).map(|_| budget.take(HELPERS_PER_REQUEST)).collect();
+        assert_eq!(free(), HELPERS_PER_PROCESS - 4 * HELPERS_PER_REQUEST);
+        assert_eq!(write(), 4, "the process-wide cap leaves 4 slots");
+
+        let rest = budget.take(HELPERS_PER_REQUEST);
+        assert_eq!(rest.count, 4);
+        assert_eq!(free(), 0);
+        assert_eq!(write(), 0, "with no free slot the request stages alone");
+
+        drop(held);
+        drop(rest);
+        assert_eq!(free(), HELPERS_PER_PROCESS);
+        writer.write_batch_using(&groups[..1], &budget)[0]
+            .as_ref()
+            .unwrap();
+        assert_eq!(writer.helpers_spawned_for_test(), 0, "one group, no helper");
     }
 
     #[test]
@@ -972,6 +2240,14 @@ mod tests {
     }
 
     #[test]
+    fn names_generated_in_one_millisecond_are_distinct() {
+        let names: std::collections::HashSet<String> = (0..10_000)
+            .map(|_| WalWriter::name_at("api", 1_700_000_000_123).file_name())
+            .collect();
+        assert_eq!(names.len(), 10_000);
+    }
+
+    #[test]
     fn filename_carries_service_verbatim() {
         let dotted = WalWriter::generate_filename("api.v2").unwrap().file_name();
         let underscored = WalWriter::generate_filename("api_v2").unwrap().file_name();
@@ -1096,6 +2372,7 @@ mod tests {
 
 #[cfg(test)]
 mod no_clobber {
+    use super::tests::logged;
     use super::*;
 
     const DIR_SYNC_FAILURES: &str =
@@ -1125,29 +2402,6 @@ mod no_clobber {
             .collect();
         names.sort();
         names
-    }
-
-    fn logged<T>(f: impl FnOnce() -> T) -> (T, String) {
-        #[derive(Clone)]
-        struct Sink(std::sync::Arc<Mutex<Vec<u8>>>);
-        impl Write for Sink {
-            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-                self.0.lock().extend_from_slice(buf);
-                Ok(buf.len())
-            }
-            fn flush(&mut self) -> std::io::Result<()> {
-                Ok(())
-            }
-        }
-        let logs = std::sync::Arc::new(Mutex::new(Vec::new()));
-        let sink = Sink(std::sync::Arc::clone(&logs));
-        let subscriber = tracing_subscriber::fmt()
-            .with_ansi(false)
-            .with_writer(move || sink.clone())
-            .finish();
-        let value = tracing::subscriber::with_default(subscriber, f);
-        let text = String::from_utf8_lossy(&logs.lock()).into_owned();
-        (value, text)
     }
 
     #[test]
