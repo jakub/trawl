@@ -1657,6 +1657,31 @@ mod tests {
     }
 
     #[test]
+    fn production_batches_take_helpers_from_the_process_budget() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let held = HELPER_BUDGET.take(usize::MAX);
+        assert_eq!(held.count, HELPERS_PER_PROCESS);
+
+        let outcomes = writer.write_batch(&PROD_ABCD);
+        assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 4]);
+        assert_eq!(
+            writer.helpers_spawned_for_test(),
+            0,
+            "another batch holds every process slot, so this one stages alone"
+        );
+
+        drop(held);
+        let outcomes = writer.write_batch(&PROD_ABCD);
+        assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 4]);
+        assert_eq!(writer.helpers_spawned_for_test(), 3);
+        assert_eq!(
+            HELPER_BUDGET.free.load(Ordering::Relaxed),
+            HELPERS_PER_PROCESS
+        );
+    }
+
+    #[test]
     fn the_helper_budget_bounds_staging_threads() {
         let tmp = tempfile::tempdir().unwrap();
         let writer = warm_writer(tmp.path());
