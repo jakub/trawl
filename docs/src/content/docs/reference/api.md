@@ -2477,9 +2477,11 @@ curl --fail-with-body --config "$TRAWL_CURL_CONFIG" -H "Content-Type: applicatio
 A rejected event does not stop its siblings. Repairs do not change `accepted` or `rejected`. A body whose first non-blank byte is not `[` is read as newline-delimited JSON, so a single event object is accepted and a line that is not an event object counts as one rejected event with the response still 200. A sender that reads only the status code, such as Vector, does not see these rejections. [Ingest events rejected](/operate/operational-alerts/#ingest-events-rejected) alerts on them. See [connect and verify a sender](/operate/ingestion/) for an end-to-end check.
 
 trawld writes an HTTP request's groups as one batch, with one WAL file per
-environment and service group. A group that fails before its link fails alone.
-If an environment directory fsync fails, trawld rejects every group of that
-environment in the request. Groups in other environments are unaffected. If
+environment and service group. A stage, marker, or link failure fails only its
+own group. A failure to create the environment directory or to fsync the WAL
+root for its first use rejects every group of that environment in the request,
+and so does a failed fsync of the environment directory. Groups in other
+environments are unaffected. If
 any group fails, trawld publishes the acknowledged groups and then answers 500
 `internal_error` with no filesystem detail in the body, so a whole-request
 retry can duplicate the acknowledged groups. The events of each failed group
