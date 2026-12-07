@@ -606,7 +606,10 @@ pub(crate) fn open_bounded_connection(
 /// directories deferred behind a rollup ([`rollup_deferred_days`]). An `Err`
 /// in either means those markers could not be read, so every file may be
 /// claimed and none is scanned.
-#[allow(clippy::too_many_lines)] // keep every per-file gate in the order the walk applies it
+#[expect(
+    clippy::too_many_lines,
+    reason = "keep every per-file gate in the order the walk applies it"
+)]
 fn scan_corpus(
     data_dir: &Path,
     memory_limit: &str,

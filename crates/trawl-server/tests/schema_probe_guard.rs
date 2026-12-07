@@ -296,7 +296,6 @@ async fn parked_probe_keeps_its_permit() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[allow(clippy::too_many_lines)] // one controlled publication, checked from both sides
 async fn probe_respects_the_publication_guard() {
     const DSL: &str = "* | table message, f";
     let corpus = Corpus::new();

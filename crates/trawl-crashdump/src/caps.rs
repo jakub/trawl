@@ -41,7 +41,10 @@ fn capget() -> io::Result<[CapData; 2]> {
     // SAFETY: `capget(2)` reads the header and writes exactly two
     // `cap_user_data_t` when the header names version 3. Both pointers are to
     // live, correctly sized `#[repr(C)]` locals owned by this frame.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "the capget syscall takes raw pointers to the header, which it reads, and the data array, which it writes"
+    )]
     let rc = unsafe {
         libc::syscall(
             libc::SYS_capget,
@@ -64,7 +67,10 @@ fn capset(data: &[CapData; 2]) -> io::Result<()> {
     // SAFETY: `capset(2)` reads the header and exactly two `cap_user_data_t`
     // and writes nothing back. Both pointers are to live, correctly sized
     // `#[repr(C)]` locals.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "the capset syscall reads through raw pointers to the header and data locals"
+    )]
     let rc = unsafe {
         libc::syscall(
             libc::SYS_capset,
@@ -126,7 +132,10 @@ fn drop_ptrace_capability() -> Result<(), (&'static str, io::Error)> {
 fn set_no_new_privs() -> io::Result<()> {
     // SAFETY: `prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)` takes scalars only and
     // touches no memory of ours.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "prctl(PR_SET_NO_NEW_PRIVS) is an FFI call into libc"
+    )]
     let rc = unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) };
     if rc == 0 {
         Ok(())
@@ -139,7 +148,10 @@ fn set_no_new_privs() -> io::Result<()> {
 pub(crate) fn set_ptracer(pid: u32) -> io::Result<()> {
     // SAFETY: `prctl(PR_SET_PTRACER, pid)` takes scalars only and touches no
     // memory of ours.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "prctl(PR_SET_PTRACER) names the monitor through an FFI call into libc"
+    )]
     let rc = unsafe { libc::prctl(libc::PR_SET_PTRACER, libc::c_ulong::from(pid)) };
     if rc == 0 {
         Ok(())
@@ -164,7 +176,10 @@ pub(crate) fn set_parent_death_signal(sig: libc::c_int) -> io::Result<()> {
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "signal number is negative"))?;
     // SAFETY: `prctl(PR_SET_PDEATHSIG, sig)` takes scalars only and touches no
     // memory of ours.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "prctl(PR_SET_PDEATHSIG) arms the parent-death signal through libc"
+    )]
     let rc = unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, sig) };
     if rc == 0 {
         Ok(())
@@ -188,8 +203,10 @@ pub(crate) fn set_parent_death_signal(sig: libc::c_int) -> io::Result<()> {
 /// The descriptor is only borrowed for the length of the call: this never
 /// closes it and never takes ownership, so the caller holding the `Client`
 /// alive is what keeps it valid.
-// `size_of::<ucred>()` is 12, which fits `socklen_t` with room to spare.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "`size_of::<ucred>()` is 12, which fits `socklen_t` with room to spare"
+)]
 pub(crate) fn peer_cred_of_fd(fd: RawFd) -> io::Result<libc::ucred> {
     let mut cred = libc::ucred {
         pid: 0,
@@ -202,7 +219,10 @@ pub(crate) fn peer_cred_of_fd(fd: RawFd) -> io::Result<libc::ucred> {
     // exactly the sizes named. `fd` is borrowed, never closed here, and a
     // descriptor that is closed or is not a socket makes the call fail rather
     // than misbehave.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "getsockopt(SO_PEERCRED) writes the peer credential through a raw pointer"
+    )]
     let rc = unsafe {
         libc::getsockopt(
             fd,
@@ -235,7 +255,10 @@ pub(crate) fn peer_cred_of_fd(fd: RawFd) -> io::Result<libc::ucred> {
 pub(crate) fn effective_uid() -> u32 {
     // SAFETY: `geteuid(2)` takes no arguments, touches no memory of ours and
     // cannot fail.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "geteuid is a libc FFI call, even though it cannot fail"
+    )]
     unsafe {
         libc::geteuid()
     }
@@ -249,7 +272,10 @@ pub(crate) fn effective_uid() -> u32 {
 pub(crate) fn get_dumpable() -> io::Result<bool> {
     // SAFETY: `prctl(PR_GET_DUMPABLE)` takes no arguments beyond the option and
     // returns the value; it touches no memory of ours.
-    #[allow(unsafe_code)]
+    #[expect(
+        unsafe_code,
+        reason = "prctl(PR_GET_DUMPABLE) reads the dumpable flag through libc"
+    )]
     let rc = unsafe { libc::prctl(libc::PR_GET_DUMPABLE) };
     if rc < 0 {
         Err(io::Error::last_os_error())
@@ -290,14 +316,16 @@ mod tests {
 
     /// The address of an abstract name: a leading NUL byte, then the name, with
     /// the length passed explicitly rather than read up to a terminator.
-    // Three casts to fixed-width kernel types, each of a value that provably
-    // fits: `AF_UNIX` is 1, a `u8` byte into `c_char` (unsigned on aarch64,
-    // signed on x86-64, and only the bit pattern reaches the kernel), and an
-    // address length under 128.
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
-        clippy::cast_possible_wrap,
-        clippy::cast_sign_loss
+        reason = "`AF_UNIX` is 1 and the address length is under 128, so both fit their kernel types"
+    )]
+    #[cfg_attr(
+        any(target_arch = "x86_64", target_arch = "x86"),
+        expect(
+            clippy::cast_possible_wrap,
+            reason = "a `u8` byte into `c_char`, which is signed on x86_64 and x86; only the bit pattern reaches the kernel"
+        )
     )]
     fn abstract_addr(name: &str) -> (libc::sockaddr_un, libc::socklen_t) {
         let bytes = name.as_bytes();
@@ -320,12 +348,18 @@ mod tests {
     fn seqpacket_socket() -> OwnedFd {
         // SAFETY: `socket(2)` takes scalars only and touches no memory of ours.
         // The descriptor is handed straight to `OwnedFd`, which closes it.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "socket(2) opens the test's seqpacket descriptor through libc"
+        )]
         let raw =
             unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
         assert!(raw >= 0, "socket: {}", io::Error::last_os_error());
         // SAFETY: `raw` is a fresh descriptor nothing else owns.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "OwnedFd::from_raw_fd takes ownership of the descriptor socket(2) returned"
+        )]
         unsafe {
             OwnedFd::from_raw_fd(raw)
         }
@@ -339,7 +373,10 @@ mod tests {
         // SAFETY: `connect(2)` reads `len` bytes of the address and writes
         // nothing back; `addr` is a live `#[repr(C)]` local and `len` is within
         // it by construction.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "connect(2) reads the abstract address through a raw pointer"
+        )]
         let rc = unsafe {
             libc::connect(
                 fd.as_raw_fd(),
@@ -359,7 +396,10 @@ mod tests {
         let fd = seqpacket_socket();
         // SAFETY: `bind(2)` reads `len` bytes of the address and writes nothing
         // back; the same live local as above.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "bind(2) reads the abstract address through a raw pointer"
+        )]
         let rc = unsafe {
             libc::bind(
                 fd.as_raw_fd(),
@@ -369,7 +409,10 @@ mod tests {
         };
         assert_eq!(rc, 0, "bind: {}", io::Error::last_os_error());
         // SAFETY: `listen(2)` takes scalars only.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "listen(2) on the bound test socket is an FFI call into libc"
+        )]
         let rc = unsafe { libc::listen(fd.as_raw_fd(), 8) };
         assert_eq!(rc, 0, "listen: {}", io::Error::last_os_error());
         fd
@@ -380,7 +423,10 @@ mod tests {
     fn accept_one(listener: &OwnedFd) -> OwnedFd {
         // SAFETY: `accept(2)` with null address arguments writes nothing of
         // ours; the returned descriptor is owned by the `OwnedFd`.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "accept(2) takes one pending connection through libc with null address pointers"
+        )]
         let raw = unsafe {
             libc::accept(
                 listener.as_raw_fd(),
@@ -390,7 +436,10 @@ mod tests {
         };
         assert!(raw >= 0, "accept: {}", io::Error::last_os_error());
         // SAFETY: `raw` is a fresh descriptor nothing else owns.
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "OwnedFd::from_raw_fd takes ownership of the descriptor accept(2) returned"
+        )]
         unsafe {
             OwnedFd::from_raw_fd(raw)
         }

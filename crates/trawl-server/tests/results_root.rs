@@ -331,10 +331,6 @@ fn a_results_root_inside_the_data_root_refuses() {
 }
 
 #[cfg(target_os = "linux")]
-#[allow(
-    dead_code,
-    reason = "this binary uses a subset of the namespace helper"
-)]
 #[path = "common/userns.rs"]
 mod userns;
 

@@ -647,8 +647,11 @@ mod lock {
             return Err(ScratchError::ReadOnly { role, path });
         }
         if stat.mode & GROUP_OTHER != 0 {
+            #[expect(
+                clippy::allow_attributes,
+                reason = "the cast truncates only where RawMode is u16, so no single expect holds on every OS"
+            )]
             #[allow(
-                clippy::unnecessary_cast,
                 clippy::cast_possible_truncation,
                 reason = "RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits"
             )]
@@ -731,7 +734,15 @@ mod lock {
         .union(OFlags::DIRECTORY)
         .union(OFlags::CLOEXEC);
 
-    #[allow(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+    #[expect(
+        clippy::allow_attributes,
+        reason = "which of these casts lints depends on the OS widths of dev_t and ino_t"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        clippy::unnecessary_cast,
+        reason = "st_dev is dev_t, i32 on macOS and u64 on Linux, and st_ino may already be u64; the bits only identify a file"
+    )]
     fn identity(fd: BorrowedFd<'_>) -> io::Result<Identity> {
         let stat = rustix::fs::fstat(fd)?;
         Ok((stat.st_dev as u64, stat.st_ino as u64))
@@ -797,7 +808,7 @@ mod lock {
         /// be opened.
         #[cfg_attr(
             not(target_os = "linux"),
-            allow(dead_code, reason = "only the Linux mount comparison reads it")
+            expect(dead_code, reason = "only the Linux mount comparison reads it")
         )]
         nearest: Nearest,
     }
@@ -830,14 +841,14 @@ mod lock {
         /// The directory's handle, open for the whole comparison.
         #[cfg_attr(
             not(target_os = "linux"),
-            allow(dead_code, reason = "only the Linux mount comparison reads it")
+            expect(dead_code, reason = "only the Linux mount comparison reads it")
         )]
         fd: BorrowedFd<'a>,
         here: Option<Identity>,
         above: &'a [Identity],
         #[cfg_attr(
             not(target_os = "linux"),
-            allow(dead_code, reason = "only the Linux mount comparison reads it")
+            expect(dead_code, reason = "only the Linux mount comparison reads it")
         )]
         tail: &'a Path,
     }
@@ -1170,7 +1181,15 @@ mod lock {
     }
 
     fn from_stat(stat: &rustix::fs::Stat) -> EntryStat {
-        #[allow(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+        #[expect(
+            clippy::allow_attributes,
+            reason = "which of these casts lints depends on the OS widths of mode_t and dev_t"
+        )]
+        #[allow(
+            clippy::cast_sign_loss,
+            clippy::unnecessary_cast,
+            reason = "st_mode is u32 on Linux, so its cast is a no-op there; st_dev is dev_t, i32 on macOS and u64 on Linux"
+        )]
         EntryStat {
             kind: FileType::from_raw_mode(stat.st_mode as _),
             owner: stat.st_uid,
@@ -1573,7 +1592,6 @@ mod tests {
     /// Every refusal of the scratch directory, word for word: the boot
     /// error an operator reads, the startup tests and the docs quote these.
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn scratch_refusals_read_word_for_word() {
         let path = || PathBuf::from("/srv/data.query-scratch");
         let unproven = |fault| ScratchError::Unproven {
@@ -2883,7 +2901,6 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn a_hold_refuses_what_it_cannot_prove() {
         let cases: [UnprovenCase; 7] = [
             (

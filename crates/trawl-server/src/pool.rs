@@ -1156,7 +1156,10 @@ enum ReadInput<'a> {
     Recorded,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one blocking run: executor, cancel latch, phase clock, DSL, source, input, pins, row cap, debug flag, callback"
+)]
 fn run_query_blocking(
     executor: &Executor,
     cancel: &CancelLatch,
@@ -1684,7 +1687,10 @@ impl ExecutorPool {
         .await
     }
 
-    #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatch and the worker closure stay together, so a panic in discovery, snapshot or walk reaches the slot cleanup"
+    )]
     pub async fn execute_capped(
         &self,
         query_id: u64,
@@ -1904,7 +1910,10 @@ impl ExecutorPool {
     }
 
     /// `query_id` must come from [`allocate_query_id`](Self::allocate_query_id).
-    #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatch and the worker closure stay together, so a panic in the stored-result read reaches the slot cleanup"
+    )]
     pub async fn execute_with_source(
         &self,
         query_id: u64,
@@ -2323,7 +2332,10 @@ impl ExecutorPool {
     }
 
     /// `query_id` must come from [`allocate_query_id`](Self::allocate_query_id).
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatch and the worker closure that writes and reads back the export file stay in one body"
+    )]
     pub async fn export_parquet(
         &self,
         query_id: u64,
@@ -2486,7 +2498,14 @@ impl ExecutorPool {
 
     /// `query_id` must come from [`allocate_query_id`](Self::allocate_query_id).
     /// `finish` runs only on a query that succeeded.
-    #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatch and the worker closure that runs and records the capture stay in one body"
+    )]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the capture's query id, DSL, source, row cap, deadline, work context and finish callback"
+    )]
     pub async fn capture<T: Send + 'static>(
         &self,
         query_id: u64,
@@ -3709,7 +3728,6 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    #[allow(clippy::too_many_lines)]
     async fn snapshot_files_bounded_by_permits() {
         use crate::bus::IngestBatch;
         use crate::hot_buffer::HotBufferConfig;

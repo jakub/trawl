@@ -170,7 +170,10 @@ fn severity_predicate_shape_costs() {
     }
     let ratio =
         |before: &Measured, after: &Measured| before.best.as_secs_f64() / after.best.as_secs_f64();
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "SQL text lengths in bytes, far below 2^52"
+    )]
     let sql_ratio =
         |before: &Measured, after: &Measured| before.sql_len as f64 / after.sql_len as f64;
     for (label, before, after, rejected) in [

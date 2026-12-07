@@ -1,0 +1,695 @@
+Classification run for #468, at base 90650f03.
+Every #[allow], #![allow] and cfg_attr(.., allow(..)) in crates/trawl-server, crates/trawl-engine and crates/trawl-crashdump was temporarily converted to expect; the conversion was reverted before this commit.
+Each leg ran from the worktree root with its stderr captured; only the `this lint expectation is unfulfilled` blocks are kept, verbatim. All three legs exited 0.
+Legs 1 and 2 build the same feature set: no crate declares a default feature, and the trawl-server dev-dependency on itself turns on test-support for --all-targets in both.
+
+=== leg 1 ===
+$ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets --no-default-features
+exit status: 0
+unfulfilled expectations: 40
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/executor.rs:3347:5
+     |
+3347 |     clippy::cast_lossless
+     |     ^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:651:17
+    |
+651 |                 clippy::unnecessary_cast,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:652:17
+    |
+652 |                 clippy::cast_possible_truncation,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:734:14
+    |
+734 |     #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+    |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:734:38
+    |
+734 |     #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/scratch.rs:1173:18
+     |
+1173 |         #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+     |                  ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/executor.rs:1010:14
+     |
+1010 |     #[expect(clippy::too_many_arguments)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-crashdump/src/caps.rs:300:9
+    |
+300 |         clippy::cast_sign_loss
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/tests/schema_probe.rs:892:10
+    |
+892 | #[expect(clippy::too_many_lines)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/scratch.rs:2886:14
+     |
+2886 |     #[expect(clippy::too_many_lines)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/from_saved.rs:76:10
+   |
+76 | #[expect(clippy::too_many_arguments)]
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/handlers.rs:973:10
+    |
+973 | #[expect(clippy::unused_async)]
+    |          ^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/live.rs:89:10
+   |
+89 | #[expect(clippy::too_many_lines)]
+   |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/owner_only.rs:450:5
+    |
+450 |     clippy::unnecessary_cast,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; permission bits fit both
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/owner_only.rs:451:5
+    |
+451 |     clippy::cast_possible_truncation,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; permission bits fit both
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/results/root.rs:418:17
+    |
+418 |                 clippy::unnecessary_cast,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: st_mode is u32 on Linux and u16 on macOS
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/results/service.rs:768:10
+    |
+768 | #[expect(clippy::too_many_lines)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/results/service.rs:2025:10
+     |
+2025 | #[expect(clippy::too_many_arguments)]
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/scheduler.rs:635:10
+    |
+635 | #[expect(clippy::too_many_arguments)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/store/investigations.rs:1254:10
+     |
+1254 | #[expect(clippy::too_many_arguments)] // one append, each part named
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/store/investigations.rs:1381:10
+     |
+1381 | #[expect(clippy::too_many_arguments)] // one write, each part named
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/pool.rs:1687:38
+     |
+1687 |     #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/pool.rs:1907:38
+     |
+1907 |     #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/repin/engine.rs:1869:14
+     |
+1869 |     #[expect(clippy::too_many_arguments)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/repin/jobs.rs:36:14
+   |
+36 |     #[expect(clippy::cast_possible_truncation)]
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/common/mod.rs:1452:10
+     |
+1452 | #[expect(clippy::too_many_lines)]
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/common/mod.rs:1466:10
+     |
+1466 | #[expect(clippy::too_many_lines)]
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/query_resources.rs:2164:10
+     |
+2164 | #[expect(clippy::too_many_lines)] // one door after another
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/schema_probe_guard.rs:299:10
+    |
+299 | #[expect(clippy::too_many_lines)] // one controlled publication, checked from both sides
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/results_root.rs:335:5
+    |
+335 |     dead_code,
+    |     ^^^^^^^^^
+    |
+    = note: this binary uses a subset of the namespace helper
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/request_limit/edge.rs:208:10
+    |
+208 | #[expect(clippy::too_many_lines)] // one saturated window per allowance, then every way a request ends
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/request_limit/routes.rs:673:10
+    |
+673 | #[expect(clippy::too_many_lines)] // one parked window, every probe and refusal read in it
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/repin.rs:5682:10
+     |
+5682 | #[expect(clippy::too_many_lines)] // three owners, each held, probed and released
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/http_api.rs:3327:10
+     |
+3327 | #[expect(clippy::too_many_lines)] // one fixture, three formats, four shapes
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/http_api.rs:3742:10
+     |
+3742 | #[expect(clippy::too_many_lines)] // three formats, four keys, two cancels each
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/ingest/compaction.rs:6930:14
+     |
+6930 |     #[expect(clippy::too_many_lines)] // one fixture, every way the chunk can end
+     |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/scheduler.rs:1796:14
+     |
+1796 |     #[expect(clippy::too_many_lines)] // one fixture per claim outcome
+     |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/syslog/tcp.rs:764:14
+    |
+764 |     #[expect(clippy::type_complexity)]
+    |              ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/syslog/udp.rs:150:14
+    |
+150 |     #[expect(clippy::type_complexity)]
+    |              ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/telemetry.rs:2704:18
+     |
+2704 |         #[expect(non_snake_case)]
+     |                  ^^^^^^^^^^^^^^
+
+=== leg 2 ===
+$ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets
+exit status: 0
+unfulfilled expectations: 40
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-crashdump/src/caps.rs:300:9
+    |
+300 |         clippy::cast_sign_loss
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/executor.rs:3347:5
+     |
+3347 |     clippy::cast_lossless
+     |     ^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:651:17
+    |
+651 |                 clippy::unnecessary_cast,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:652:17
+    |
+652 |                 clippy::cast_possible_truncation,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:734:14
+    |
+734 |     #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+    |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:734:38
+    |
+734 |     #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/scratch.rs:1173:18
+     |
+1173 |         #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+     |                  ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/executor.rs:1010:14
+     |
+1010 |     #[expect(clippy::too_many_arguments)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/tests/schema_probe.rs:892:10
+    |
+892 | #[expect(clippy::too_many_lines)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/scratch.rs:2886:14
+     |
+2886 |     #[expect(clippy::too_many_lines)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/from_saved.rs:76:10
+   |
+76 | #[expect(clippy::too_many_arguments)]
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/handlers.rs:973:10
+    |
+973 | #[expect(clippy::unused_async)]
+    |          ^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/live.rs:89:10
+   |
+89 | #[expect(clippy::too_many_lines)]
+   |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/owner_only.rs:450:5
+    |
+450 |     clippy::unnecessary_cast,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; permission bits fit both
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/owner_only.rs:451:5
+    |
+451 |     clippy::cast_possible_truncation,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; permission bits fit both
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/results/root.rs:418:17
+    |
+418 |                 clippy::unnecessary_cast,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: st_mode is u32 on Linux and u16 on macOS
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/results/service.rs:768:10
+    |
+768 | #[expect(clippy::too_many_lines)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/results/service.rs:2025:10
+     |
+2025 | #[expect(clippy::too_many_arguments)]
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/scheduler.rs:635:10
+    |
+635 | #[expect(clippy::too_many_arguments)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/store/investigations.rs:1254:10
+     |
+1254 | #[expect(clippy::too_many_arguments)] // one append, each part named
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/store/investigations.rs:1381:10
+     |
+1381 | #[expect(clippy::too_many_arguments)] // one write, each part named
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/pool.rs:1687:38
+     |
+1687 |     #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/pool.rs:1907:38
+     |
+1907 |     #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/repin/engine.rs:1869:14
+     |
+1869 |     #[expect(clippy::too_many_arguments)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/repin/jobs.rs:36:14
+   |
+36 |     #[expect(clippy::cast_possible_truncation)]
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/common/mod.rs:1452:10
+     |
+1452 | #[expect(clippy::too_many_lines)]
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/common/mod.rs:1466:10
+     |
+1466 | #[expect(clippy::too_many_lines)]
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/schema_probe_guard.rs:299:10
+    |
+299 | #[expect(clippy::too_many_lines)] // one controlled publication, checked from both sides
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/query_resources.rs:2164:10
+     |
+2164 | #[expect(clippy::too_many_lines)] // one door after another
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/repin.rs:5682:10
+     |
+5682 | #[expect(clippy::too_many_lines)] // three owners, each held, probed and released
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/results_root.rs:335:5
+    |
+335 |     dead_code,
+    |     ^^^^^^^^^
+    |
+    = note: this binary uses a subset of the namespace helper
+    = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/http_api.rs:3327:10
+     |
+3327 | #[expect(clippy::too_many_lines)] // one fixture, three formats, four shapes
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/tests/http_api.rs:3742:10
+     |
+3742 | #[expect(clippy::too_many_lines)] // three formats, four keys, two cancels each
+     |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/request_limit/edge.rs:208:10
+    |
+208 | #[expect(clippy::too_many_lines)] // one saturated window per allowance, then every way a request ends
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/tests/request_limit/routes.rs:673:10
+    |
+673 | #[expect(clippy::too_many_lines)] // one parked window, every probe and refusal read in it
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/ingest/compaction.rs:6930:14
+     |
+6930 |     #[expect(clippy::too_many_lines)] // one fixture, every way the chunk can end
+     |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/scheduler.rs:1796:14
+     |
+1796 |     #[expect(clippy::too_many_lines)] // one fixture per claim outcome
+     |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/syslog/tcp.rs:764:14
+    |
+764 |     #[expect(clippy::type_complexity)]
+    |              ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/syslog/udp.rs:150:14
+    |
+150 |     #[expect(clippy::type_complexity)]
+    |              ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/telemetry.rs:2704:18
+     |
+2704 |         #[expect(non_snake_case)]
+     |                  ^^^^^^^^^^^^^^
+
+=== leg 3 ===
+$ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --lib --bins --no-default-features
+exit status: 0
+unfulfilled expectations: 22
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/executor.rs:3347:5
+     |
+3347 |     clippy::cast_lossless
+     |     ^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:651:17
+    |
+651 |                 clippy::unnecessary_cast,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:652:17
+    |
+652 |                 clippy::cast_possible_truncation,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:734:14
+    |
+734 |     #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+    |              ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-engine/src/scratch.rs:734:38
+    |
+734 |     #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/scratch.rs:1173:18
+     |
+1173 |         #[expect(clippy::cast_sign_loss, clippy::unnecessary_cast)]
+     |                  ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-engine/src/executor.rs:1010:14
+     |
+1010 |     #[expect(clippy::too_many_arguments)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/from_saved.rs:76:10
+   |
+76 | #[expect(clippy::too_many_arguments)]
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unfulfilled_lint_expectations)]` on by default
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/handlers.rs:973:10
+    |
+973 | #[expect(clippy::unused_async)]
+    |          ^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/live.rs:89:10
+   |
+89 | #[expect(clippy::too_many_lines)]
+   |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/owner_only.rs:450:5
+    |
+450 |     clippy::unnecessary_cast,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; permission bits fit both
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/owner_only.rs:451:5
+    |
+451 |     clippy::cast_possible_truncation,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: RawMode is u32 on Linux and u16 on macOS; permission bits fit both
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/results/root.rs:418:17
+    |
+418 |                 clippy::unnecessary_cast,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: st_mode is u32 on Linux and u16 on macOS
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/results/service.rs:768:10
+    |
+768 | #[expect(clippy::too_many_lines)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/results/service.rs:2025:10
+     |
+2025 | #[expect(clippy::too_many_arguments)]
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+   --> crates/trawl-server/src/scheduler.rs:635:10
+    |
+635 | #[expect(clippy::too_many_arguments)]
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/store/investigations.rs:1254:10
+     |
+1254 | #[expect(clippy::too_many_arguments)] // one append, each part named
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/store/investigations.rs:1381:10
+     |
+1381 | #[expect(clippy::too_many_arguments)] // one write, each part named
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/pool.rs:1687:38
+     |
+1687 |     #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/pool.rs:1907:38
+     |
+1907 |     #[expect(clippy::too_many_lines, clippy::too_many_arguments)]
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+    --> crates/trawl-server/src/repin/engine.rs:1869:14
+     |
+1869 |     #[expect(clippy::too_many_arguments)]
+     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: this lint expectation is unfulfilled
+  --> crates/trawl-server/src/repin/jobs.rs:36:14
+   |
+36 |     #[expect(clippy::cast_possible_truncation)]
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

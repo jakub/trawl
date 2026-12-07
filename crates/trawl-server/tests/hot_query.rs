@@ -2,6 +2,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "pinned_where_let_hot_cold_and_stream_agree and severity_pin_agrees_hot_cold_and_stream each run a table of DSL cases"
+)]
+
 mod common;
 
 use std::sync::Arc;
@@ -561,7 +566,6 @@ async fn service_scoped_query_without_hot_buffer_survives_sibling_service_hours(
 }
 
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // one linear end-to-end narrative
 async fn pinned_where_let_hot_cold_and_stream_agree() {
     use trawl_core::filter::CompiledFilter;
     use trawl_core::pin_scope::PinScope;
@@ -696,7 +700,6 @@ async fn pinned_where_let_hot_cold_and_stream_agree() {
 }
 
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // one linear end-to-end narrative
 async fn severity_pin_agrees_hot_cold_and_stream() {
     use trawl_core::filter::CompiledFilter;
     use trawl_server::catalog::FieldCatalog;

@@ -113,7 +113,10 @@ pub(crate) fn retention(config: &InvestigationConfig) -> RetentionRule {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one step's state, key, attach target, executed DSL, bounds, request id, query id and deadline"
+)]
 pub(crate) async fn begin(
     state: &AppState,
     verified: &VerifiedKey,
@@ -870,7 +873,10 @@ mod pg_tests {
     }
 
     async fn impatient(pool: &PgPool) -> PgPool {
-        #[allow(clippy::disallowed_methods)] // a pool whose timeout is the test's
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "reuses this unit test's sqlx fixture PgConnectOptions; fixture_pool_with_acquire_timeout takes a DSN (ADR-0021 ruling 3)"
+        )]
         let impatient = sqlx::postgres::PgPoolOptions::new()
             .max_connections(1)
             .acquire_timeout(Duration::from_millis(300))
@@ -964,7 +970,10 @@ mod pg_tests {
         let (stalled, stalled_seq) = running_step(&store, 310).await;
         let (healthy, healthy_seq) = running_step(&store, 311).await;
         let proxy = crate::answer_hold::Proxy::start(&pool.connect_options()).await;
-        #[allow(clippy::disallowed_methods)] // the stalled write's sessions, through the proxy
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the stalled write's sessions, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
+        )]
         let through = sqlx::postgres::PgPoolOptions::new()
             .max_connections(2)
             .connect_with(proxy.options(&pool.connect_options()))
@@ -1027,7 +1036,10 @@ mod pg_tests {
         let (stalled, stalled_seq) = running_step(&store, 310).await;
         let (healthy, healthy_seq) = running_step(&store, 311).await;
         let proxy = crate::answer_hold::Proxy::start(&pool.connect_options()).await;
-        #[allow(clippy::disallowed_methods)] // the stalled write's sessions, through the proxy
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the stalled write's sessions, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
+        )]
         let through = sqlx::postgres::PgPoolOptions::new()
             .max_connections(2)
             .connect_with(
@@ -1133,7 +1145,10 @@ mod pg_tests {
         const B: i64 = 8;
         let store = InvestigationStore::new(pool.clone());
         let proxy = crate::answer_hold::Proxy::start(&pool.connect_options()).await;
-        #[allow(clippy::disallowed_methods)] // the held write's session, through the proxy
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the held write's session, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
+        )]
         let through = sqlx::postgres::PgPoolOptions::new()
             .max_connections(1)
             .connect_with(proxy.options(&pool.connect_options()))

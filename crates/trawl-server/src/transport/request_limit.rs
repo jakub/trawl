@@ -85,7 +85,10 @@ pub(crate) struct RequestLimit {
 }
 
 impl RequestLimit {
-    #[allow(clippy::cast_precision_loss)] // gauge values are f64; sizes stay far below 2^52
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "gauge values are f64; sizes stay far below 2^52"
+    )]
     pub(crate) fn new(max_concurrent_requests: usize) -> Arc<Self> {
         for (allowance, size) in [
             (Allowance::Regular, max_concurrent_requests),

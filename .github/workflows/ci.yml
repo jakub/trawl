@@ -217,6 +217,7 @@ jobs:
           shared-key: clippy
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --no-default-features
+      - run: cargo clippy --workspace --lib --bins --no-default-features --features trawl-cli/clipboard
 
   test-build:
     # Every compile-time path the tests bake in with env!() (CARGO_MANIFEST_DIR,

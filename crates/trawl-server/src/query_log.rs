@@ -397,7 +397,7 @@ impl Serialize for TimingDebug {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(Some(self.phases.len() + 1))?;
         for (phase, us) in &self.phases {
-            #[allow(clippy::cast_precision_loss)] // exact below 2^53 µs, 285 years
+            #[expect(clippy::cast_precision_loss, reason = "exact below 2^53 µs, 285 years")]
             map.serialize_entry(phase.as_str(), &(*us as f64 / 1_000.0))?;
         }
         map.serialize_entry("total", &self.total)?;

@@ -223,9 +223,10 @@ async fn guard_advisory_lock(mut conn: PgConnection, lost_tx: watch::Sender<bool
 
 impl StorageState {
     pub async fn connect(database_url: &str) -> Result<Self, StoreError> {
-        // StorageState::connect is the named production pool owner for
-        // trawld's app-state database (ADR-0021 ruling 3).
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "StorageState::connect is the named production pool owner for trawld's app-state database (ADR-0021 ruling 3)"
+        )]
         let pool = PgPoolOptions::new()
             .max_connections(MAX_CONNECTIONS)
             // Boot fails fast on an unreachable database instead of

@@ -120,7 +120,10 @@ pub(crate) struct ProcessTally {
 /// [`crate::repin::plan::ScanTallies`]); supplying it skips the aggregate
 /// recount, and supplying a stale one would misreport the rewrite, so the
 /// caller owns the signature check.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one file: connection, data and shadow dirs, relative path, field, reading, flipped pins and precount"
+)]
 pub(crate) fn process_file(
     conn: &duckdb::Connection,
     data_dir: &Path,
@@ -192,7 +195,10 @@ pub(crate) fn affected_schema(
     Ok(carries.then_some((schema, layout)))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one rewrite: connection, source and destination, schema, layout, field, reading, flipped pins, precount"
+)]
 fn rewrite_affected(
     conn: &duckdb::Connection,
     src: &Path,

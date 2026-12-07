@@ -60,7 +60,10 @@ use crate::shutdown::{ACCEPT_ERROR_BACKOFF, ShutdownRx, shutdown_observed, shutd
 use crate::state::{AppState, HttpConfig};
 use crate::tls;
 
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one route per API endpoint, with its layers, in one table"
+)]
 pub fn router(state: AppState, http: &HttpConfig) -> Router {
     let max_body = http.max_request_body_bytes;
     let ingest_enabled = state.ingest.wal_writer.is_some();
@@ -617,7 +620,10 @@ pub async fn serve_with_listener_h2_for_tests(
 /// has reaped a finished connection task. The timeouts and the probe
 /// belong to this one server.
 #[cfg(feature = "test-support")]
-#[allow(clippy::too_many_arguments)] // one seam, every production argument plus the two it adds
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one seam, every production argument plus the two it adds"
+)]
 pub async fn serve_with_listener_and_timeouts(
     listener: std::net::TcpListener,
     timeouts: ConnectionTimeouts,
@@ -692,9 +698,13 @@ impl Incoming {
         self.listener.accept().await
     }
 
-    // The probe lives on `self` only under `test-support`; the signature stays
-    // the same in every build so the accept loop's call sites carry no cfg.
-    #[cfg_attr(not(any(test, feature = "test-support")), allow(clippy::unused_self))]
+    #[cfg_attr(
+        not(any(test, feature = "test-support")),
+        expect(
+            clippy::unused_self,
+            reason = "the probe lives on self only under cfg(test) or test-support; the signature stays the same in every build"
+        )
+    )]
     fn note_tracked(&self, tracked: usize) {
         #[cfg(any(test, feature = "test-support"))]
         if let Some(probe) = &self.probe {
@@ -710,7 +720,10 @@ impl Incoming {
     }
 }
 
-#[allow(clippy::too_many_lines)] // accept loop + shutdown drain are cohesive
+#[expect(
+    clippy::too_many_lines,
+    reason = "the accept select and the shutdown drain share the receivers set up at the top"
+)]
 async fn accept_loop(
     mut incoming: Incoming,
     tls_acceptor: TlsAcceptor,

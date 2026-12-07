@@ -4,11 +4,17 @@
 
 //! The live chunk calibration (ADR-0063).
 
-#![allow(
+#![expect(
     clippy::cast_precision_loss,
+    reason = "event and sample counts cast to f64 are far below 2^52, so the rates and ranks start from exact counts"
+)]
+#![expect(
     clippy::cast_possible_truncation,
+    reason = "u64 remainders below ALPHABET.len() or 19 fit usize; batches and quantile ranks round up with ceil(), the publisher's interval index truncates"
+)]
+#![expect(
     clippy::cast_sign_loss,
-    reason = "durations and rates for a printed table"
+    reason = "every f64 cast to usize is a ratio of non-negative durations, or a quantile in [0, 1] times a count"
 )]
 
 use std::fmt::Write as _;

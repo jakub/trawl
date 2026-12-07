@@ -465,7 +465,10 @@ pub(crate) async fn execute_scheduled_query(
             .map_or_else(Outcome::of_error, |_| Outcome::Success),
         end,
     );
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a run's duration in ms; u64 milliseconds cover 584 million years"
+    )]
     let duration_ms = end.saturating_duration_since(start).as_millis() as u64;
 
     match result {
@@ -632,7 +635,6 @@ fn log_store_fault(run_id: i64, err: crate::store::StoreError, what: &'static st
     );
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) async fn finish_run_or_recover(
     schedule_store: &ScheduleStore,
     base_dir: &str,
@@ -1793,7 +1795,6 @@ mod tests {
     }
 
     #[sqlx::test]
-    #[allow(clippy::too_many_lines)] // one fixture per claim outcome
     async fn lease_count_and_return(pool: sqlx::PgPool) {
         use chrono::{DateTime, Utc};
 

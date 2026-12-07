@@ -8,6 +8,11 @@
 //! Tests tell their lines apart by request id and their metric series by
 //! service name.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "wal_failure_counts_only_acknowledged_groups is one end-to-end scenario"
+)]
+
 mod common;
 
 use std::io::Write;
@@ -831,7 +836,6 @@ async fn keys_are_attributed_per_request() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // two requests, stated in order
 async fn wal_failure_counts_only_acknowledged_groups() {
     sinks();
     let server = common::setup().await;

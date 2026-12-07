@@ -172,7 +172,10 @@ async fn shutdown_signalled(shutdown_rx: &mut watch::Receiver<bool>) {
 /// The idle timeout covers reads only, never the wait for batcher
 /// capacity. On shutdown, a frame still waiting for capacity is counted
 /// dropped.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one connection: stream, peer, sender, door, service map, default service, idle timeout, event cap, stats, shutdown"
+)]
 async fn handle_tcp_connection(
     stream: tokio::net::TcpStream,
     source_ip: std::net::IpAddr,
@@ -593,7 +596,6 @@ mod tests {
     /// step is ordered by an event: the parked channel send, a timer the
     /// runtime has fired, a hot-buffer count. Nothing waits on the clock.
     #[tokio::test(start_paused = true)]
-    #[allow(clippy::too_many_lines)] // one scenario, stated in order
     async fn tcp_stalls_without_disconnect_and_ingests_each_frame_once_after_drain() {
         use super::super::batch::{SyslogBatcher, test_support};
         use crate::test_timing::{until, until_polling};
@@ -761,7 +763,6 @@ mod tests {
             .unwrap();
     }
 
-    #[allow(clippy::type_complexity)]
     async fn spawn_faulty(
         faults: Vec<Fault>,
         stats: Option<Arc<SyslogStats>>,

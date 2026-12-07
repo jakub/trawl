@@ -147,7 +147,6 @@ mod tests {
     };
     use super::*;
 
-    #[allow(clippy::type_complexity)]
     async fn spawn_faulty(
         faults: Vec<Fault>,
     ) -> (

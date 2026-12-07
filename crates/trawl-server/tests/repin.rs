@@ -2,6 +2,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "ten long tests, one end-to-end repin scenario per test"
+)]
+
 mod common;
 
 use std::os::unix::fs::MetadataExt as _;
@@ -246,7 +251,6 @@ fn event(service: &str, extra: &serde_json::Value) -> serde_json::Value {
 }
 
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // one incomplete rollup, its recovery, and both repin paths
 async fn pending_rollup_blocks_repin_before_scan_and_preserves_recovery() {
     use trawl_server::error::ServerError;
     use trawl_server::publication::CorpusUnsettled;
@@ -1012,7 +1016,6 @@ async fn a_disconnected_caller_does_not_strand_the_running_slot() {
 /// per PASS), and the query across the cutover is ordered by a second hold
 /// past the point of no return.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn ingest_queries_and_a_second_repin_ride_through_a_slow_rewrite() {
     let h = hang_guard_harness().await;
 
@@ -1240,7 +1243,6 @@ async fn ingest_queries_and_a_second_repin_ride_through_a_slow_rewrite() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn events_ingested_during_the_final_pause_stay_visible_exactly_once() {
     let h = harness().await;
     let hot = h
@@ -1397,7 +1399,6 @@ async fn events_ingested_during_the_final_pause_stay_visible_exactly_once() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn boot_reconciliation_completes_a_recovered_cutover() {
     let h = harness().await;
 
@@ -1573,7 +1574,6 @@ async fn boot_reconciliation_completes_a_recovered_cutover() {
 #[tokio::test(flavor = "multi_thread")]
 // The crash state has to be built by hand (claim, stage, plant marker and
 // shadow), and both boot halves run twice.
-#[allow(clippy::too_many_lines)]
 async fn boot_reconciliation_materialises_the_staged_evidence() {
     let h = harness().await;
 
@@ -2503,7 +2503,6 @@ impl Harness {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one cancel, and everything it must leave alone
 async fn a_mid_build_cancel_leaves_the_corpus_and_the_staging_untouched() {
     let h = hang_guard_harness().await;
     for svc in ["api", "web", "worker"] {
@@ -3526,7 +3525,6 @@ async fn a_late_answer_reads_no_job_row_after_its_bound() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one held claim, sixteen requests, and the job they leave
 async fn requests_dropped_before_their_claim_leave_one_claim_in_flight() {
     use sqlx::Connection as _;
     use trawl_server::error::ServerError;
@@ -3870,7 +3868,6 @@ async fn a_crash_between_a_cancel_request_and_its_effect_recovers_as_failed() {
 /// One test rather than three: the capture layer is a global subscriber and
 /// only the first installer in a process wins.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // three cancel paths, one subscriber
 async fn cancel_audit_events_name_the_actor_the_stage_and_the_refusal() {
     use audit_capture::Capture;
     use tracing_subscriber::prelude::*;
@@ -4595,7 +4592,6 @@ async fn mid_build_growth_past_the_default_ceiling_refuses_the_cutover() {
 // Three jobs in one body: the capture layer is a global subscriber, so the
 // forced, refused and unforced cases have to share a process to prove the
 // record fires for exactly one of them.
-#[allow(clippy::too_many_lines)]
 async fn the_repin_audit_records_forced_cutovers_and_recovered_ack_clears() {
     use common::audit_capture::Capture;
     use tracing_subscriber::prelude::*;
@@ -5148,7 +5144,6 @@ fn stored_status(file: &std::path::Path) -> (String, Vec<i64>) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one held job, eight refusals, and the job that follows
 async fn cleanup_excludes_next_repin_until_owner_release() {
     let h = harness().await;
     for svc in ["api", "web", "worker"] {
@@ -5679,7 +5674,6 @@ impl Harness {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // three owners, each held, probed and released
 async fn admission_owner_survives_disconnect_and_blocking_work() {
     use sqlx::Connection as _;
     use trawl_server::error::ServerError;

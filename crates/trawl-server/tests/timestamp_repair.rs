@@ -4,6 +4,11 @@
 
 //! End-to-end tests for malformed-time handling (ADR-0008).
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "trigger_variants_survive_ingest_compact_query is one end-to-end scenario"
+)]
+
 mod common;
 
 use std::time::Duration;
@@ -24,7 +29,6 @@ fn first_row_string(result: &trawl_api::value::QueryResult, column: &str) -> Opt
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn trigger_variants_survive_ingest_compact_query() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let root = tmp.path().to_path_buf();

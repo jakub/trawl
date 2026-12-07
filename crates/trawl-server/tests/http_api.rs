@@ -4,6 +4,11 @@
 
 //! End-to-end HTTPS API tests for trawld.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "the long tests run end to end over HTTPS against a booted trawld; every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix"
+)]
+
 mod common;
 
 use std::sync::Arc;
@@ -364,7 +369,6 @@ mod telemetry {
 /// one global subscriber ([`telemetry`]), and this is the test that
 /// starts them.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn query_export_and_stream_telemetry_carry_no_user_content() {
     let _alone = telemetry::LIFECYCLE.write().await;
     let installed = telemetry::installed();
@@ -1220,7 +1224,6 @@ async fn queries_accessible_by_analyst_and_reader() {
 /// until the test lets it go, so every assertion below runs against a
 /// state that cannot move.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one retained window, asserted from three readers
 async fn retained_work_is_listed_once_and_carries_its_display_metadata() {
     use trawl_server::pool::seam::Seam;
 
@@ -1574,7 +1577,6 @@ async fn ingest_accepts_ndjson() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)]
 async fn vector_shaped_ingest_is_queryable() {
     let server = setup().await;
     let ingest = HttpClient::new_insecure(&server.url, &server.ingest_token).unwrap();
@@ -3324,7 +3326,6 @@ fn assert_result_too_large<T: std::fmt::Debug>(
 /// The caps are shrunk to five interactive rows and fifty export rows so
 /// that twenty events cross the first and sixty cross the second.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one fixture, three formats, four shapes
 async fn export_is_capped_by_max_export_rows_not_max_result_rows() {
     use trawl_api::ExportFormat;
 
@@ -3739,7 +3740,6 @@ async fn a_running_export_is_listed() {
 /// `cancel_query_isolated_by_key_id_not_name` holds a query. A cancel
 /// reaches a listed export whether it waits for a permit or has one.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // three formats, four keys, two cancels each
 async fn a_running_export_is_cancellable_by_its_owner() {
     use trawl_server::pool::seam::Seam;
 
@@ -4365,7 +4365,6 @@ async fn exports_record_counts_in_both_histories() {
 /// when its request ends. Nothing waits out a wall clock except the
 /// one-second budget that the timeout and the capacity refusal are about.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // five outcomes, three formats
 async fn export_outcomes_are_recorded_once() {
     use trawl_server::pool::seam::Seam;
 
@@ -4514,7 +4513,6 @@ async fn export_outcomes_are_recorded_once() {
 /// The metrics belong to the process, so every assertion is a delta
 /// around one request, never an absolute value.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one delta per outcome and format
 async fn exports_are_counted_once() {
     use trawl_server::pool::seam::Seam;
 
@@ -4650,7 +4648,6 @@ async fn exports_are_counted_once() {
 /// under the `BUDGET` + 1s bound below. A write given a fresh full budget
 /// would answer about `HOLD + BUDGET` in, 2s past that bound.
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // a failed store, then a stalled one
 async fn export_history_failure_keeps_the_body() {
     use sqlx::{Connection as _, Executor as _};
     use trawl_server::pool::seam::Seam;
@@ -7101,7 +7098,6 @@ async fn schedule_response_carries_window_fields() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one listing, every run shape it carries
 async fn run_listing_carries_window_and_truncated_flag() {
     use trawl_server::report_window::{ReportWindow, WindowKind};
     use trawl_server::store::{DueClaim, RunClaim, RunStatus, ScheduleStore};
@@ -7575,7 +7571,6 @@ const SHAPE_PERMISSIONS: &[&str] = &[
     "schema_write",
 ];
 
-#[allow(clippy::too_many_lines)]
 #[tokio::test(flavor = "multi_thread")]
 async fn every_handlers_route_judges_authority_before_request_shape() {
     use reqwest::Method;

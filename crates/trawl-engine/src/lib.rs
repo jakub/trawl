@@ -4,6 +4,14 @@
 
 //! trawl-engine: `DuckDB` integration and query execution.
 
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "scratch_refusals_read_word_for_word is a table of 23 independent (ScratchError, message) cases"
+    )
+)]
+
 pub mod cancel;
 pub mod column_type;
 pub mod error;

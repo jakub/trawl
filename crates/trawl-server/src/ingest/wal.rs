@@ -404,7 +404,13 @@ impl WalWriter {
         ))
     }
 
-    #[cfg_attr(not(test), allow(clippy::unused_self))]
+    #[cfg_attr(
+        not(test),
+        expect(
+            clippy::unused_self,
+            reason = "self holds the injected forced WAL names only under cfg(test)"
+        )
+    )]
     fn next_name(&self, service: &str) -> std::io::Result<WalName> {
         #[cfg(test)]
         if let Some(name) = self.forced_names.lock().pop_front() {
@@ -511,7 +517,13 @@ impl WalWriter {
         .increment(1);
     }
 
-    #[cfg_attr(not(any(test, feature = "test-support")), allow(clippy::unused_self))]
+    #[cfg_attr(
+        not(any(test, feature = "test-support")),
+        expect(
+            clippy::unused_self,
+            reason = "self holds the injected directory-sync faults only under test or test-support"
+        )
+    )]
     fn sync_directory(&self, dir: &Path) -> std::io::Result<()> {
         #[cfg(test)]
         self.synced_dirs.lock().push(dir.to_path_buf());
@@ -530,7 +542,13 @@ impl WalWriter {
         File::open(dir).and_then(|d| d.sync_all())
     }
 
-    #[cfg_attr(not(test), allow(clippy::unused_self))]
+    #[cfg_attr(
+        not(test),
+        expect(
+            clippy::unused_self,
+            reason = "self holds the injected withdrawal fault only under cfg(test)"
+        )
+    )]
     fn withdraw(&self, path: &Path) -> std::io::Result<()> {
         #[cfg(test)]
         if self
@@ -542,7 +560,13 @@ impl WalWriter {
         std::fs::remove_file(path)
     }
 
-    #[cfg_attr(not(test), allow(clippy::unused_self))]
+    #[cfg_attr(
+        not(test),
+        expect(
+            clippy::unused_self,
+            reason = "self holds the injected staging-file unlink fault only under cfg(test)"
+        )
+    )]
     fn unlink_tmp(&self, path: &Path) -> std::io::Result<()> {
         #[cfg(test)]
         if self

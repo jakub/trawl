@@ -33,7 +33,6 @@ pub struct JobReading {
 
 impl JobGeneration {
     #[must_use]
-    #[allow(clippy::cast_possible_truncation)]
     pub fn read(&self) -> JobReading {
         let word = self.word.load(Ordering::SeqCst);
         JobReading {

@@ -1127,7 +1127,10 @@ async fn held_past_the_deadline(pool: PgPool, pattern: &'static [u8], refused: b
             .unwrap();
         locked = Some(holder);
     }
-    #[allow(clippy::disallowed_methods)] // one session, through the proxy
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this pool is one session through the answer-hold proxy, which fixture_pool cannot build (ADR-0021 ruling 3)"
+    )]
     let through = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
         .connect_with(options)

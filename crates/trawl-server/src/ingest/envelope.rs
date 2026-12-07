@@ -532,7 +532,10 @@ fn cap_string_values(out: &mut Map<String, Value>, changes: &mut Vec<FieldChange
 }
 
 #[derive(Default)]
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four independent facts one prefix strip records; they are not states of one enum"
+)]
 struct PrefixStrip {
     reserved_prefix: bool,
     name_empty: bool,
@@ -839,7 +842,10 @@ fn capture_raw(
 ///
 /// Each step records its own decision in the [`Lineage`] as it makes it,
 /// so the lineage is never reconstructed from the rules afterwards.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "steps 1 to 8 above run in order, each recording its decision in the Lineage as it makes it"
+)]
 pub fn canonicalize(
     obj: &Map<String, Value>,
     ctx: &EnvelopeContext<'_>,

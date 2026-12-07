@@ -73,7 +73,6 @@ pub(crate) fn run_file(run_id: i64, data_dir: &str, result_path: &str) -> RunFil
 
 /// `stage_span_end` is the byte offset in `original_dsl` where the
 /// `from saved` stage ends (from the `Spanned` wrapper).
-#[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve(
     stage: &FromSavedStage,
     original_dsl: &str,

@@ -152,6 +152,11 @@
 //! stored value. A query over either stays correct and pays in proportion
 //! to the longer subject.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "families() and reported() are tables of independent named regex templates"
+)]
+
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
@@ -634,10 +639,6 @@ fn between_b_and_none(x: Alphabet, inner: &str) -> String {
     format!("\\B{inner}{}", x.none)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one entry per family, kept in one list"
-)]
 fn families() -> Vec<Template> {
     let edge =
         |name: &str, body: fn(Alphabet, usize) -> String| named(name, body, plus_one, Knob::Edge);
@@ -804,10 +805,6 @@ fn families() -> Vec<Template> {
     ]
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one entry per reported shape, kept in one list"
-)]
 fn reported() -> Vec<Template> {
     let at = |name: &str, body: fn(Alphabet, usize) -> String, ks: &'static [usize]| {
         named(name, body, plus_one, Knob::At(ks))
@@ -1723,7 +1720,10 @@ fn admission() {
     print!("{out}");
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a KiB figure for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "byte sizes of compiled regex programs held in memory, bounded by host RAM far below 2^52, so f64 holds them exactly"
+)]
 fn kib(bytes: usize) -> f64 {
     bytes as f64 / 1024.0
 }
