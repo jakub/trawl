@@ -43,7 +43,7 @@ fn capget() -> io::Result<[CapData; 2]> {
     // live, correctly sized `#[repr(C)]` locals owned by this frame.
     #[expect(
         unsafe_code,
-        reason = "the capget syscall writes through raw pointers to the header and data locals"
+        reason = "the capget syscall takes raw pointers to the header, which it reads, and the data array, which it writes"
     )]
     let rc = unsafe {
         libc::syscall(
@@ -321,10 +321,10 @@ mod tests {
         reason = "`AF_UNIX` is 1 and the address length is under 128, so both fit their kernel types"
     )]
     #[cfg_attr(
-        target_arch = "x86_64",
+        any(target_arch = "x86_64", target_arch = "x86"),
         expect(
             clippy::cast_possible_wrap,
-            reason = "a `u8` byte into `c_char`, which is signed on x86_64; only the bit pattern reaches the kernel"
+            reason = "a `u8` byte into `c_char`, which is signed on x86_64 and x86; only the bit pattern reaches the kernel"
         )
     )]
     fn abstract_addr(name: &str) -> (libc::sockaddr_un, libc::socklen_t) {

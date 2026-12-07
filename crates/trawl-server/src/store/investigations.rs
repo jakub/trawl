@@ -458,7 +458,10 @@ impl InvestigationStore {
     /// An investigation whose deadline is pinned at its ceiling stays due
     /// after the write slides it, and the due-write rule prunes again, the
     /// promoted results included.
-    #[expect(clippy::too_many_arguments, reason = "one append, each part named")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the investigation, actor, payload, result ids to promote, now, retention rule and lock deadline"
+    )]
     pub async fn append_citing(
         &self,
         id: &InvestigationId,
@@ -494,7 +497,10 @@ impl InvestigationStore {
         cited
     }
 
-    #[expect(clippy::too_many_arguments, reason = "one append, each part named")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the investigation, actor, payload, result ids to promote, now, retention rule and lock deadline"
+    )]
     async fn citing_transaction(
         &self,
         id: &InvestigationId,
@@ -637,7 +643,10 @@ impl InvestigationStore {
         })
     }
 
-    #[expect(clippy::too_many_arguments, reason = "one overwrite, each part named")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the investigation, finding seq, expected seq, new status, actor, now and retention rule of one appended FindingStatus entry"
+    )]
     pub async fn set_finding_status(
         &self,
         id: &InvestigationId,
@@ -1268,7 +1277,10 @@ async fn append_open_in(
     Ok(Appended { entry, pruned })
 }
 
-#[expect(clippy::too_many_arguments, reason = "one append, each part named")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the open transaction, investigation, actor, payload, its encoded text, result ids to promote, now and retention rule"
+)]
 async fn citing_in(
     tx: &mut WriteTx,
     id: &InvestigationId,
@@ -1354,7 +1366,10 @@ pub(crate) async fn prune_if_due(
     expired_files(files)
 }
 
-#[expect(clippy::too_many_arguments, reason = "one write, each part named")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the open transaction, investigation, its locked row, actor, payload, encoded text, now and retention rule"
+)]
 async fn append_in(
     tx: &mut WriteTx,
     id: &InvestigationId,

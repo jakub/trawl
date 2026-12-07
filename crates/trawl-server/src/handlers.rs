@@ -730,7 +730,7 @@ fn corpus_check(publication: &crate::publication::PublicationGate) -> &'static s
 
 #[expect(
     clippy::fn_params_excessive_bools,
-    reason = "subsystem flags, call sites are named"
+    reason = "five independent subsystem health flags, each of which alone degrades the status; none implies another"
 )]
 fn derive_health_status(
     duckdb: EngineCheck,
@@ -3006,7 +3006,7 @@ pub async fn get_report_run(
 /// `POST /api/v1/export` — export query results as CSV, JSON, or Parquet.
 #[expect(
     clippy::too_many_lines,
-    reason = "one export request: the pending id, tracker entry and refusal record open and drop in a fixed order"
+    reason = "one export request: the pending id, tracker entry and timing account open in order, and every early return goes through refused"
 )]
 pub async fn export(
     State(state): State<AppState>,

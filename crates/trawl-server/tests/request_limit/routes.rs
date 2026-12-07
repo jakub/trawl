@@ -18,7 +18,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "the long test holds the regular allowance saturated, then checks each control route while it stays saturated"
 )]
 
 use std::net::SocketAddr;

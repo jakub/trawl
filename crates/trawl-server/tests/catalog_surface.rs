@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "one long test runs each schema read command on one seeded catalog; the ack audit test asserts the lifecycle under one global subscriber"
 )]
 
 mod common;

@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "refusals() is a table of independent Refusal fixture rows, one per storage refusal, and asserts nothing"
 )]
 
 use std::ffi::OsString;

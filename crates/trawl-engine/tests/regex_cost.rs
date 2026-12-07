@@ -58,11 +58,6 @@
 //! - prefixes: none, `\B`, `(?:\b|\B)`, `(?m:^)?`, an empty capture group,
 //!   a repeat of nothing, `(?:)?`, and an empty alternation, `(?:|)`;
 //! - wrappers: none, a capture group, `?`, two nested `?`, an alternation
-
-#![allow(
-    clippy::too_many_lines,
-    reason = "families() and reported() keep one template per pattern shape in one list"
-)]
 //!   with `[abc]`, and `{0,2}`.
 //!
 //! The outer shapes are `a (?:unit){k} [^abc]` for every combination,
@@ -156,6 +151,11 @@
 //! subject such as `concat(message, message)` can be longer than any one
 //! stored value. A query over either stays correct and pays in proportion
 //! to the longer subject.
+
+#![allow(
+    clippy::too_many_lines,
+    reason = "families() and reported() keep one template per pattern shape in one list"
+)]
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -1720,7 +1720,10 @@ fn admission() {
     print!("{out}");
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a KiB figure for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "byte sizes of compiled regex programs held in memory, bounded by host RAM far below 2^52, so f64 holds them exactly"
+)]
 fn kib(bytes: usize) -> f64 {
     bytes as f64 / 1024.0
 }

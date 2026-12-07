@@ -4,7 +4,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "each long test drives one repin job through holds, crashes or cancels and checks the corpus, catalog and audit after each stage"
 )]
 
 mod common;

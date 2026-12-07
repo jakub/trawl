@@ -292,8 +292,6 @@ async fn pin_write_failure_retains_wal_and_writes_nothing() {
     });
     h.ingest.ingest(&[event]).await.expect("ingest");
 
-    // Deliberately unreachable: this pool exists to simulate a dead
-    // catalog store, not to reach a fixture database (ADR-0021 ruling 3).
     #[expect(
         clippy::disallowed_methods,
         reason = "this pool is deliberately unreachable, to simulate a dead catalog store, not a fixture database (ADR-0021 ruling 3)"

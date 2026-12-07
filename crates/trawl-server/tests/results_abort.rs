@@ -19,7 +19,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "each long test drops a capture at one point in its work, then checks its charges before and after the work stops"
 )]
 
 mod common;

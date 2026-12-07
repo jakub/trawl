@@ -22,7 +22,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "each long test stalls compaction on its catalog, then checks admission, reads and health in order against that one stalled state"
 )]
 
 mod common;

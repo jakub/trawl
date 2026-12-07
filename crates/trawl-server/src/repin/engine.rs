@@ -841,7 +841,7 @@ impl RepinEngine {
     )]
     #[expect(
         clippy::too_many_lines,
-        reason = "the ladder is long because it is a ladder: every rung terminalizes the claimed job itself"
+        reason = "one claim spans every gate: each refusal or cancel ends the claimed job, and a job past every gate is handed to run_job"
     )]
     async fn decide(
         self: Arc<Self>,

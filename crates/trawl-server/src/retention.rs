@@ -354,7 +354,7 @@ fn retention_tick_at(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "the tick's seams are threaded unchanged"
+    reason = "the roots, config, evidence, tick record, sampled date, and the injected free-space and delete functions"
 )]
 #[expect(
     clippy::too_many_lines,
@@ -512,7 +512,7 @@ fn sweep(
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "the tick's seams, threaded unchanged"
+    reason = "sweep's roots, config, evidence, tick, date and injected functions, plus the candidates left after age expiry"
 )]
 fn disk_pressure_sweep(
     data_dir: &Path,

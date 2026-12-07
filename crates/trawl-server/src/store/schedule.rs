@@ -1646,7 +1646,7 @@ impl ScheduleStore {
         let avg: Option<f64> = row.try_get("avg_ms")?;
         #[expect(
             clippy::cast_possible_truncation,
-            reason = "a mean of u64 millisecond durations, so it fits u64"
+            reason = "a mean of BIGINT millisecond durations fits u64 once clamped at 0; the cast drops fractional milliseconds on purpose"
         )]
         #[expect(
             clippy::cast_sign_loss,

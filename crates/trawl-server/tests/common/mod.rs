@@ -10,7 +10,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long fixture helpers are linear assembly of two databases, two pools and one config, and splitting them would hide the order"
+    reason = "setup_with_ingest_config opens two databases, two pools and a config; prepare_over rebuilds the config, app pool and retried locks"
 )]
 #![allow(
     dead_code,
@@ -345,7 +345,7 @@ pub async fn fixture_pool_with_acquire_timeout(
         .acquire_timeout(acquire_timeout.unwrap_or(trawl_server::test_timing::HANG_GUARD));
     #[expect(
         clippy::disallowed_methods,
-        reason = "fixture_pool is the one raw-pool owner in tests (ADR-0021 ruling 3), and this is its body"
+        reason = "fixture_pool_with_acquire_timeout is the one raw-pool owner in tests, and fixture_pool calls it (ADR-0021 ruling 3)"
     )]
     let pool = options.connect(dsn).await.expect("fixture pool connect");
     pool

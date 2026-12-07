@@ -9,7 +9,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "the long test holds a commit open across a server shutdown, then restarts and checks the capture on the new server"
 )]
 
 mod common;

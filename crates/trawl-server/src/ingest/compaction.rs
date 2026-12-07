@@ -15044,7 +15044,7 @@ mod pg_tests {
     async fn quarantined_batches_drain_when_the_catalog_is_unreachable() {
         #[expect(
             clippy::disallowed_methods,
-            reason = "deliberately unreachable: this pool simulates a dead catalog store, not a fixture database (ADR-0021 ruling 3)"
+            reason = "unreachable on purpose to simulate a dead catalog store; fixture_pool owns pools to fixture databases (ADR-0021 ruling 3)"
         )]
         let dead_catalog = CatalogContext {
             store: crate::store::CatalogStore::new(

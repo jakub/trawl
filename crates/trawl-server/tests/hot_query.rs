@@ -4,7 +4,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "each long test runs a table of independent DSL cases against hot, cold and stream reads of one seeded corpus"
 )]
 
 mod common;

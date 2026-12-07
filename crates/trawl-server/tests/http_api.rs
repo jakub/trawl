@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "the long tests run request sequences on one server; every_handlers_route_judges_authority_before_request_shape is a route matrix"
 )]
 
 mod common;

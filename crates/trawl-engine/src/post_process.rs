@@ -893,8 +893,11 @@ fn compare_numeric(a: &EvalValue, b: &EvalValue) -> Option<std::cmp::Ordering> {
 /// asked about would not be an ordering at all.
 #[expect(
     clippy::cast_precision_loss,
+    reason = "whole is f with its fraction dropped, so whole as f64 is exact; it only breaks a tie on that fraction"
+)]
+#[expect(
     clippy::cast_possible_truncation,
-    reason = "f is bounded to the i64 range before it is truncated, and whole as f64 only breaks a tie on the dropped fraction"
+    reason = "f is bounded to [-2^63, 2^63) before the cast, and dropping its fraction is the point"
 )]
 fn int_float(i: i64, f: f64) -> std::cmp::Ordering {
     use std::cmp::Ordering;
@@ -912,10 +915,13 @@ fn int_float(i: i64, f: f64) -> std::cmp::Ordering {
 /// The unsigned twin of [`int_float`], for the range above `i64::MAX`.
 #[expect(
     clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "f is bounded to [0, 2^64) before it is truncated, and whole as f64 only breaks a tie on the dropped fraction"
+    reason = "whole is f with its fraction dropped, so whole as f64 is exact; it only breaks a tie on that fraction"
 )]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "f is bounded to [0, 2^64) before the cast, and dropping its fraction is the point"
+)]
+#[expect(clippy::cast_sign_loss, reason = "f is at least 0.0 before the cast")]
 fn uint_float(u: u64, f: f64) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     if f.is_nan() || f >= 18_446_744_073_709_551_616.0 {

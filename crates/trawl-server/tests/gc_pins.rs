@@ -8,7 +8,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "the long test runs a gc dry run, then the execution, on the same pins, and checks one audit record per pin the execution deleted"
 )]
 
 mod common;

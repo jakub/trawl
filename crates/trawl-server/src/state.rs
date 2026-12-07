@@ -549,10 +549,13 @@ impl AppState {
         .await
     }
 
-    #[expect(clippy::too_many_lines, reason = "linear assembly, clearer unsplit")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "loads the field pins before wiring the hot buffer and executor, then waits for the first engine sample before returning"
+    )]
     #[expect(
         clippy::too_many_arguments,
-        reason = "each argument is a part the caller opened or connected"
+        reason = "the config, metrics handle, derivation, auth and storage states, scratch lock, results root and results clock"
     )]
     pub async fn from_parts(
         config: &Config,

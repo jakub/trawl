@@ -875,7 +875,7 @@ mod pg_tests {
     async fn impatient(pool: &PgPool) -> PgPool {
         #[expect(
             clippy::disallowed_methods,
-            reason = "a pool whose acquire timeout is the test's; fixture_pool, the test pool owner, sets its own (ADR-0021 ruling 3)"
+            reason = "reuses this unit test's sqlx fixture PgConnectOptions; fixture_pool_with_acquire_timeout takes a DSN (ADR-0021 ruling 3)"
         )]
         let impatient = sqlx::postgres::PgPoolOptions::new()
             .max_connections(1)

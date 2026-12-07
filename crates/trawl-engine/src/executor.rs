@@ -3369,8 +3369,11 @@ fn format_timestamp(unit: TimeUnit, val: i64, text: TimestampText) -> String {
 /// when it has one. Any year `DuckDB` holds, by the civil calendar below.
 #[expect(
     clippy::cast_possible_truncation,
+    reason = "u32 casts take remainders below 10^6 or 86400, and i64 micros span under 107 million epoch days, which fits i32"
+)]
+#[expect(
     clippy::cast_sign_loss,
-    reason = "values cast to u32 are non-negative remainders below 10^6 or 86400, and the day count of a DuckDB year fits i32"
+    reason = "the floor-division branches make every value cast to u32 a non-negative remainder"
 )]
 fn cast_timestamp(micros: i64) -> String {
     let (total_secs, sub_secs) = if micros >= 0 {
@@ -3653,9 +3656,15 @@ fn format_time(unit: TimeUnit, val: i64) -> String {
 /// Uses the civil calendar algorithm from Howard Hinnant's `date` library.
 #[expect(
     clippy::cast_possible_truncation,
+    reason = "the day of era is in [0, 146096], and a year from an i32 day count is within 6 million of 1970, so it fits i32"
+)]
+#[expect(
     clippy::cast_sign_loss,
+    reason = "z - era * 146_097 is the day of era, in [0, 146096], never negative"
+)]
+#[expect(
     clippy::cast_lossless,
-    reason = "the day of era is in [0, 146096], month and day fit u32, and any DuckDB year fits i32"
+    reason = "yoe as i64 widens a u32 exactly; the line keeps the cast form of Hinnant's published algorithm"
 )]
 fn days_to_ymd(days: i32) -> (i32, u32, u32) {
     // shift epoch from 0000-03-01 to 1970-01-01

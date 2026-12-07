@@ -10,7 +10,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "each long test fills one key's request slots, then checks the other keys' places while those slots stay held"
 )]
 
 mod common;

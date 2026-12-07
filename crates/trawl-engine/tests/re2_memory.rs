@@ -502,12 +502,18 @@ fn load() -> String {
     )
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a MiB figure for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "resident-memory byte counts are bounded by host RAM, far below 2^52, so f64 holds them before the MiB division"
+)]
 fn mib(bytes: i64) -> f64 {
     bytes as f64 / MIB as f64
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a KiB figure for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "byte sizes of regex views held in memory, bounded by host RAM far below 2^52, so f64 holds them exactly"
+)]
 fn kib(bytes: usize) -> f64 {
     bytes as f64 / 1024.0
 }
@@ -1261,7 +1267,10 @@ fn find(points: &[Point], patterns: usize, threads: u32, queries: usize) -> &Poi
         .expect("the point was measured")
 }
 
-#[expect(clippy::cast_precision_loss, reason = "MiB figures for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a printed ratio of two RSS deltas in bytes, each bounded by host RAM, far below 2^52"
+)]
 fn extract_scaling(work: &Path, total: f64, out: &mut String) {
     let note: ProbeNote = serde_json::from_str(
         &std::fs::read_to_string(work.join(PROBE_FILE)).expect("the probe note"),
@@ -1288,7 +1297,10 @@ fn extract_scaling(work: &Path, total: f64, out: &mut String) {
 
 #[test]
 #[ignore = "resident-memory evidence for a reader; run through scripts/evidence/issue-335/re2.sh"]
-#[expect(clippy::cast_precision_loss, reason = "MiB figures for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "RSS deltas in bytes and pattern and copy counts, all far below 2^52, so the printed f64 figures are exact"
+)]
 fn summary() {
     let work = work_dir();
     let choice = read_choice(&work, CHOICE_FILE);
@@ -1937,11 +1949,17 @@ impl Model {
     }
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a fit over byte counts")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "the fit count, view bytes and RSS medians in bytes are far below 2^52, so the least-squares inputs are exact"
+)]
 #[expect(
     clippy::cast_possible_truncation,
+    reason = "the slope is RSS bytes per view byte, so its ceiling in parts per million is far below u64::MAX"
+)]
+#[expect(
     clippy::cast_sign_loss,
-    reason = "a clamped, non-negative slope in parts per million"
+    reason = "the slope is clamped at 0.0 by max before it is scaled and cast"
 )]
 fn size_model(fits: &[Fit]) -> Model {
     let n = fits.len() as f64;
@@ -2063,7 +2081,10 @@ fn ordinary_charges(work: &Path, models: [(&str, Model, Model); 3], out: &mut St
     );
 }
 
-#[expect(clippy::cast_precision_loss, reason = "ratios for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a printed ratio of two byte charges, each bounded by host RAM, far below 2^52"
+)]
 fn model_table(results: &SiteResults, models: [Model; 4], out: &mut String) {
     let [flat, sized, matches_flat, extract_flat] = models;
     let _ = writeln!(
@@ -2192,7 +2213,10 @@ fn measure_ordinary(results: &mut SiteResults, work: &Path, out: &mut String) {
 
 #[test]
 #[ignore = "resident-memory evidence for a reader; run through scripts/evidence/issue-335/re2.sh"]
-#[expect(clippy::cast_precision_loss, reason = "MiB figures for a reader")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "sized.b_ppm is a slope in parts per million far below 2^52, divided by 1e6 to print a dimensionless slope"
+)]
 fn allowance() {
     let work = work_dir();
     let text = std::fs::read_to_string(work.join(SITE_RESULTS))
@@ -3120,7 +3144,10 @@ impl UnionPoint {
     /// The union's median share over the single scan's: about 1 when a
     /// thread holds one branch's RE2 at a time, about 2 when it holds
     /// both branches' at once.
-    #[expect(clippy::cast_precision_loss, reason = "shares of a few hundred MiB")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a ratio of two RSS deltas in bytes, each a few hundred MiB, far below 2^52"
+    )]
     fn ratio(&self) -> f64 {
         let [union, single] = self.shares();
         union.0 as f64 / single.0.max(1) as f64

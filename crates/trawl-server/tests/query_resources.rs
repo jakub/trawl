@@ -12,7 +12,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "each long child test holds queries at a gate, then checks the reservations and charges before and after the gate opens"
 )]
 
 mod common;

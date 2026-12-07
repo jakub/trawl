@@ -7,7 +7,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "one row per stored type, kept in one table"
+    reason = "the fixture declares 13 columns, one per stored type, and every row carries a value for each column"
 )]
 
 use std::path::Path;

@@ -303,7 +303,7 @@ pub fn init_operational_alert_metrics() {
 /// config is fixed for the process. Repeated calls never reset counters.
 #[expect(
     clippy::cast_precision_loss,
-    reason = "gauge values are f64; a free-disk floor in bytes stays far below 2^52 (4 PiB)"
+    reason = "the gauge is an f64 approximation of a u64 byte count; precision loss above 2^53 bytes only affects the displayed gauge"
 )]
 pub fn init_retention_metrics(min_free_disk_bytes: u64) {
     gauge!(RETENTION_MIN_FREE_DISK_BYTES).set(min_free_disk_bytes as f64);
@@ -1230,7 +1230,7 @@ const fn role_label(role: trawl_api::FilesystemRole) -> &'static str {
 /// attempt republishes the retained sample, as for the storage totals.
 #[expect(
     clippy::cast_precision_loss,
-    reason = "gauge values are f64; disk byte totals stay far below 2^52 (4 PiB)"
+    reason = "the gauges are f64 approximations of u64 byte counts; precision loss above 2^53 bytes only affects the displayed gauges"
 )]
 fn publish_headroom_gauges(sample: &crate::capacity::HeadroomSample) {
     for device in &sample.filesystems {

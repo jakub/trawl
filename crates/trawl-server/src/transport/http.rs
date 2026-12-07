@@ -702,7 +702,7 @@ impl Incoming {
         not(any(test, feature = "test-support")),
         expect(
             clippy::unused_self,
-            reason = "the probe lives on self only under test-support; the signature stays the same in every build"
+            reason = "the probe lives on self only under cfg(test) or test-support; the signature stays the same in every build"
         )
     )]
     fn note_tracked(&self, tracked: usize) {

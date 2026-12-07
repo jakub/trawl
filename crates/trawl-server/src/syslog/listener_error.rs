@@ -177,11 +177,11 @@ impl<S> Incoming<S> {
         not(any(test, feature = "test-support")),
         expect(
             clippy::unused_self,
-            reason = "the queue lives on self only under test-support; the signature stays the same in every build"
+            reason = "the queue lives on self only under cfg(test) or test-support; the signature stays the same in every build"
         ),
         expect(
             clippy::needless_pass_by_ref_mut,
-            reason = "&mut self reaches the queue only under test-support; the signature stays the same in every build"
+            reason = "&mut self reaches the queue only under cfg(test) or test-support; the signature stays the same in every build"
         )
     )]
     pub(super) fn attempt(&mut self) -> Option<io::Error> {

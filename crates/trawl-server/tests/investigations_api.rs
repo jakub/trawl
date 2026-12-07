@@ -15,7 +15,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "two long tests are route-by-principal matrices; the overwrite tests run dependent writes on one investigation"
 )]
 
 mod common;

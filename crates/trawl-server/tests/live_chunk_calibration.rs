@@ -6,9 +6,15 @@
 
 #![expect(
     clippy::cast_precision_loss,
+    reason = "event and sample counts cast to f64 are far below 2^52, so the rates and ranks start from exact counts"
+)]
+#![expect(
     clippy::cast_possible_truncation,
+    reason = "u64 remainders below ALPHABET.len() or 19 fit usize; f64-to-usize casts drop fractions on purpose to count whole batches"
+)]
+#![expect(
     clippy::cast_sign_loss,
-    reason = "event counts, ranks and durations are far below 2^52, so the f64 and usize casts are exact for a printed table"
+    reason = "every f64 cast to usize is a ratio of non-negative durations, or a quantile in [0, 1] times a count"
 )]
 
 use std::fmt::Write as _;

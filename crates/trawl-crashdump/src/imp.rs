@@ -53,12 +53,9 @@ impl std::fmt::Debug for Guard {
     }
 }
 
-#[cfg_attr(
-    target_os = "linux",
-    expect(
-        clippy::large_enum_variant,
-        reason = "one value per process, built once by init; boxing the Linux guard would add an allocation for nothing"
-    )
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one value per process, built once by init; boxing the Linux guard would add an allocation for nothing"
 )]
 pub enum Init {
     Disabled,

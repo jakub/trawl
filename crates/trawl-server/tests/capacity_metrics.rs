@@ -11,7 +11,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "the long test plants one data root, scrapes /metrics once, and checks every series and label of that one scrape"
 )]
 
 mod common;

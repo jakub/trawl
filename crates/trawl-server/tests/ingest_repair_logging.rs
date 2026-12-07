@@ -10,7 +10,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test is one scenario asserted step by step, and splitting it would separate steps that depend on each other"
+    reason = "the long test ingests into two envs with one WAL directory unwritable, then checks the counters for only the acknowledged groups"
 )]
 
 mod common;
