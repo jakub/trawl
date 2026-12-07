@@ -863,9 +863,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.1"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ddef33a339a91ea89fb53151bd0a4689cfce27055c291dfa69945475d22c747"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "time",
  "version_check",
@@ -1433,7 +1433,7 @@ dependencies = [
 
 [[package]]
 name = "fleet-auth"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "argon2",
  "axum",
@@ -4556,6 +4556,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "tikv-jemalloc-sys"
+version = "0.7.1+5.3.1-0-g81034ce1f1373e37dc865038e1bc8eeecf559ce8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a2825c78386b4ae0314074867860ba9577875de945f05992c38815cbec327f0"
+dependencies = [
+ "cc",
+ "libc",
+]
+
+[[package]]
+name = "tikv-jemallocator"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "249f09e49ab1609436f34c776e84231bead18d6a955f119f939bdc1d847561bd"
+dependencies = [
+ "libc",
+ "tikv-jemalloc-sys",
+]
+
+[[package]]
 name = "time"
 version = "0.3.54"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4847,7 +4867,7 @@ dependencies = [
 
 [[package]]
 name = "trawl-api"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "chrono",
  "serde",
@@ -4856,7 +4876,7 @@ dependencies = [
 
 [[package]]
 name = "trawl-config"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "chrono",
  "libc",
@@ -4869,19 +4889,21 @@ dependencies = [
 
 [[package]]
 name = "trawl-core"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "chrono",
  "chumsky",
- "regex",
+ "regex-automata",
  "regex-syntax",
  "serde_json",
  "tracing",
+ "unicode-segmentation",
+ "unicode-width",
 ]
 
 [[package]]
 name = "trawl-crashdump"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "crash-handler",
  "libc",
@@ -4890,16 +4912,16 @@ dependencies = [
 
 [[package]]
 name = "trawl-dashboard"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "ratatui",
  "trawl-api",
- "unicode-width",
+ "trawl-core",
 ]
 
 [[package]]
 name = "trawl-engine"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "chrono",
  "duckdb",
@@ -4916,7 +4938,7 @@ dependencies = [
 
 [[package]]
 name = "trawl-server"
-version = "0.9.3"
+version = "0.9.6"
 dependencies = [
  "async-stream",
  "axum",
@@ -4956,6 +4978,7 @@ dependencies = [
  "syslog_loose",
  "tempfile",
  "thiserror 2.0.19",
+ "tikv-jemallocator",
  "tokio",
  "tokio-rustls",
  "tokio-stream",
