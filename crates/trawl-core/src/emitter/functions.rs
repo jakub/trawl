@@ -240,7 +240,7 @@ fn string_literal(arg: &Expr) -> Option<&str> {
     }
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one match arm per DSL function name")]
 pub(crate) fn translate_function(
     name: &str,
     args: &[String],

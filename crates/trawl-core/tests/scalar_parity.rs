@@ -5,6 +5,11 @@
 //! Property test: scalar `let` expressions must produce the same result
 //! through `eval_scalar_fn` (streaming path) and `DuckDB` SQL (batch path).
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+
 use std::io::Write;
 
 use duckdb::Connection;
@@ -34,7 +39,10 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "only the residue mod n is used"
+    )]
     fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
     }
@@ -430,12 +438,18 @@ fn random_tostring(rng: &mut Rng) -> Generated {
 
 fn random_substr(rng: &mut Rng) -> Generated {
     let s = str_lit(rng);
-    #[allow(clippy::cast_possible_wrap)]
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "rng.range(SUBSTR_WINDOW_ARMS) is below 17"
+    )]
     let start = rng.range(SUBSTR_WINDOW_ARMS) as i64 - 8; // -8..=8
     if rng.bool() {
         Generated::new("substr/start_only", format!("substr({s}, {start})"))
     } else {
-        #[allow(clippy::cast_possible_wrap)]
+        #[expect(
+            clippy::cast_possible_wrap,
+            reason = "rng.range(SUBSTR_WINDOW_ARMS) is below 17"
+        )]
         let len = rng.range(SUBSTR_WINDOW_ARMS) as i64 - 8; // -8..=8
         Generated::new(
             "substr/start_and_len",
@@ -914,7 +928,6 @@ const REQUIRED_FAMILY_CASE_COUNTS: &[(&str, usize)] = &[
     ("now", 11),
 ];
 
-#[allow(clippy::too_many_lines)]
 fn generated_cases() -> Vec<GeneratedCase> {
     let mut cases = Vec::new();
     let mut add = |family, expressions: &[&'static str]| {
@@ -2098,7 +2111,6 @@ fn keys(names: &[&str]) -> EvalValue {
 /// `json_keys(doc)` and `json_array_length(doc)`).
 type JsonDocumentCase = (&'static str, &'static str, [EvalValue; 6]);
 
-#[allow(clippy::too_many_lines)]
 fn json_document_cases() -> Vec<JsonDocumentCase> {
     let null = EvalValue::Null;
     vec![
