@@ -341,9 +341,12 @@ mod tests {
         assert_eq!(remove_staging_leftovers(wal), (0, 0));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_sweep_that_cannot_list_a_directory_reports_it_failed() {
         use std::os::unix::fs::PermissionsExt;
+
+        crate::ingest::hydration::enforce_mode_bits_on_this_thread();
         let tmp = tempfile::tempdir().unwrap();
         let wal = tmp.path().join("wal");
         std::fs::write(&wal, "not a directory").unwrap();
@@ -357,13 +360,9 @@ mod tests {
         }
         let lab = wal.join("lab");
         std::fs::set_permissions(&lab, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let bypasses_permissions = std::fs::read_dir(&lab).is_ok();
+        assert!(std::fs::read_dir(&lab).is_err());
         let swept = remove_staging_leftovers(&wal);
         std::fs::set_permissions(&lab, std::fs::Permissions::from_mode(0o755)).unwrap();
-        if bypasses_permissions {
-            eprintln!("skipped the unreadable env check: this process bypasses permissions");
-            return;
-        }
         assert_eq!(swept, (1, 1), "prod is swept, lab could not be listed");
         assert!(!wal.join("prod/api_1_0001.tmp").exists());
         assert!(lab.join("api_2_0002.tmp").exists());
