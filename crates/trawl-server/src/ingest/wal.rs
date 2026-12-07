@@ -244,11 +244,11 @@ impl Wave<'_> {
             };
             staged.push((
                 position,
-                WalWriter::stage_as(
+                WalWriter::stage_as(StageRun {
                     job,
                     #[cfg(any(test, feature = "test-support"))]
-                    self.barrier.as_ref(),
-                ),
+                    barrier: self.barrier.as_ref(),
+                }),
             ));
         }
     }
@@ -392,6 +392,15 @@ struct StageJob<'a> {
     events: &'a [u8],
     #[cfg(test)]
     fault: Option<StageFault>,
+}
+
+/// One staging attempt: a job and, under test or test-support, the barrier
+/// its attempt arrives at.
+#[derive(Clone, Copy)]
+struct StageRun<'a> {
+    job: &'a StageJob<'a>,
+    #[cfg(any(test, feature = "test-support"))]
+    barrier: Option<&'a StageBarrier>,
 }
 
 #[derive(Debug)]
@@ -788,10 +797,8 @@ impl WalWriter {
     /// created exclusively, so another writer's staging file, or one a crash
     /// left behind, is never truncated. A staging file whose write or fsync
     /// fails is removed.
-    fn stage_as(
-        job: &StageJob<'_>,
-        #[cfg(any(test, feature = "test-support"))] barrier: Option<&StageBarrier>,
-    ) -> Result<StagingFile, StageError> {
+    fn stage_as(run: StageRun<'_>) -> Result<StagingFile, StageError> {
+        let job = run.job;
         let file = match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -800,7 +807,7 @@ impl WalWriter {
             Ok(file) => file,
             Err(e) => {
                 #[cfg(any(test, feature = "test-support"))]
-                if let Some(barrier) = barrier {
+                if let Some(barrier) = run.barrier {
                     barrier.arrive();
                 }
                 return Err(if e.kind() == std::io::ErrorKind::AlreadyExists {
@@ -811,7 +818,7 @@ impl WalWriter {
             }
         };
         #[cfg(test)]
-        let file = stage_trace::TracedFile::new(file, job.tmp.clone(), barrier);
+        let file = stage_trace::TracedFile::new(file, job.tmp.clone(), run.barrier);
         let mut file = file;
         // Armed only after `create_new`, so it never removes a name this
         // call did not create.
@@ -819,28 +826,20 @@ impl WalWriter {
             path: job.tmp.clone(),
             armed: true,
         };
-        let filled = Self::fill(
-            &mut file,
-            job,
-            #[cfg(all(feature = "test-support", not(test)))]
-            barrier,
-        );
+        let filled = Self::fill(&mut file, run);
         drop(file);
         filled.map(|()| staged).map_err(StageError::Failed)
     }
 
-    fn fill(
-        file: &mut StageFile<'_>,
-        job: &StageJob<'_>,
-        #[cfg(all(feature = "test-support", not(test)))] barrier: Option<&StageBarrier>,
-    ) -> std::io::Result<()> {
+    fn fill(file: &mut StageFile<'_>, run: StageRun<'_>) -> std::io::Result<()> {
+        let job = run.job;
         #[cfg(test)]
         if job.fault == Some(StageFault::Write) {
             return Err(std::io::Error::other("injected WAL staging write failure"));
         }
         let written = file.write_all(job.events);
         #[cfg(all(feature = "test-support", not(test)))]
-        if let Some(barrier) = barrier {
+        if let Some(barrier) = run.barrier {
             barrier.arrive();
         }
         written?;
@@ -875,11 +874,11 @@ impl WalWriter {
             }
             *name = self.next_name(&name.service)?;
             job.tmp.set_file_name(name.tmp_file_name());
-            attempt = Self::stage_as(
+            attempt = Self::stage_as(StageRun {
                 job,
                 #[cfg(any(test, feature = "test-support"))]
-                None,
-            );
+                barrier: None,
+            });
         }
         attempt.map_err(StageError::into_io)
     }
