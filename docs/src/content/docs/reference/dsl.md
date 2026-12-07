@@ -537,7 +537,7 @@ The three keywords are read before any field filter and apply to the whole searc
 - Every `earliest=` and `latest=` clause is checked, even one that a later clause of the same kind overrides. A bound that cannot be read, or that names an instant the query engine cannot hold, is a parse error over that clause: `cannot read this time bound as a timestamp`. So `earliest="yesterday"` and `latest="10000-01-01"` are refused. Years run up to 9999.
 - `last=` with `earliest=` or `latest=` is a parse error, `cannot combine 'last=' with 'earliest='/'latest='`, with the hint `use last= alone, or earliest= and latest= without it`. The error covers the clause that completes the pair: in `last=1h earliest="2026-03-14"` it covers `earliest="2026-03-14"`.
 - A repeated keyword takes its last spelling in the text.
-- A zero duration returns `duration must be greater than zero`, and one longer than 100,000 years returns `duration too large: the limit is 100000 years`.
+- A duration is more than zero and at most 100,000 years. Outside that range the text is not a duration: `last=0s` and `last=100000000d` read as a field filter on a field named `last`, and `span=0s` in `timechart` is a parse error.
 - The pair is half-open, `[earliest, latest)`, so an event at `2026-03-14T03:00:00Z` matches `earliest="2026-03-14T03:00:00Z"` and does not match `latest="2026-03-14T03:00:00Z"`. Consecutive windows tile.
 
 ### Scheduled windows
