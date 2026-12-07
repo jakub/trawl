@@ -529,12 +529,15 @@ its own failure path:
    [read the error text of a failure](/operate/health/#read-the-error-text-of-a-failure).
 2. If `withdrawn_files` is less than `linked_files`, that many removals
    failed. It does not mean that the files are present: a removal that finds
-   the file already gone also counts as failed. Read `left_visible` and
-   `withdraw_cause_kind` on each affected group's `wal_write_failed` event,
-   or `pipeline_wal_write_failed` for syslog, to see which files may remain
-   and the removal error kind. Compaction can merge a file that remains even
-   though its write was rejected. A sender that retries the request
-   duplicates its rows. Telemetry does not retry such a batch.
+   the file already gone also counts as failed. For HTTP ingest, read
+   `left_visible` and `withdraw_cause_kind` on each affected group's
+   `wal_write_failed` event. For syslog, read them on
+   `pipeline_wal_write_failed`. Telemetry emits neither event: the error
+   text of a failed telemetry write, which includes the removal error, appears
+   only in the stderr report, at most one line a minute. These fields show which files may remain and the removal
+   error kind. Compaction can merge a file that remains even though its write
+   was rejected. A sender that retries the request duplicates its rows.
+   Telemetry does not retry such a batch.
 3. If `withdrawn_files` is greater than `0`, read `withdrawal_durable`. The
    writer syncs the directory again after it removes the files. `true` means that
    the removals are durable. `false` means that the second sync failed too,
