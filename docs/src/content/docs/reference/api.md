@@ -2484,7 +2484,10 @@ and so does a failed fsync of the environment directory. Groups in other
 environments are unaffected. If
 any group fails, trawld publishes the acknowledged groups and then answers 500
 `internal_error` with no filesystem detail in the body, so a whole-request
-retry can duplicate the acknowledged groups. The events of each failed group
+retry can duplicate the acknowledged groups. It can also duplicate the rows of
+a rejected group that stayed visible, when both its environment fsync and its
+withdrawal failed, because compaction can still merge that file even if no
+group was acknowledged. The events of each failed group
 are counted in `trawl_ingest_events_rejected_total{reason="wal_failure"}`.
 A persistence rejection does not establish permanent loss. The sender may
 retry.
