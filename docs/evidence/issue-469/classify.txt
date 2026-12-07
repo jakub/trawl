@@ -375,3 +375,48 @@ cargo check -p fleet-ui, no -D flags, --message-format=short, unfulfilled lines 
 So in the non-test native lib build, 1.98.0 fulfils the expectations at :214 (struct Stored) and :236 (struct
 ParseOutcome) and 1.95.0 does not; the feature atmosphere makes no difference. :294 (fn parse_stored) is
 fulfilled in the non-test lib on both. Trawl's msrv job is `cargo check --workspace --no-default-features` on 1.94.0.
+
+## addendum: web_doctor/support.rs:5 (deleted in review round 2)
+
+The table above records crates/trawl-web/tests/web_doctor/support.rs:5 as "inner stale-in: -" because rustc
+1.98.0 reports the flipped expectation as fulfilled. A forced dead_code run shows no dead item in the module on
+Linux, and rustc 1.94.0 reports the expectation unfulfilled, so the inner attribute was deleted. ChildWatch.pid,
+read only under cfg(target_os = "linux"), carries its own not(target_os = "linux") expectation instead.
+
+Probe script, run against a detached checkout of the base commit (output filtered to support.rs lines, errors
+and the Finished line):
+
+#!/usr/bin/env bash
+# Probe: is the inner dead_code suppression in crates/trawl-web/tests/web_doctor/support.rs stale on Linux?
+cd "$1" || exit 1
+F=crates/trawl-web/tests/web_doctor/support.rs
+step() { printf '\n===== $ %s\n' "$1"; bash -c "$1" 2>&1 | grep -E 'web_doctor/support\.rs|^error|Finished' ; printf 'exit status: %s\n' "${PIPESTATUS[0]}"; }
+printf 'trawl commit: %s\n' "$(git rev-parse HEAD)"
+printf 'line 5 at base: %s\n' "$(sed -n 5p $F)"
+sed -i '5s/#!\[allow(/#![expect(/' $F
+printf 'line 5 flipped: %s\n' "$(sed -n 5p $F)"
+step 'CARGO_TARGET_DIR=~/code/trawl/target cargo check -p trawl-web --tests --message-format=short'
+step 'RUSTUP_TOOLCHAIN=1.94.0 CARGO_TARGET_DIR=~/code/trawl/target-msrv cargo check -p trawl-web --tests --message-format=short'
+sed -i '5d' $F
+printf 'line 5 removed; dead_code forced to warn everywhere:\n'
+step 'RUSTFLAGS="--force-warn dead_code" CARGO_TARGET_DIR=~/code/trawl/target-probe cargo check -p trawl-web --tests --message-format=short'
+git checkout -- $F
+
+Output:
+trawl commit: 90650f032863edf336d7323e65c02a92039bf4f0
+line 5 at base: #![allow(dead_code, reason = "each group uses a subset of these helpers")]
+line 5 flipped: #![expect(dead_code, reason = "each group uses a subset of these helpers")]
+
+===== $ CARGO_TARGET_DIR=~/code/trawl/target cargo check -p trawl-web --tests --message-format=short
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.35s
+exit status: 0
+
+===== $ RUSTUP_TOOLCHAIN=1.94.0 CARGO_TARGET_DIR=~/code/trawl/target-msrv cargo check -p trawl-web --tests --message-format=short
+crates/trawl-web/tests/web_doctor/support.rs:5:11: warning: this lint expectation is unfulfilled
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.76s
+exit status: 0
+line 5 removed; dead_code forced to warn everywhere:
+
+===== $ RUSTFLAGS="--force-warn dead_code" CARGO_TARGET_DIR=~/code/trawl/target-probe cargo check -p trawl-web --tests --message-format=short
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.21s
+exit status: 0
