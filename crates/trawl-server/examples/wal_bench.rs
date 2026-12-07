@@ -2,15 +2,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Barrier;
 use std::time::{Duration, Instant};
 
-use clap::{Parser, ValueEnum};
+use clap::Parser;
 use trawl_server::ingest::wal::WalWriter;
-
-#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum Mode {
-    Serial,
-    Batch,
-    Both,
-}
 
 #[derive(Parser)]
 struct Args {
@@ -24,8 +17,10 @@ struct Args {
     requests: usize,
     #[arg(long, default_value_t = 100)]
     events: usize,
-    #[arg(long, value_enum, default_value_t = Mode::Both)]
-    mode: Mode,
+    #[arg(long, default_value_t = 5)]
+    warmup: usize,
+    #[arg(long, default_value_t = 3)]
+    rounds: usize,
 }
 
 fn group_body(service: &str, events: usize) -> Vec<u8> {
@@ -67,9 +62,7 @@ fn run_mode(wal_dir: &Path, args: &Args, batch: bool) -> Vec<Duration> {
                         .iter()
                         .map(|(service, body)| ("prod", service.as_str(), body.as_slice()))
                         .collect();
-                    start.wait();
-                    let mut times = Vec::with_capacity(args.requests);
-                    for _ in 0..args.requests {
+                    let request = || {
                         let began = Instant::now();
                         if batch {
                             for outcome in writer.write_batch(&groups) {
@@ -80,9 +73,13 @@ fn run_mode(wal_dir: &Path, args: &Args, batch: bool) -> Vec<Duration> {
                                 writer.write(env, service, body).expect("serial write");
                             }
                         }
-                        times.push(began.elapsed());
+                        began.elapsed()
+                    };
+                    for _ in 0..args.warmup {
+                        request();
                     }
-                    times
+                    start.wait();
+                    (0..args.requests).map(|_| request()).collect::<Vec<_>>()
                 })
             })
             .collect();
@@ -121,30 +118,57 @@ fn count_files(dir: &Path) -> usize {
     count
 }
 
+fn summary(times: &mut [Duration]) -> String {
+    times.sort();
+    format!(
+        "requests={} p50_ms={:.2} p90_ms={:.2} p99_ms={:.2} max_ms={:.2}",
+        times.len(),
+        percentile(times, 0.50),
+        percentile(times, 0.90),
+        percentile(times, 0.99),
+        percentile(times, 1.0),
+    )
+}
+
 fn main() {
     let args = Args::parse();
     std::fs::create_dir_all(&args.dir).expect("create --dir");
-    let modes: &[(&str, bool)] = match args.mode {
-        Mode::Serial => &[("serial", false)],
-        Mode::Batch => &[("batch", true)],
-        Mode::Both => &[("serial", false), ("batch", true)],
-    };
-    for &(label, batch) in modes {
-        let wal_dir = args.dir.join(format!("wal-{label}-{}", std::process::id()));
-        let times = run_mode(&wal_dir, &args, batch);
-        let files = count_files(&wal_dir);
-        std::fs::remove_dir_all(&wal_dir).expect("remove the mode's WAL files");
+    let mut serial_all = Vec::new();
+    let mut batch_all = Vec::new();
+    for round in 1..=args.rounds {
+        let order = if round % 2 == 1 {
+            [("serial", false), ("batch", true)]
+        } else {
+            [("batch", true), ("serial", false)]
+        };
+        for (label, batch) in order {
+            let wal_dir = args
+                .dir
+                .join(format!("wal-r{round}-{label}-{}", std::process::id()));
+            let mut times = run_mode(&wal_dir, &args, batch);
+            let files = count_files(&wal_dir);
+            std::fs::remove_dir_all(&wal_dir).expect("remove the run's WAL files");
+            println!(
+                "round={round} mode={label} services={} files={files} {}",
+                args.services,
+                summary(&mut times),
+            );
+            if batch {
+                batch_all.extend(times);
+            } else {
+                serial_all.extend(times);
+            }
+        }
+    }
+    for (label, times) in [("serial", &mut serial_all), ("batch", &mut batch_all)] {
         println!(
-            "mode={label} services={} writers={} events={} requests={} files={files} \
-             p50_ms={:.2} p90_ms={:.2} p99_ms={:.2} max_ms={:.2}",
+            "mode={label} services={} writers={} events={} rounds={} warmup={} {}",
             args.services,
             args.writers,
             args.events,
-            times.len(),
-            percentile(&times, 0.50),
-            percentile(&times, 0.90),
-            percentile(&times, 0.99),
-            percentile(&times, 1.0),
+            args.rounds,
+            args.warmup,
+            summary(times),
         );
     }
 }
