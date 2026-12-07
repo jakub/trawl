@@ -308,14 +308,15 @@ jobs:
       postgres:
         # postgres:18's multi-arch index digest. Dependabot can't bump service
         # images (dependabot-core#5819); refresh by hand with
-        # `docker buildx imagetools inspect postgres:18`.
+        # `docker buildx imagetools inspect postgres:18`, together with
+        # docker-compose.dev.yml and pg-soak.yml.
         image: postgres:18@sha256:3a4264520e121176619f54ff867d12774bc81e95e7b84db58d63bccdb6144b81
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
         ports:
           - 5432:5432
-        # tmpfs data directory, as in docker-compose.dev.yml. The health
+        # tmpfs data directory: the runner is thrown away after the job. The health
         # check asks over TCP: the image's init-time server listens only on
         # the unix socket and is stopped before the real one starts.
         options: >-

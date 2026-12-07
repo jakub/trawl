@@ -1,6 +1,11 @@
-# Durability is deliberately OFF (fsync etc.) and the data dirs are tmpfs:
-# these instances exist to make per-test CREATE DATABASE cheap. Never point
-# anything stateful at them.
+# Durability is deliberately OFF (fsync etc.): these instances exist to make
+# per-test CREATE DATABASE cheap. Never point anything stateful at them.
+#
+# The data dirs are disk volumes, not tmpfs. Every test process mints its own
+# database and leaves it for a later run's sweep (tests/common/mod.rs), so a
+# full pre-push run ends with up to about 16 GB in each cluster. On disk with fsync
+# off that is page cache the kernel can reclaim; a tmpfs would pin it in RAM.
+# `docker compose -f docker-compose.dev.yml down -v` empties both clusters.
 #
 # TWO clusters, one per pre-push suite: sqlx names its per-test databases by
 # a hash of the test path ALONE (sqlx-core testing/mod.rs db_name), so the
@@ -8,34 +13,54 @@
 # no matter which logical database DATABASE_URL points at. Cluster-level
 # separation is the only isolation that lets the suites run in parallel
 # without dropdb-vs-live-connections races (SQLSTATE 55006).
+#
+# Ports bind loopback only, both families: `localhost` can resolve to either,
+# and the fleet/fleet login must not reach the network. The image digest is
+# the one CI's postgres services use; bump them together.
+x-test-cluster: &test-cluster
+  image: postgres:18@sha256:3a4264520e121176619f54ff867d12774bc81e95e7b84db58d63bccdb6144b81
+  restart: unless-stopped
+  # max_connections raised well past stock 100: process-per-test sqlx pools
+  # (8 conns each) at full pre-push parallelism can exceed the default —
+  # see the budget math in .config/nextest.toml's postgres test-group comment.
+  # The WAL bounds keep pg_wal small between checkpoints.
+  command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=300 -c max_wal_size=256MB -c min_wal_size=64MB
+  # Parallel queries share memory through /dev/shm; Docker's 64 MB default
+  # fails them under load with SQLSTATE 53100.
+  shm_size: 1g
+  healthcheck:
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fleet"]
+    interval: 2s
+    timeout: 3s
+    retries: 15
+
 services:
   fleet-auth-dev:
-    image: postgres:18
+    <<: *test-cluster
     container_name: fleet-auth-dev
-    restart: unless-stopped
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
+      - "[::1]:5433:5432"
     environment:
       POSTGRES_USER: fleet
       POSTGRES_PASSWORD: fleet
       POSTGRES_DB: fleet_test
-    # max_connections raised well past stock 100: process-per-test sqlx pools
-    # (8 conns each) at full pre-push parallelism can exceed the default —
-    # see the budget math in .config/nextest.toml's postgres test-group comment.
-    command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=300
-    tmpfs:
-      - /var/lib/postgresql
+    volumes:
+      - fleet-auth-dev-data:/var/lib/postgresql
 
   fleet-auth-dev-nd:
-    image: postgres:18
+    <<: *test-cluster
     container_name: fleet-auth-dev-nd
-    restart: unless-stopped
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
+      - "[::1]:5434:5432"
     environment:
       POSTGRES_USER: fleet
       POSTGRES_PASSWORD: fleet
       POSTGRES_DB: fleet_test_nd
-    command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=300
-    tmpfs:
-      - /var/lib/postgresql
+    volumes:
+      - fleet-auth-dev-nd-data:/var/lib/postgresql
+
+volumes:
+  fleet-auth-dev-data:
+  fleet-auth-dev-nd-data:

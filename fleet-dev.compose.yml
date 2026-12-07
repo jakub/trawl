@@ -1,4 +1,4 @@
-# This is intentionally separate from docker-compose.dev.yml, whose tmpfs
+# This is intentionally separate from docker-compose.dev.yml, whose
 # clusters are disposable test infrastructure. Reset only with the documented
 # explicit command:
 #

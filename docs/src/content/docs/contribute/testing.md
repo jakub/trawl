@@ -28,11 +28,13 @@ Native workspace builds do not compile `wasm32`-only components. Always run the 
 Keep `bin/dev`'s persistent database separate from automated tests. Use [docker-compose.dev.yml](https://github.com/jakub/trawl/blob/main/docker-compose.dev.yml) for disposable PostgreSQL clusters:
 
 ```bash
-docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml up -d --wait
 DATABASE_URL=postgres://fleet:fleet@localhost:5433/fleet_test cargo nextest run --workspace
 ```
 
 The Compose file starts two PostgreSQL clusters on ports `5433` and `5434`. SQLx creates one database per test, so the role needs database-creation privileges. Never point tests at a database you want to preserve.
+
+Test databases stay behind until a later run sweeps them, so a full pre-push run leaves up to about 16 GB on disk in each cluster. The clusters listen on loopback only. To empty both, run `docker compose -f docker-compose.dev.yml down -v`.
 
 Two concurrent SQLx test suites collide on generated database names even when their `DATABASE_URL` values specify different logical databases, because SQLx derives each test database name from the Rust test path. Point concurrent suites at separate clusters (the pre-push hook separates them with `TRAWL_TEST_DATABASE_URL` and `TRAWL_TEST_ND_DATABASE_URL`).
 

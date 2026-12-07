@@ -35,7 +35,8 @@ jobs:
       postgres:
         # postgres:18's multi-arch index digest. Dependabot can't bump service
         # images (dependabot-core#5819); refresh by hand with
-        # `docker buildx imagetools inspect postgres:18`.
+        # `docker buildx imagetools inspect postgres:18`, together with
+        # docker-compose.dev.yml and ci.yml.
         image: postgres:18@sha256:3a4264520e121176619f54ff867d12774bc81e95e7b84db58d63bccdb6144b81
         env:
           POSTGRES_PASSWORD: postgres
