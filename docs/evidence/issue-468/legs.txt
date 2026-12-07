@@ -1,4 +1,4 @@
-# #468 build legs at e21c4ca023df4feca2ea75cd96de9d16fb1b7ad0 (the tree this file is committed on top of)
+# #468 build legs at ea7e85fe4f864308a54791218ff40fb5d67e77ee (the tree this file is committed on top of)
 rustc 1.98.0 (88d9e12ae 2026-08-18)
 clippy 0.1.98 (88d9e12ae1 2026-08-18)
 # cargo output filter: ^(warning|error)|-->|Finished|exit:
@@ -6,25 +6,25 @@ clippy 0.1.98 (88d9e12ae1 2026-08-18)
 === $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets --no-default-features -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.65s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.07s
 exit: 0
 
 === $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.51s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s
 exit: 0
 
 === $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --lib --bins --no-default-features -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.71s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.70s
 exit: 0
 
 === $ RUSTFLAGS="-D warnings" cargo clippy --workspace --lib --bins --no-default-features --features trawl-cli/clipboard
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.32s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.65s
 exit: 0
 
 === $ git grep -nE 'expect\(clippy::allow_attributes|^\s*clippy::allow_attributes,?$'  (single-line and multi-line forms)
@@ -131,7 +131,7 @@ crates/trawl-server/src/transport/http.rs:724 | #[expect( | before the file test
 crates/trawl-server/tests/admission_stall.rs:24 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/capacity_metrics.rs:13 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/catalog_surface.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
-crates/trawl-server/tests/common/mod.rs:12 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/common/mod.rs:12 | #![allow( | integration-test file | (module-level inner attribute)
 crates/trawl-server/tests/gc_pins.rs:10 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/hot_query.rs:6 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/http_api.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
@@ -141,13 +141,13 @@ crates/trawl-server/tests/investigations_attach.rs:12 | #![allow( | integration-
 crates/trawl-server/tests/publication_consistency.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/query_resources.rs:14 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/repin.rs:6 | #![allow( | integration-test file | (crate-level inner attribute)
-crates/trawl-server/tests/request_limit/routes.rs:20 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/request_limit/routes.rs:20 | #![allow( | integration-test file | (module-level inner attribute)
 crates/trawl-server/tests/results_abort.rs:21 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/results_capture.rs:17 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/results_lifecycle.rs:11 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/startup_pg.rs:9 | #![allow( | integration-test file | (crate-level inner attribute)
 crates/trawl-server/tests/timestamp_repair.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
-crates/trawl-server/tests/trawld_doctor/storage.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/trawld_doctor/storage.rs:8 | #![allow( | integration-test file | (module-level inner attribute)
 
 === outer allow inventory, single-line: git grep -nE '^\s*#\[(cfg_attr\(.*)?allow\('
 crates/trawl-engine/src/scratch.rs:654:            #[allow(
@@ -158,7 +158,7 @@ crates/trawl-server/src/owner_only.rs:453:#[allow(
 crates/trawl-server/src/tls.rs:853:            #[allow(
 crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254:#[allow(dead_code)]
 
-=== outer allow inventory, multi-line aware (perl, whole-file): #[allow( / #[cfg_attr(..allow( / #[<newline> allow( (inner #![ attributes are crate-level, listed under too_many_lines)
+=== outer allow inventory, multi-line aware (perl, whole-file): #[allow( / #[cfg_attr(..allow( / #[<newline> allow( (inner #![ attributes are listed under too_many_lines)
 crates/trawl-engine/src/scratch.rs:654: #[allow( clippy::cast_possible_truncation,
 crates/trawl-engine/src/scratch.rs:741: #[allow( clippy::cast_sign_loss, clippy::unn
 crates/trawl-engine/src/scratch.rs:1188: #[allow( clippy::cast_sign_loss, cli
@@ -187,6 +187,7 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       3 reason = "only the Linux mount comparison reads it"
       3 reason = "gauge values are f64; a repin's file count stays far below 2^52"
       2 reason = "whole is f with its fraction dropped, so whole as f64 is exact; it only breaks a tie on that fraction"
+      2 reason = "unreachable on purpose to simulate a dead catalog store; fixture_pool owns pools to fixture databases (ADR-0021 ruling 3)"
       2 reason = "the stalled write's sessions, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
       2 reason = "the schedule's saved query, key, interval, run cap, enabled flag, window, lag and the clock's now"
       2 reason = "the schedule's id, key, interval, run cap, enabled flag, window, lag and the clock's now"
@@ -204,21 +205,21 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "write(2) of the static breadcrumb to stderr is an FFI call into libc"
       1 reason = "which of these casts lints depends on the OS widths of mode_t and dev_t"
       1 reason = "which of these casts lints depends on the OS widths of dev_t and ino_t"
-      1 reason = "unreachable on purpose to simulate a dead catalog store; fixture_pool owns pools to fixture databases (ADR-0021 ruling 3)"
-      1 reason = "u64 remainders below ALPHABET.len() or 19 fit usize; f64-to-usize casts drop fractions on purpose to count whole batches"
+      1 reason = "wal_failure_counts_only_acknowledged_groups is one end-to-end scenario"
+      1 reason = "u64 remainders below ALPHABET.len() or 19 fit usize; batches and quantile ranks round up with ceil(), the publisher's interval index truncates"
       1 reason = "u32 casts take remainders below 10^6 or 86400, and i64 micros span under 107 million epoch days, which fits i32"
-      1 reason = "two long tests are route-by-principal matrices; the overwrite tests run dependent writes on one investigation"
-      1 reason = "two conform probes walk every inference class in one test body each"
+      1 reason = "typed_casts_round_so_the_conform_guard_must_round_trip and hot_and_compaction_conform_agree_across_inference_classes: one scenario each"
       1 reason = "TRY_CAST success ratios over row counts; a ratio needs no precision past 2^52 rows"
-      1 reason = "this pool is deliberately unreachable, to simulate a dead catalog store, not a fixture database (ADR-0021 ruling 3)"
+      1 reason = "trigger_variants_survive_ingest_compact_query is one end-to-end scenario"
+      1 reason = "the two authority-before-shape tests are route tables; the two overwrite tests are one end-to-end scenario each"
       1 reason = "the tick's gates read top to bottom in the order they run"
       1 reason = "the slope is RSS bytes per view byte, so its ceiling in parts per million is far below u64::MAX"
       1 reason = "the slope is clamped at 0.0 by max before it is scaled and cast"
-      1 reason = "the scratch refusal test checks every refusal's words in one body"
       1 reason = "the schedule's saved query, key, interval, run cap, window, lag and the clock's now"
       1 reason = "the run's id, status, duration, row count, error and stored result data or path"
       1 reason = "the roots, config, evidence, tick record, sampled date, and the injected free-space and delete functions"
       1 reason = "there is no uid off unix"
+      1 reason = "the refused closure captures the tracker entry and timing account this body opens, and both format paths call it"
       1 reason = "the queue lives on self only under cfg(test) or test-support; the signature stays the same in every build"
       1 reason = "the query text, cold and hot sources, hot columns, both pin sets and the row limit"
       1 reason = "the query text, cold and hot sources, hot columns, both pin sets and the row cap"
@@ -232,28 +233,18 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "the open transaction, investigation, actor, payload, its encoded text, result ids to promote, now and retention rule"
       1 reason = "the no-op build keeps the &mut self signature of the recording note"
       1 reason = "the loop's dirs, cadence, rollup flag, chunk and memory limits, hot buffer, stats, catalog, repin and shutdown"
-      1 reason = "the long tests run request sequences on one server; every_handlers_route_judges_authority_before_request_shape is a route matrix"
-      1 reason = "the long test runs a gc dry run, then the execution, on the same pins, and checks one audit record per pin the execution deleted"
-      1 reason = "the long test plants one data root, scrapes /metrics once, and checks every series and label of that one scrape"
-      1 reason = "the long test ingests into two envs with one WAL directory unwritable, then checks the counters for only the acknowledged groups"
-      1 reason = "the long test ingests, compacts and queries the same events, and checks each trigger variant after every stage"
-      1 reason = "the long test holds the regular allowance saturated, then checks each control route while it stays saturated"
-      1 reason = "the long test holds the publish and drain gates, then checks each query and export against the gate state it set"
-      1 reason = "the long test holds every permit, queues a capture, then checks its listing and its owner's cancel while it waits"
-      1 reason = "the long test holds a commit open across a server shutdown, then restarts and checks the capture on the new server"
-      1 reason = "the long test boots over a blocked publication marker, checks the refusals, then resolves the marker and checks the reads"
       1 reason = "the job's passes, the final pass under exclusion and its settlement run in order in one body"
       1 reason = "the job's id, field, source type, reading, terms, scan tallies, cancel handle and rollup pause"
       1 reason = "the job's id, field, source type, reading, terms, scan tallies and cancel handle"
       1 reason = "the investigation, finding seq, expected seq, new status, actor, now and retention rule of one appended FindingStatus entry"
       1 reason = "the hot query inputs and row cap, plus the cancel latch, phase clock and RE2 thread allowance"
       1 reason = "the hot export inputs, plus the cancel latch, phase clock and RE2 thread allowance"
+      1 reason = "the helpers a_dropped_capture_holds_its_charges_* and a_capture_dropped_while_duckdb_executes_* are one scenario each"
       1 reason = "the held write's session, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
       1 reason = "the gauges are f64 approximations of u64 byte counts; precision loss above 2^53 bytes only affects the displayed gauges"
       1 reason = "the gauge is an f64 approximation of a u64 byte count; precision loss above 2^53 bytes only affects the displayed gauge"
       1 reason = "the gate is a regex in the shipped Vector config, not query text: this compares the engine's reading of it with trawld's rule"
       1 reason = "the floor-division branches make every value cast to u32 a non-negative remainder"
-      1 reason = "the fixture declares 13 columns, one per stored type, and every row carries a value for each column"
       1 reason = "the fit count, view bytes and RSS medians in bytes are far below 2^52, so the least-squares inputs are exact"
       1 reason = "the field is never read: it is held so the directory outlives the pool"
       1 reason = "the engine's stores, cache, coordinator, pool, directories, memory limit, disk floor and job generation"
@@ -262,11 +253,13 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "the config, metrics handle, derivation, auth and storage states, scratch lock, results root and results clock"
       1 reason = "the commit, best-effort history and the deadline refusal of one capture stay in order"
       1 reason = "the claimed job's id, field, source type, reading, dry-run flag, terms, cancel handle and permit"
+      1 reason = "the child bodies regex_reservation_child and regex_batch_re2_child are one end-to-end scenario each"
       1 reason = "the cast truncates only where RawMode is u16, so no single expect holds on every OS"
       1 reason = "the capture's query id, DSL, source, row cap, deadline, work context and finish callback"
       1 reason = "the capset syscall reads through raw pointers to the header and data locals"
       1 reason = "the capget syscall takes raw pointers to the header, which it reads, and the data array, which it writes"
       1 reason = "the accept select and the shutdown drain share the receivers set up at the top"
+      1 reason = "ten long tests, one end-to-end repin scenario per test"
       1 reason = "taking the gate by value spends it: one row per gate"
       1 reason = "sweep's roots, config, evidence, tick, date and injected functions, plus the candidates left after age expiry"
       1 reason = "StorageState::connect is the named production pool owner for trawld's app-state database (ADR-0021 ruling 3)"
@@ -275,31 +268,34 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "st_mode is u32 on Linux, so its cast is a no-op there; st_dev is dev_t, i32 on macOS and u64 on Linux"
       1 reason = "steps 1 to 8 above run in order, each recording its decision in the Lineage as it makes it"
       1 reason = "st_dev is dev_t, i32 on macOS and u64 on Linux, and st_ino may already be u64; the bits only identify a file"
+      1 reason = "stalled_drain_refuses_ingest_and_keeps_reads_exact and overhang_stall_stays_bounded are one end-to-end scenario each"
       1 reason = "SQL text lengths in bytes, far below 2^52"
       1 reason = "socket(2) opens the test's seqpacket descriptor through libc"
       1 reason = "`size_of::<ucred>()` is 12, which fits `socklen_t` with room to spare"
       1 reason = "sized.b_ppm is a slope in parts per million far below 2^52, divided by 1e6 to print a dimensionless slope"
-      1 reason = "setup_with_ingest_config opens two databases, two pools and a config; prepare_over rebuilds the config, app pool and retried locks"
+      1 reason = "setup_with_ingest_config and prepare_over are fixture builders, each one setup sequence"
       1 reason = "self holds the injected withdrawal fault only under cfg(test)"
       1 reason = "self holds the injected staging-file unlink fault only under cfg(test)"
       1 reason = "self holds the injected forced WAL names only under cfg(test)"
       1 reason = "self holds the injected directory-sync faults only under test or test-support"
       1 reason = "self holds the clock offset only under cfg(test)"
-      1 reason = "RSS deltas in bytes and pattern and copy counts, all far below 2^52, so the printed f64 figures are exact"
+      1 reason = "scratch_refusals_read_word_for_word is a table of 23 independent (ScratchError, message) cases"
       1 reason = "reuses this unit test's sqlx fixture PgConnectOptions; fixture_pool_with_acquire_timeout takes a DSN (ADR-0021 ruling 3)"
-      1 reason = "resident-memory byte counts are bounded by host RAM, far below 2^52, so f64 holds them before the MiB division"
-      1 reason = "refusals() is a table of independent Refusal fixture rows, one per storage refusal, and asserts nothing"
+      1 reason = "refusals() is a table of independent Refusal fixture rows"
       1 reason = "recovery, the marker scan and each env's WAL listing run in the order the comments inside state"
       1 reason = "reads every subsystem's counters into one MonitorSnapshot in a single pass"
+      1 reason = "read_commands_render_populated_output and the_ack_audit_records_the_actor_and_never_the_note are one end-to-end scenario each"
       1 reason = "RawMode is u32 on Linux and u16 on macOS, so the truncation lint fires only on macOS"
       1 reason = "RawMode is u32 on Linux and u16 on macOS; permission bits fit both"
       1 reason = "RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits"
       1 reason = "query text, source, pins, output path and row limit, plus the cancel latch, phase clock and RE2 thread allowance"
       1 reason = "query text, source, pins, origin and row cap, plus the cancel latch, phase clock and RE2 thread allowance"
+      1 reason = "queries_and_exports_wait_for_publish_and_drain is one end-to-end scenario"
       1 reason = "prctl(PR_SET_PTRACER) names the monitor through an FFI call into libc"
       1 reason = "prctl(PR_SET_PDEATHSIG) arms the parent-death signal through libc"
       1 reason = "prctl(PR_SET_NO_NEW_PRIVS) is an FFI call into libc"
       1 reason = "prctl(PR_GET_DUMPABLE) reads the dumpable flag through libc"
+      1 reason = "pinned_where_let_hot_cold_and_stream_agree and severity_pin_agrees_hot_cold_and_stream each run a table of DSL cases"
       1 reason = "phases 1 to 4 run in order: pins become durable before any parquet write (ADR-0009)"
       1 reason = "per-second rates of u64 counters for the dashboard; f64 is exact below 2^52"
       1 reason = "OwnedFd::from_raw_fd takes ownership of the descriptor socket(2) returned"
@@ -319,10 +315,8 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "one query request: the pending id, tracker entry and timing account open and drop in a fixed order"
       1 reason = "one pass: data and shadow dirs, memory limit, field, reading, flipped pins, tallies, build state, cancel handle"
       1 reason = "one loop: the wait select, the pressure-generation wakes, the pass and its outcome logging"
-      1 reason = "one long test runs each schema read command on one seeded catalog; the ack audit test asserts the lifecycle under one global subscriber"
       1 reason = "one ingest's state, writer, events, WAL paths, reservation, key, and its wire sizes and phase timings"
       1 reason = "one file: connection, data and shadow dirs, relative path, field, reading, flipped pins and precount"
-      1 reason = "one export request: the pending id, tracker entry and timing account open in order, and every early return goes through refused"
       1 reason = "one exhaustive match over every error variant, which wildcard_enum_match_arm below checks"
       1 reason = "one describe call per metric the server exports"
       1 reason = "one connection: stream, peer, sender, door, service map, default service, idle timeout, event cap, stats, shutdown"
@@ -333,6 +327,7 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "no_trawl_grant"
       1 reason = "n is a row index under ROWS, far below 2^52"
       1 reason = "&mut self reaches the queue only under cfg(test) or test-support; the signature stays the same in every build"
+      1 reason = "long unit-test items are case tables, such as source's service_pins_boolean_matrix, or one end-to-end scenario per test"
       1 reason = "loads the field pins before wiring the hot buffer and executor, then waits for the first engine sample before returning"
       1 reason = "listen(2) on the bound test socket is an FFI call into libc"
       1 reason = "keep the publication and retirement order together"
@@ -340,6 +335,7 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "keep every per-file gate in the order the walk applies it"
       1 reason = "getsockopt(SO_PEERCRED) writes the peer credential through a raw pointer"
       1 reason = "geteuid is a libc FFI call, even though it cannot fail"
+      1 reason = "gc_dry_run_mutates_nothing_and_execution_audits_every_deleted_pin is one end-to-end scenario"
       1 reason = "gauge values are f64; WAL and parquet file counts and byte totals stay far below 2^52"
       1 reason = "gauge values are f64; the pin cap is exact"
       1 reason = "gauge values are f64; sizes stay far below 2^52"
@@ -353,41 +349,44 @@ crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_co
       1 reason = "f is bounded to [-2^63, 2^63) before the cast, and dropping its fraction is the point"
       1 reason = "f is bounded to [0, 2^64) before the cast, and dropping its fraction is the point"
       1 reason = "f is at least 0.0 before the cast"
-      1 reason = "families() and reported() keep one template per pattern shape in one list"
+      1 reason = "families() and reported() are tables of independent named regex templates"
       1 reason = "exact below 2^53 µs, 285 years"
       1 reason = "evidence_budget_exceeded"
+      1 reason = "every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix; the other long tests are one scenario each"
       1 reason = "every f64 cast to usize is a ratio of non-negative durations, or a quantile in [0, 1] times a count"
+      1 reason = "every_column_type_is_stored_exactly_and_reads_back is one scenario whose 13-column fixture is written inline"
       1 reason = "event and sample counts cast to f64 are far below 2^52, so the rates and ranks start from exact counts"
       1 reason = "each of the ~55 test binaries that include this module uses a different subset of its helpers"
-      1 reason = "each long test stalls compaction on its catalog, then checks admission, reads and health in order against that one stalled state"
-      1 reason = "each long test runs a table of independent DSL cases against hot, cold and stream reads of one seeded corpus"
-      1 reason = "each long test fills one key's request slots, then checks the other keys' places while those slots stay held"
-      1 reason = "each long test drops a capture at one point in its work, then checks its charges before and after the work stops"
-      1 reason = "each long test drives one repin job through holds, crashes or cancels and checks the corpus, catalog and audit after each stage"
-      1 reason = "each long child test holds queries at a gate, then checks the reservations and charges before and after the gate opens"
+      1 reason = "display-only ratios of a model's byte charge to a measured per-site byte figure, both below 2^52"
+      1 reason = "display-only MiB figures; callers pass RSS deltas and model charges in bytes, both below 2^52"
+      1 reason = "display-only f64 figures from RSS deltas in bytes and pattern and copy counts, all below 2^52"
       1 reason = "dispatch and the worker closure that writes and reads back the export file stay in one body"
       1 reason = "dispatch and the worker closure that runs and records the capture stay in one body"
       1 reason = "dispatch and the worker closure stay together, so a panic in the stored-result read reaches the slot cleanup"
       1 reason = "dispatch and the worker closure stay together, so a panic in discovery, snapshot or walk reaches the slot cleanup"
       1 reason = "CrashEvent is an unsafe trait: on_crash runs inside the signal handler"
+      1 reason = "control_allowance_survives_regular_saturation is one end-to-end scenario"
       1 reason = "connect(2) reads the abstract address through a raw pointer"
       1 reason = "clamped to 0.0 by max before the cast"
+      1 reason = "capacity_metrics_endpoint_exposes_query_scratch_and_role_series_only is one end-to-end scenario"
       1 reason = "byte sizes of regex views held in memory, bounded by host RAM far below 2^52, so f64 holds them exactly"
       1 reason = "byte sizes of compiled regex programs held in memory, bounded by host RAM far below 2^52, so f64 holds them exactly"
       1 reason = "boot runs config, derivation, telemetry, backends and listeners in the order the comments inside state"
+      1 reason = "blocked_marker_at_boot_refuses_reads_until_resolved is one end-to-end scenario"
       1 reason = "bind(2) reads the abstract address through a raw pointer"
       1 reason = "because stored logs must not be readable by other local users"
       1 reason = "authority, validation, resolution, admission and execution run in order under one deadline budget"
-      1 reason = "a unit test states one scenario in order, with its fixture and every check inline"
       1 reason = "a `u8` byte into `c_char`, which is signed on x86_64 and x86; only the bit pattern reaches the kernel"
       1 reason = "a run's duration in ms; u64 milliseconds cover 584 million years"
       1 reason = "a ratio of two RSS deltas in bytes, each a few hundred MiB, far below 2^52"
+      1 reason = "a_queued_capture_is_cancellable_by_its_owner is one end-to-end scenario"
       1 reason = "a printed ratio of two RSS deltas in bytes, each bounded by host RAM, far below 2^52"
-      1 reason = "a printed ratio of two byte charges, each bounded by host RAM, far below 2^52"
       1 reason = "a pass count far below 2^52"
       1 reason = "a mean of BIGINT millisecond durations fits u64 once clamped at 0; the cast drops fractional milliseconds on purpose"
+      1 reason = "a_key_whose_outcomes_wait_for_the_writer_* and a_keys_refused_captures_* are one end-to-end scenario each"
       1 reason = "`AF_UNIX` is 1 and the address length is under 128, so both fit their kernel types"
       1 reason = "accept(2) takes one pending connection through libc with null address pointers"
+      1 reason = "a_capture_whose_commit_is_undecided_at_shutdown_survives_the_restart is one end-to-end scenario"
       1 reason = "1,000,032 fits i64"
       1 reason = "..."
 
