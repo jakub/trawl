@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.6
+
+See the [0.9.6 release notes](docs/releases/v0.9.6.md) for batched HTTP ingest
+WAL syncs, jemalloc, JSON functions that read a non-JSON line as null, query
+advice, and the changed fields of trawld's own WAL sync event.
+
 ## 0.9.5
 
 See the [0.9.5 release notes](docs/releases/v0.9.5.md) for the 1.0 release
