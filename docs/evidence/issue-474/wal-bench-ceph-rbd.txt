@@ -1,0 +1,33 @@
+commit:     1a7553f1ca577068c3f9b6aefda4bbc660d916b0
+node:       k8s-04
+storage:    ceph-rbd
+directory:  /bench/wal
+filesystem: ext2/ext3
+device:     /dev/rbd2 /bench ext4
+kernel:     Linux 6.18.54-talos
+cpus:       18
+requests:   200 per writer per run, 5 unrecorded warm-up, 3 rounds with alternating mode order
+
+round=1 mode=serial services=1 files=820 requests=800 p50_ms=29.23 p90_ms=36.32 p99_ms=42.74 max_ms=50.98
+round=1 mode=batch services=1 files=820 requests=800 p50_ms=30.09 p90_ms=36.73 p99_ms=44.26 max_ms=51.21
+round=2 mode=batch services=1 files=820 requests=800 p50_ms=25.87 p90_ms=35.08 p99_ms=42.73 max_ms=47.17
+round=2 mode=serial services=1 files=820 requests=800 p50_ms=16.02 p90_ms=32.95 p99_ms=41.27 max_ms=85.29
+round=3 mode=serial services=1 files=820 requests=800 p50_ms=11.71 p90_ms=27.83 p99_ms=36.32 max_ms=49.79
+round=3 mode=batch services=1 files=820 requests=800 p50_ms=16.90 p90_ms=32.43 p99_ms=43.36 max_ms=48.43
+mode=serial services=1 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=22.89 p90_ms=34.01 p99_ms=41.27 max_ms=85.29
+mode=batch services=1 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=25.97 p90_ms=35.35 p99_ms=43.43 max_ms=51.21
+
+round=1 mode=serial services=12 files=9840 requests=800 p50_ms=329.21 p90_ms=387.19 p99_ms=415.93 max_ms=437.17
+round=1 mode=batch services=12 files=9840 requests=800 p50_ms=61.64 p90_ms=79.73 p99_ms=107.42 max_ms=352.06
+round=2 mode=batch services=12 files=9840 requests=800 p50_ms=62.19 p90_ms=83.44 p99_ms=102.68 max_ms=380.69
+round=2 mode=serial services=12 files=9840 requests=800 p50_ms=352.58 p90_ms=391.19 p99_ms=465.46 max_ms=707.42
+round=3 mode=serial services=12 files=9840 requests=800 p50_ms=349.09 p90_ms=391.28 p99_ms=420.78 max_ms=441.01
+round=3 mode=batch services=12 files=9840 requests=800 p50_ms=33.49 p90_ms=67.45 p99_ms=95.11 max_ms=364.46
+mode=serial services=12 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=345.29 p90_ms=390.66 p99_ms=426.30 max_ms=707.42
+mode=batch services=12 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=57.06 p90_ms=78.60 p99_ms=102.55 max_ms=380.69
+
+1 service (identical code paths): batch p50 25.97 ms / serial p50 22.89 ms = 113.5% (valid between 67% and 150%)
+VALID
+12 services: batch p50 57.06 ms / serial p50 345.29 ms = 16.5% (limit 50%)
+PASS
+12 services: batch p99 102.55 ms vs serial p99 426.30 ms (fallback bar: batch no worse than serial = yes)
