@@ -938,10 +938,10 @@ mod tests {
     }
 
     #[test]
-    fn a_span_past_instant_arithmetic_is_too_long() {
-        let huge = format!("last={}s", u64::MAX / 2);
+    fn the_longest_parsable_span_is_too_long() {
+        let longest = format!("last={}s", trawl_core::ast::TrawlDuration::MAX_SECONDS);
         assert!(matches!(
-            resolve_dsl(&huge),
+            resolve_dsl(&longest),
             Err(BoundsError::SpanTooLong { .. })
         ));
     }
