@@ -4524,7 +4524,7 @@ Prometheus scrape-target labels are separate and remain on every alert.
 | `TrawlHttpPersistenceRejection` | `trawl_ingest_events_rejected_total{reason="wal_failure"}` | Events in failed HTTP WAL groups, counted during final ingest accounting |
 | `TrawlIngestEventsRejected` | `trawl_ingest_events_rejected_total{reason!~"wal_failure\|hot_buffer_full\|ingest_batch_too_large"}` | Events that each broke an event-contract rule and were refused alone, under that rule's `reason`; counted during final ingest accounting |
 | `TrawlTelemetryWalWriteFailure` | `trawl_telemetry_wal_write_failures_total` | Failed telemetry write attempts, including retained retries and crashed tasks; no metric labels |
-| `TrawlWalDurabilityDegraded` | `trawl_wal_durability_failures_total{operation="parent_directory_sync"}` | Failed WAL directory sync operations, each of which rejected every write it covered; counted by the WAL writer |
+| `TrawlWalDurabilityDegraded` | `trawl_wal_durability_failures_total{operation="parent_directory_sync"}` | Failed WAL directory syncs: of the WAL root or an ancestor before any file is linked, including at boot, or of an environment directory after files were linked into it or withdrawn from it; counted by the WAL writer |
 | `TrawlCompactionOperationFailure` | `trawl_compaction_operation_failures_total{operation}` | Explicit failed attempts, using the eight closed operations below |
 | `TrawlFileQuarantine` | `trawl_files_quarantined_total{kind}` | Files successfully renamed into quarantine; `kind` is `wal` or `parquet` |
 | `TrawlPublicationRecoveryBlocked` | `trawl_publication_recovery_total{outcome=~"contradictory\|failed"}` | Publication markers that recovery left blocking their service, counted once per marker per recovery pass |

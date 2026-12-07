@@ -531,7 +531,7 @@ pub fn describe_metrics() {
     );
     describe_counter!(
         WAL_DURABILITY_FAILURES_TOTAL,
-        "Failed WAL durability operations after file publication, labelled by operation; each failure rejects every write it covers, whose files are withdrawn when possible"
+        "Failed WAL directory syncs, labelled by operation: of the WAL root or an ancestor before any file is linked, including at boot, or of an environment directory after files were linked into it or withdrawn from it"
     );
     describe_counter!(
         COMPACTION_OPERATION_FAILURES_TOTAL,
