@@ -503,8 +503,9 @@ failure alerts; never subtract attempt counts from event counts.
 `trawl_wal_durability_failures_total{operation="parent_directory_sync"}`, in
 failed directory syncs. The WAL writer failed to sync a WAL directory: the
 environment directory after it linked one or more files into it, or the WAL
-root before the first write into an environment. A write is acknowledged only
-after that sync, so every group covered by the failed sync is rejected. Before
+root or one of its ancestors before any file was linked, at boot or before the
+first write into an environment. A write is acknowledged only after that sync,
+so every group covered by the failed sync is rejected. Before
 it returns the error, the writer withdraws every linked file and, if at least
 one removal succeeds, syncs the directory again. The counter increments for
 every failed directory sync, so one incident can add 2 when both the initial
@@ -520,18 +521,22 @@ its own failure path:
   retains the batch for retry, unless the removal failed or was not durable.
 
 1. Find `wal_dir_fsync_failed` and its `cause_kind`, the kind of the
-   filesystem error. Read `linked`, the count of linked files covered by the
-   failed sync, and `withdrawn`, the count of files removed. The error text
-   is at DEBUG only. See
+   filesystem error. For an environment directory, read `linked_files`, the
+   count of linked files covered by the failed sync, and `withdrawn_files`,
+   the count of files removed. An event for the WAL root or an ancestor comes
+   before any link and carries neither count; steps 2 and 3 do not apply to
+   it. The error text is at DEBUG only. See
    [read the error text of a failure](/operate/health/#read-the-error-text-of-a-failure).
-2. If `withdrawn` is less than `linked`, at least one file stayed in the WAL.
-   Read `withdraw_cause_kind` on each affected group's `wal_write_failed`
-   event, or `pipeline_wal_write_failed` for syslog, to see the removal error
-   kind. Compaction can merge those files even though their writes were
-   rejected. A sender that retries the request duplicates their rows.
-   Telemetry does not retry such a batch.
-3. If `withdrawn` is greater than `0`, read `withdrawal_durable`. The writer
-   syncs the directory again after it removes the files. `true` means that
+2. If `withdrawn_files` is less than `linked_files`, that many removals
+   failed. It does not mean that the files are present: a removal that finds
+   the file already gone also counts as failed. Read `left_visible` and
+   `withdraw_cause_kind` on each affected group's `wal_write_failed` event,
+   or `pipeline_wal_write_failed` for syslog, to see which files may remain
+   and the removal error kind. Compaction can merge a file that remains even
+   though its write was rejected. A sender that retries the request
+   duplicates its rows. Telemetry does not retry such a batch.
+3. If `withdrawn_files` is greater than `0`, read `withdrawal_durable`. The
+   writer syncs the directory again after it removes the files. `true` means that
    the removals are durable. `false` means that the second sync failed too,
    and `withdrawal_sync_cause_kind` names its error kind. The removed files
    are gone now, but a power loss before the next successful sync of that

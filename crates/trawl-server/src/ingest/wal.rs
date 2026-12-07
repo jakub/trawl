@@ -810,27 +810,34 @@ impl WalWriter {
             Self::count_directory_sync_failure();
         }
         let withdrawal_sync_error = withdrawal_sync.as_ref().and_then(|r| r.as_ref().err());
+        let cause_kind = CauseKind::of_io(&sync).as_str();
+        let linked_files = linked.len();
+        let withdrawal_durable = matches!(withdrawal_sync, Some(Ok(())));
+        let withdrawal_sync_cause_kind =
+            withdrawal_sync_error.map(|e| CauseKind::of_io(e).as_str());
         tracing::debug!(
             event_type = "wal_dir_fsync_failed",
             dir = %env_dir.display(),
+            cause_kind,
+            linked_files,
+            withdrawn_files = withdrawn,
+            withdrawal_durable,
+            withdrawal_sync_cause_kind,
             error = %sync,
-            linked = linked.len(),
-            withdrawn,
             withdrawal_sync_error = withdrawal_sync_error.map(tracing::field::display),
             "WAL directory fsync failed; every write linked into it is rejected"
         );
-        // `withdrawn` below `linked` means compaction can still merge some
-        // files. `withdrawal_durable = false` means a power loss may
-        // restore the withdrawn ones.
+        // `withdrawn_files` below `linked_files` means compaction can still
+        // merge some files. `withdrawal_durable = false` means a power loss
+        // may restore the withdrawn ones.
         tracing::warn!(
             event_type = "wal_dir_fsync_failed",
             dir = %env_dir.display(),
-            cause_kind = CauseKind::of_io(&sync).as_str(),
-            linked = linked.len(),
-            withdrawn,
-            withdrawal_durable = matches!(withdrawal_sync, Some(Ok(()))),
-            withdrawal_sync_cause_kind =
-                withdrawal_sync_error.map(|e| CauseKind::of_io(e).as_str()),
+            cause_kind,
+            linked_files,
+            withdrawn_files = withdrawn,
+            withdrawal_durable,
+            withdrawal_sync_cause_kind,
             "WAL directory fsync failed; every write linked into it is rejected"
         );
         for ((group, path), withdrawal) in linked.into_iter().zip(withdrawals) {
@@ -1251,6 +1258,10 @@ mod tests {
     }
 
     pub(super) fn logged<T>(f: impl FnOnce() -> T) -> (T, String) {
+        logged_at(tracing::Level::INFO, f)
+    }
+
+    fn logged_at<T>(level: tracing::Level, f: impl FnOnce() -> T) -> (T, String) {
         #[derive(Clone)]
         struct Sink(std::sync::Arc<Mutex<Vec<u8>>>);
         impl Write for Sink {
@@ -1266,6 +1277,7 @@ mod tests {
         let sink = Sink(std::sync::Arc::clone(&logs));
         let subscriber = tracing_subscriber::fmt()
             .with_ansi(false)
+            .with_max_level(level)
             .with_writer(move || sink.clone())
             .finish();
         let value = tracing::subscriber::with_default(subscriber, f);
@@ -1363,7 +1375,8 @@ mod tests {
             let env_dir = writer.dir().join("prod");
 
             writer.fail_next_directory_sync_for_test();
-            let (outcomes, logs) = logged(|| writer.write_batch(&PROD_ABC));
+            let (outcomes, logs) =
+                logged_at(tracing::Level::DEBUG, || writer.write_batch(&PROD_ABC));
 
             assert_eq!(outcome_kinds(&outcomes), ["not_published"; 3]);
             let listings = writer.take_synced_listings_for_test();
@@ -1379,9 +1392,24 @@ mod tests {
             assert_eq!(sample(&handle, DIR_SYNC_FAILURES), 1);
             let warnings = dir_fsync_warnings(&logs);
             assert_eq!(warnings.len(), 1, "{logs}");
-            for field in ["linked=3", "withdrawn=3", "withdrawal_durable=true"] {
+            let debug: Vec<_> = logs
+                .lines()
+                .filter(|line| {
+                    line.contains("DEBUG") && line.contains("event_type=\"wal_dir_fsync_failed\"")
+                })
+                .collect();
+            assert_eq!(debug.len(), 1, "{logs}");
+            for field in [
+                "cause_kind=",
+                "linked_files=3",
+                "withdrawn_files=3",
+                "withdrawal_durable=true",
+            ] {
                 assert!(warnings[0].contains(field), "{field}: {}", warnings[0]);
+                assert!(debug[0].contains(field), "{field}: {}", debug[0]);
             }
+            assert!(debug[0].contains(" error="), "{}", debug[0]);
+            assert!(!warnings[0].contains(" error="), "{}", warnings[0]);
         });
     }
 
@@ -1418,7 +1446,11 @@ mod tests {
             );
             assert_eq!(sample(&handle, DIR_SYNC_FAILURES), 1);
             let line = warning(&logs);
-            for field in ["linked=3", "withdrawn=2", "withdrawal_durable=true"] {
+            for field in [
+                "linked_files=3",
+                "withdrawn_files=2",
+                "withdrawal_durable=true",
+            ] {
                 assert!(line.contains(field), "{field}: {line}");
             }
             std::fs::remove_file(path).unwrap();
@@ -1458,7 +1490,7 @@ mod tests {
                 "both syncs of this batch failed"
             );
             let line = warning(&logs);
-            for field in ["withdrawn=3", "withdrawal_durable=false"] {
+            for field in ["withdrawn_files=3", "withdrawal_durable=false"] {
                 assert!(line.contains(field), "{field}: {line}");
             }
 
@@ -1476,7 +1508,7 @@ mod tests {
             );
             assert_eq!(sample(&handle, DIR_SYNC_FAILURES), 5);
             let line = warning(&logs);
-            for field in ["withdrawn=0", "withdrawal_durable=false"] {
+            for field in ["withdrawn_files=0", "withdrawal_durable=false"] {
                 assert!(line.contains(field), "{field}: {line}");
             }
         });
