@@ -1,0 +1,819 @@
+# #470 surviving allow attributes at 5b70a6297e4807ba220b72f5f3e790cacf1caf71 (the tree this file is committed on top of)
+# Every allow below cannot report that it went stale; every real one states a reason.
+
+=== $ git grep -nE '#!?\[(cfg_attr\(.*)?allow\(' -- crates xtask
+crates/fleet-admin/tests/common/mod.rs:5:#![allow(dead_code, reason = "each test binary uses a subset of these items")]
+crates/fleet-auth/tests/support/answer_hold.rs:19:#![allow(
+crates/trawl-cli/src/tui/ui/saved.rs:8:#![allow(
+crates/trawl-cli/tests/common/mod.rs:14:#![allow(dead_code, reason = "each test binary uses a subset of these items")]
+crates/trawl-cli/tests/common/mod.rs:15:#![allow(
+crates/trawl-cli/tests/mcp_conformance.rs:7:#![allow(
+crates/trawl-cli/tests/mcp_investigation.rs:8:#![allow(
+crates/trawl-core/tests/dsl_meaning.rs:14:#![allow(
+crates/trawl-core/tests/filter_parity.rs:8:#![allow(
+crates/trawl-core/tests/scalar_parity.rs:8:#![allow(
+crates/trawl-engine/src/scratch.rs:654:            #[allow(
+crates/trawl-engine/src/scratch.rs:741:    #[allow(
+crates/trawl-engine/src/scratch.rs:1188:        #[allow(
+crates/trawl-engine/tests/duckdb_probe.rs:9:#![allow(
+crates/trawl-engine/tests/regex_cost.rs:155:#![allow(
+crates/trawl-engine/tests/result_parquet.rs:8:#![allow(
+crates/trawl-mcp/tests/investigation.rs:11:#![allow(
+crates/trawl-mcp/tests/support/mod.rs:8:#![allow(
+crates/trawl-mcp/tests/support/mod.rs:12:#![allow(
+crates/trawl-mcp/tests/support/mod.rs:16:#![allow(
+crates/trawl-mcp/tests/support/mod.rs:20:#![allow(
+crates/trawl-server/src/layout_guard.rs:158:#[allow(clippy::all)]
+crates/trawl-server/src/owner_only.rs:453:#[allow(
+crates/trawl-server/src/tls.rs:853:            #[allow(
+crates/trawl-server/tests/admission_stall.rs:23:#![allow(
+crates/trawl-server/tests/capacity_metrics.rs:12:#![allow(
+crates/trawl-server/tests/catalog_surface.rs:7:#![allow(
+crates/trawl-server/tests/common/mod.rs:11:#![allow(
+crates/trawl-server/tests/common/mod.rs:15:#![allow(
+crates/trawl-server/tests/gc_pins.rs:9:#![allow(
+crates/trawl-server/tests/hot_query.rs:5:#![allow(
+crates/trawl-server/tests/http_api.rs:7:#![allow(
+crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254:#[allow(dead_code)]
+crates/trawl-server/tests/ingest_repair_logging.rs:11:#![allow(
+crates/trawl-server/tests/investigations_api.rs:16:#![allow(
+crates/trawl-server/tests/investigations_attach.rs:11:#![allow(
+crates/trawl-server/tests/publication_consistency.rs:7:#![allow(
+crates/trawl-server/tests/query_resources.rs:13:#![allow(
+crates/trawl-server/tests/repin.rs:5:#![allow(
+crates/trawl-server/tests/request_limit/routes.rs:19:#![allow(
+crates/trawl-server/tests/request_limit/support.rs:8:#![allow(
+crates/trawl-server/tests/results_abort.rs:20:#![allow(
+crates/trawl-server/tests/results_capture.rs:16:#![allow(
+crates/trawl-server/tests/results_lifecycle.rs:10:#![allow(
+crates/trawl-server/tests/startup_pg.rs:8:#![allow(
+crates/trawl-server/tests/timestamp_repair.rs:7:#![allow(
+crates/trawl-server/tests/trawld_doctor/storage.rs:7:#![allow(
+crates/trawl-web-ui/src/state/app_mode.rs:11:#![allow(
+crates/trawl-web/src/test_support.rs:16:#![allow(dead_code, reason = "each test binary uses a subset of these items")]
+crates/trawl-web/tests/web_doctor.rs:11:#![allow(
+xtask/src/pg_admission.rs:1482:            "#[ignore]\n\n/// why it is shelved\n\n#[allow(\n    dead_code\n)]\n\n{}\nasync fn shelved(pool: PgPool) {{}}\n",
+exit: 0
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
+
+=== classification of each git grep hit (an attribute = a lexer-found attribute starting on that line, outside strings and comments)
+crates/fleet-admin/tests/common/mod.rs:5 attribute
+crates/fleet-auth/tests/support/answer_hold.rs:19 attribute
+crates/trawl-cli/src/tui/ui/saved.rs:8 attribute
+crates/trawl-cli/tests/common/mod.rs:14 attribute
+crates/trawl-cli/tests/common/mod.rs:15 attribute
+crates/trawl-cli/tests/mcp_conformance.rs:7 attribute
+crates/trawl-cli/tests/mcp_investigation.rs:8 attribute
+crates/trawl-core/tests/dsl_meaning.rs:14 attribute
+crates/trawl-core/tests/filter_parity.rs:8 attribute
+crates/trawl-core/tests/scalar_parity.rs:8 attribute
+crates/trawl-engine/src/scratch.rs:654 attribute
+crates/trawl-engine/src/scratch.rs:741 attribute
+crates/trawl-engine/src/scratch.rs:1188 attribute
+crates/trawl-engine/tests/duckdb_probe.rs:9 attribute
+crates/trawl-engine/tests/regex_cost.rs:155 attribute
+crates/trawl-engine/tests/result_parquet.rs:8 attribute
+crates/trawl-mcp/tests/investigation.rs:11 attribute
+crates/trawl-mcp/tests/support/mod.rs:8 attribute
+crates/trawl-mcp/tests/support/mod.rs:12 attribute
+crates/trawl-mcp/tests/support/mod.rs:16 attribute
+crates/trawl-mcp/tests/support/mod.rs:20 attribute
+crates/trawl-server/src/layout_guard.rs:158 not an attribute (string literal)
+crates/trawl-server/src/owner_only.rs:453 attribute
+crates/trawl-server/src/tls.rs:853 attribute
+crates/trawl-server/tests/admission_stall.rs:23 attribute
+crates/trawl-server/tests/capacity_metrics.rs:12 attribute
+crates/trawl-server/tests/catalog_surface.rs:7 attribute
+crates/trawl-server/tests/common/mod.rs:11 attribute
+crates/trawl-server/tests/common/mod.rs:15 attribute
+crates/trawl-server/tests/gc_pins.rs:9 attribute
+crates/trawl-server/tests/hot_query.rs:5 attribute
+crates/trawl-server/tests/http_api.rs:7 attribute
+crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254 not an attribute (string literal)
+crates/trawl-server/tests/ingest_repair_logging.rs:11 attribute
+crates/trawl-server/tests/investigations_api.rs:16 attribute
+crates/trawl-server/tests/investigations_attach.rs:11 attribute
+crates/trawl-server/tests/publication_consistency.rs:7 attribute
+crates/trawl-server/tests/query_resources.rs:13 attribute
+crates/trawl-server/tests/repin.rs:5 attribute
+crates/trawl-server/tests/request_limit/routes.rs:19 attribute
+crates/trawl-server/tests/request_limit/support.rs:8 attribute
+crates/trawl-server/tests/results_abort.rs:20 attribute
+crates/trawl-server/tests/results_capture.rs:16 attribute
+crates/trawl-server/tests/results_lifecycle.rs:10 attribute
+crates/trawl-server/tests/startup_pg.rs:8 attribute
+crates/trawl-server/tests/timestamp_repair.rs:7 attribute
+crates/trawl-server/tests/trawld_doctor/storage.rs:7 attribute
+crates/trawl-web-ui/src/state/app_mode.rs:11 attribute
+crates/trawl-web/src/test_support.rs:16 attribute
+crates/trawl-web/tests/web_doctor.rs:11 attribute
+xtask/src/pg_admission.rs:1482 not an attribute (string literal)
+
+=== every multi-line allow attribute, whole (lexer over every tracked .rs file in crates/ and xtask/; rustfmt-wrapped #![cfg_attr(, #![allow(, #[allow( and #[cfg_attr( forms)
+--- crates/fleet-auth/tests/support/answer_hold.rs:19-22
+#![allow(
+    dead_code,
+    reason = "fleet-auth's store_pg test and three trawl-server includes each use a different part of it"
+)]
+--- crates/fleet-ui/src/theme/prefs.rs:5-11
+#![cfg_attr(
+    all(not(target_arch = "wasm32"), not(test)),
+    allow(
+        dead_code,
+        reason = "parse_stored in this module constructs Stored and ParseOutcome, and its only production caller, theme::runtime, is built only for wasm32 and destructures them; no native non-test code calls the parser"
+    )
+)]
+--- crates/trawl-api/src/lib.rs:6-12
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
+--- crates/trawl-cli/src/lib.rs:7-13
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
+--- crates/trawl-cli/src/tui/ui/saved.rs:8-11
+#![allow(
+    dead_code,
+    reason = "only the ui sink tests draw this overlay (ui/mod.rs); the Saved tab renders through panels.rs"
+)]
+--- crates/trawl-cli/tests/common/mod.rs:15-18
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+--- crates/trawl-cli/tests/mcp_conformance.rs:7-10
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+--- crates/trawl-cli/tests/mcp_investigation.rs:8-11
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+--- crates/trawl-core/src/lib.rs:10-16
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
+--- crates/trawl-core/tests/dsl_meaning.rs:14-17
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+--- crates/trawl-core/tests/filter_parity.rs:8-11
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+--- crates/trawl-core/tests/scalar_parity.rs:8-11
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+--- crates/trawl-engine/src/lib.rs:7-13
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "scratch_refusals_read_word_for_word is a table of 23 independent (ScratchError, message) cases"
+    )
+)]
+--- crates/trawl-engine/src/scratch.rs:654-657
+            #[allow(
+                clippy::cast_possible_truncation,
+                reason = "RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits"
+            )]
+--- crates/trawl-engine/src/scratch.rs:741-745
+    #[allow(
+        clippy::cast_sign_loss,
+        clippy::unnecessary_cast,
+        reason = "st_dev is dev_t, i32 on macOS and u64 on Linux, and st_ino may already be u64; the bits only identify a file"
+    )]
+--- crates/trawl-engine/src/scratch.rs:1188-1192
+        #[allow(
+            clippy::cast_sign_loss,
+            clippy::unnecessary_cast,
+            reason = "st_mode is u32 on Linux, so its cast is a no-op there; st_dev is dev_t, i32 on macOS and u64 on Linux"
+        )]
+--- crates/trawl-engine/tests/duckdb_probe.rs:9-12
+#![allow(
+    clippy::too_many_lines,
+    reason = "typed_casts_round_so_the_conform_guard_must_round_trip and hot_and_compaction_conform_agree_across_inference_classes: one scenario each"
+)]
+--- crates/trawl-engine/tests/regex_cost.rs:155-158
+#![allow(
+    clippy::too_many_lines,
+    reason = "families() and reported() are tables of independent named regex templates"
+)]
+--- crates/trawl-engine/tests/result_parquet.rs:8-11
+#![allow(
+    clippy::too_many_lines,
+    reason = "every_column_type_is_stored_exactly_and_reads_back is one scenario whose 13-column fixture is written inline"
+)]
+--- crates/trawl-mcp/tests/investigation.rs:11-14
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+--- crates/trawl-mcp/tests/support/mod.rs:8-11
+#![allow(
+    dead_code,
+    reason = "each test binary that includes this module uses a different subset of it"
+)]
+--- crates/trawl-mcp/tests/support/mod.rs:12-15
+#![allow(
+    clippy::unnecessary_wraps,
+    reason = "`ok`, `each` and `refuse` build the `Option<Handler<T>>` the Fake's handler fields hold"
+)]
+--- crates/trawl-mcp/tests/support/mod.rs:16-19
+#![allow(
+    clippy::unused_async_trait_impl,
+    reason = "the Fake implements the async `Backend` trait over fixtures and awaits nothing"
+)]
+--- crates/trawl-mcp/tests/support/mod.rs:20-23
+#![allow(
+    clippy::unused_self,
+    reason = "`Fake::answer` is called as a method from every `Backend` impl"
+)]
+--- crates/trawl-server/src/lib.rs:6-12
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "long unit-test items are case tables, such as source's service_pins_boolean_matrix, or one end-to-end scenario per test"
+    )
+)]
+--- crates/trawl-server/src/owner_only.rs:453-456
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "RawMode is u32 on Linux and u16 on macOS; permission bits fit both"
+)]
+--- crates/trawl-server/src/tls.rs:853-856
+            #[allow(
+                clippy::useless_conversion,
+                reason = "st_nlink is u64 on x86_64 Linux, where u64::from is a no-op, and u16 on macOS"
+            )]
+--- crates/trawl-server/tests/admission_stall.rs:23-26
+#![allow(
+    clippy::too_many_lines,
+    reason = "stalled_drain_refuses_ingest_and_keeps_reads_exact and overhang_stall_stays_bounded are one end-to-end scenario each"
+)]
+--- crates/trawl-server/tests/capacity_metrics.rs:12-15
+#![allow(
+    clippy::too_many_lines,
+    reason = "capacity_metrics_endpoint_exposes_query_scratch_and_role_series_only is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/catalog_surface.rs:7-10
+#![allow(
+    clippy::too_many_lines,
+    reason = "read_commands_render_populated_output and the_ack_audit_records_the_actor_and_never_the_note are one end-to-end scenario each"
+)]
+--- crates/trawl-server/tests/common/mod.rs:11-14
+#![allow(
+    clippy::too_many_lines,
+    reason = "setup_with_ingest_config and prepare_over are fixture builders, each one setup sequence"
+)]
+--- crates/trawl-server/tests/common/mod.rs:15-18
+#![allow(
+    dead_code,
+    reason = "each of the ~55 test binaries that include this module uses a different subset of its helpers"
+)]
+--- crates/trawl-server/tests/gc_pins.rs:9-12
+#![allow(
+    clippy::too_many_lines,
+    reason = "gc_dry_run_mutates_nothing_and_execution_audits_every_deleted_pin is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/hot_query.rs:5-8
+#![allow(
+    clippy::too_many_lines,
+    reason = "pinned_where_let_hot_cold_and_stream_agree and severity_pin_agrees_hot_cold_and_stream each run a table of DSL cases"
+)]
+--- crates/trawl-server/tests/http_api.rs:7-10
+#![allow(
+    clippy::too_many_lines,
+    reason = "the long tests run end to end over HTTPS against a booted trawld; every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix"
+)]
+--- crates/trawl-server/tests/ingest_repair_logging.rs:11-14
+#![allow(
+    clippy::too_many_lines,
+    reason = "wal_failure_counts_only_acknowledged_groups is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/investigations_api.rs:16-19
+#![allow(
+    clippy::too_many_lines,
+    reason = "the two authority-before-shape tests are route tables; the two overwrite tests are one end-to-end scenario each"
+)]
+--- crates/trawl-server/tests/investigations_attach.rs:11-14
+#![allow(
+    clippy::too_many_lines,
+    reason = "a_key_whose_outcomes_wait_for_the_writer_* and a_keys_refused_captures_* are one end-to-end scenario each"
+)]
+--- crates/trawl-server/tests/publication_consistency.rs:7-10
+#![allow(
+    clippy::too_many_lines,
+    reason = "queries_and_exports_wait_for_publish_and_drain is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/query_resources.rs:13-16
+#![allow(
+    clippy::too_many_lines,
+    reason = "the child bodies regex_reservation_child and regex_batch_re2_child are one end-to-end scenario each"
+)]
+--- crates/trawl-server/tests/repin.rs:5-8
+#![allow(
+    clippy::too_many_lines,
+    reason = "ten long tests, one end-to-end repin scenario per test"
+)]
+--- crates/trawl-server/tests/request_limit/routes.rs:19-22
+#![allow(
+    clippy::too_many_lines,
+    reason = "control_allowance_survives_regular_saturation is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/request_limit/support.rs:8-11
+#![allow(
+    dead_code,
+    reason = "four test binaries include this module, and each uses a different subset of its helpers"
+)]
+--- crates/trawl-server/tests/results_abort.rs:20-23
+#![allow(
+    clippy::too_many_lines,
+    reason = "the helpers a_dropped_capture_holds_its_charges_* and a_capture_dropped_while_duckdb_executes_* are one scenario each"
+)]
+--- crates/trawl-server/tests/results_capture.rs:16-19
+#![allow(
+    clippy::too_many_lines,
+    reason = "a_queued_capture_is_cancellable_by_its_owner is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/results_lifecycle.rs:10-13
+#![allow(
+    clippy::too_many_lines,
+    reason = "a_capture_whose_commit_is_undecided_at_shutdown_survives_the_restart is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/startup_pg.rs:8-11
+#![allow(
+    clippy::too_many_lines,
+    reason = "blocked_marker_at_boot_refuses_reads_until_resolved is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/timestamp_repair.rs:7-10
+#![allow(
+    clippy::too_many_lines,
+    reason = "trigger_variants_survive_ingest_compact_query is one end-to-end scenario"
+)]
+--- crates/trawl-server/tests/trawld_doctor/storage.rs:7-10
+#![allow(
+    clippy::too_many_lines,
+    reason = "refusals() is a table of independent Refusal fixture rows"
+)]
+--- crates/trawl-web-ui/src/api_error.rs:9-15
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "api/mod.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/auth_return.rs:10-16
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/login.rs and pages/layout.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/capacity_copy.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/health.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/categorical.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/cat_chart.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/chart_hint.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/chart.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/completion.rs:6-12
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/editor.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/context_query.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs and components/service_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/dashboard_state.rs:5-11
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/health.rs and state/stats_stream.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/drawer_query.rs:9-15
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/service_drawer.rs calls these on wasm32; the native binary's main only prints a message, and the unit tests and tests/e2e_wire_fixture_contract.rs each use part of them"
+    )
+)]
+--- crates/trawl-web-ui/src/evidence_queue.rs:14-20
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/facets.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/facet_sidebar.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/fetch_plan.rs:5-11
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/search.rs and state/search_session.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/histogram.rs:5-11
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/histogram.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests and tests/e2e_wire_fixture_contract.rs, which includes this file as a module, use them"
+    )
+)]
+--- crates/trawl-web-ui/src/investigation_live.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/investigation_log.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/live_cap_copy.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/live_cap_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/main.rs:5-11
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
+--- crates/trawl-web-ui/src/notice_key.rs:12-18
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/degraded_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/offset.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/editor.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/perms.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/layout.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/query_error.rs:9-15
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/editor.rs and components/query_error_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/repin_flow.rs:5-11
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/repin_modal.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/repin_hint.rs:11-17
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/field_case_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/response_policy.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "api/mod.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/result_actions.rs:5-11
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/results_layout.rs:5-11
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/run_read.rs:5-11
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/runs.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/schedule_edit.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/nets.rs and pages/runs.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/schema_nav.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/schema.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/search_status.rs:10-16
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/status_bar.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/send_investigation.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/send_to_investigation.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/series.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/chart.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/service_card_fmt.rs:8-14
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/service_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/severity_cell.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/sort_label.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/sort_th.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/state/app_mode.rs:11-14
+#![allow(
+    dead_code,
+    reason = "`ALL` and `mode_from_path` exist for `section`'s native tests and for `from_url`; neither target reaches every item"
+)]
+--- crates/trawl-web-ui/src/state/section.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/layout.rs calls these on wasm32; on native, only the tests consume `items_for` / `default_for`"
+    )
+)]
+--- crates/trawl-web-ui/src/state/stream_session_value.rs:7-13
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "state/stream_session.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web-ui/src/tone_vocab.rs:11-17
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/nets.rs, pages/runs.rs and pages/health.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
+--- crates/trawl-web/src/lib.rs:5-11
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
+--- crates/trawl-web/tests/web_doctor.rs:11-14
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+
+=== every allow attribute (single- and multi-line), one per line: file:line | reason? | attribute
+crates/fleet-admin/tests/common/mod.rs:5 | reason | #![allow(dead_code, reason = "each test binary uses a subset of these items")]
+crates/fleet-auth/tests/support/answer_hold.rs:19 | reason | #![allow( dead_code, reason = "fleet-auth's store_pg test and three trawl-server includes each use a different part of it" )]
+crates/fleet-ui/src/theme/prefs.rs:5 | reason | #![cfg_attr( all(not(target_arch = "wasm32"), not(test)), allow( dead_code, reason = "parse_stored in this module constructs Stored and ParseOutcome, and its only production caller, theme::runtime, is built only for wasm32 and destructures them; no native non-test code calls the parser" ) )]
+crates/trawl-api/src/lib.rs:6 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" ) )]
+crates/trawl-cli/src/lib.rs:7 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" ) )]
+crates/trawl-cli/src/tui/ui/saved.rs:8 | reason | #![allow( dead_code, reason = "only the ui sink tests draw this overlay (ui/mod.rs); the Saved tab renders through panels.rs" )]
+crates/trawl-cli/tests/common/mod.rs:14 | reason | #![allow(dead_code, reason = "each test binary uses a subset of these items")]
+crates/trawl-cli/tests/common/mod.rs:15 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+crates/trawl-cli/tests/mcp_conformance.rs:7 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+crates/trawl-cli/tests/mcp_investigation.rs:8 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+crates/trawl-core/src/lib.rs:10 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" ) )]
+crates/trawl-core/tests/dsl_meaning.rs:14 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+crates/trawl-core/tests/filter_parity.rs:8 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+crates/trawl-core/tests/scalar_parity.rs:8 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+crates/trawl-engine/src/lib.rs:7 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "scratch_refusals_read_word_for_word is a table of 23 independent (ScratchError, message) cases" ) )]
+crates/trawl-engine/src/scratch.rs:654 | reason | #[allow( clippy::cast_possible_truncation, reason = "RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits" )]
+crates/trawl-engine/src/scratch.rs:741 | reason | #[allow( clippy::cast_sign_loss, clippy::unnecessary_cast, reason = "st_dev is dev_t, i32 on macOS and u64 on Linux, and st_ino may already be u64; the bits only identify a file" )]
+crates/trawl-engine/src/scratch.rs:1188 | reason | #[allow( clippy::cast_sign_loss, clippy::unnecessary_cast, reason = "st_mode is u32 on Linux, so its cast is a no-op there; st_dev is dev_t, i32 on macOS and u64 on Linux" )]
+crates/trawl-engine/tests/duckdb_probe.rs:9 | reason | #![allow( clippy::too_many_lines, reason = "typed_casts_round_so_the_conform_guard_must_round_trip and hot_and_compaction_conform_agree_across_inference_classes: one scenario each" )]
+crates/trawl-engine/tests/regex_cost.rs:155 | reason | #![allow( clippy::too_many_lines, reason = "families() and reported() are tables of independent named regex templates" )]
+crates/trawl-engine/tests/result_parquet.rs:8 | reason | #![allow( clippy::too_many_lines, reason = "every_column_type_is_stored_exactly_and_reads_back is one scenario whose 13-column fixture is written inline" )]
+crates/trawl-mcp/tests/investigation.rs:11 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+crates/trawl-mcp/tests/support/mod.rs:8 | reason | #![allow( dead_code, reason = "each test binary that includes this module uses a different subset of it" )]
+crates/trawl-mcp/tests/support/mod.rs:12 | reason | #![allow( clippy::unnecessary_wraps, reason = "`ok`, `each` and `refuse` build the `Option<Handler<T>>` the Fake's handler fields hold" )]
+crates/trawl-mcp/tests/support/mod.rs:16 | reason | #![allow( clippy::unused_async_trait_impl, reason = "the Fake implements the async `Backend` trait over fixtures and awaits nothing" )]
+crates/trawl-mcp/tests/support/mod.rs:20 | reason | #![allow( clippy::unused_self, reason = "`Fake::answer` is called as a method from every `Backend` impl" )]
+crates/trawl-server/src/lib.rs:6 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "long unit-test items are case tables, such as source's service_pins_boolean_matrix, or one end-to-end scenario per test" ) )]
+crates/trawl-server/src/owner_only.rs:453 | reason | #[allow( clippy::cast_possible_truncation, reason = "RawMode is u32 on Linux and u16 on macOS; permission bits fit both" )]
+crates/trawl-server/src/tls.rs:853 | reason | #[allow( clippy::useless_conversion, reason = "st_nlink is u64 on x86_64 Linux, where u64::from is a no-op, and u16 on macOS" )]
+crates/trawl-server/tests/admission_stall.rs:23 | reason | #![allow( clippy::too_many_lines, reason = "stalled_drain_refuses_ingest_and_keeps_reads_exact and overhang_stall_stays_bounded are one end-to-end scenario each" )]
+crates/trawl-server/tests/capacity_metrics.rs:12 | reason | #![allow( clippy::too_many_lines, reason = "capacity_metrics_endpoint_exposes_query_scratch_and_role_series_only is one end-to-end scenario" )]
+crates/trawl-server/tests/catalog_surface.rs:7 | reason | #![allow( clippy::too_many_lines, reason = "read_commands_render_populated_output and the_ack_audit_records_the_actor_and_never_the_note are one end-to-end scenario each" )]
+crates/trawl-server/tests/common/mod.rs:11 | reason | #![allow( clippy::too_many_lines, reason = "setup_with_ingest_config and prepare_over are fixture builders, each one setup sequence" )]
+crates/trawl-server/tests/common/mod.rs:15 | reason | #![allow( dead_code, reason = "each of the ~55 test binaries that include this module uses a different subset of its helpers" )]
+crates/trawl-server/tests/gc_pins.rs:9 | reason | #![allow( clippy::too_many_lines, reason = "gc_dry_run_mutates_nothing_and_execution_audits_every_deleted_pin is one end-to-end scenario" )]
+crates/trawl-server/tests/hot_query.rs:5 | reason | #![allow( clippy::too_many_lines, reason = "pinned_where_let_hot_cold_and_stream_agree and severity_pin_agrees_hot_cold_and_stream each run a table of DSL cases" )]
+crates/trawl-server/tests/http_api.rs:7 | reason | #![allow( clippy::too_many_lines, reason = "the long tests run end to end over HTTPS against a booted trawld; every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix" )]
+crates/trawl-server/tests/ingest_repair_logging.rs:11 | reason | #![allow( clippy::too_many_lines, reason = "wal_failure_counts_only_acknowledged_groups is one end-to-end scenario" )]
+crates/trawl-server/tests/investigations_api.rs:16 | reason | #![allow( clippy::too_many_lines, reason = "the two authority-before-shape tests are route tables; the two overwrite tests are one end-to-end scenario each" )]
+crates/trawl-server/tests/investigations_attach.rs:11 | reason | #![allow( clippy::too_many_lines, reason = "a_key_whose_outcomes_wait_for_the_writer_* and a_keys_refused_captures_* are one end-to-end scenario each" )]
+crates/trawl-server/tests/publication_consistency.rs:7 | reason | #![allow( clippy::too_many_lines, reason = "queries_and_exports_wait_for_publish_and_drain is one end-to-end scenario" )]
+crates/trawl-server/tests/query_resources.rs:13 | reason | #![allow( clippy::too_many_lines, reason = "the child bodies regex_reservation_child and regex_batch_re2_child are one end-to-end scenario each" )]
+crates/trawl-server/tests/repin.rs:5 | reason | #![allow( clippy::too_many_lines, reason = "ten long tests, one end-to-end repin scenario per test" )]
+crates/trawl-server/tests/request_limit/routes.rs:19 | reason | #![allow( clippy::too_many_lines, reason = "control_allowance_survives_regular_saturation is one end-to-end scenario" )]
+crates/trawl-server/tests/request_limit/support.rs:8 | reason | #![allow( dead_code, reason = "four test binaries include this module, and each uses a different subset of its helpers" )]
+crates/trawl-server/tests/results_abort.rs:20 | reason | #![allow( clippy::too_many_lines, reason = "the helpers a_dropped_capture_holds_its_charges_* and a_capture_dropped_while_duckdb_executes_* are one scenario each" )]
+crates/trawl-server/tests/results_capture.rs:16 | reason | #![allow( clippy::too_many_lines, reason = "a_queued_capture_is_cancellable_by_its_owner is one end-to-end scenario" )]
+crates/trawl-server/tests/results_lifecycle.rs:10 | reason | #![allow( clippy::too_many_lines, reason = "a_capture_whose_commit_is_undecided_at_shutdown_survives_the_restart is one end-to-end scenario" )]
+crates/trawl-server/tests/startup_pg.rs:8 | reason | #![allow( clippy::too_many_lines, reason = "blocked_marker_at_boot_refuses_reads_until_resolved is one end-to-end scenario" )]
+crates/trawl-server/tests/timestamp_repair.rs:7 | reason | #![allow( clippy::too_many_lines, reason = "trigger_variants_survive_ingest_compact_query is one end-to-end scenario" )]
+crates/trawl-server/tests/trawld_doctor/storage.rs:7 | reason | #![allow( clippy::too_many_lines, reason = "refusals() is a table of independent Refusal fixture rows" )]
+crates/trawl-web-ui/src/api_error.rs:9 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "api/mod.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/auth_return.rs:10 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/login.rs and pages/layout.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/capacity_copy.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/health.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/categorical.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/cat_chart.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/chart_hint.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/chart.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/completion.rs:6 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/editor.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/context_query.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/results_table.rs and components/service_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/dashboard_state.rs:5 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/health.rs and state/stats_stream.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/drawer_query.rs:9 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/service_drawer.rs calls these on wasm32; the native binary's main only prints a message, and the unit tests and tests/e2e_wire_fixture_contract.rs each use part of them" ) )]
+crates/trawl-web-ui/src/evidence_queue.rs:14 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/facets.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/facet_sidebar.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/fetch_plan.rs:5 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/search.rs and state/search_session.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/histogram.rs:5 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/histogram.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests and tests/e2e_wire_fixture_contract.rs, which includes this file as a module, use them" ) )]
+crates/trawl-web-ui/src/investigation_live.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/investigation_log.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/live_cap_copy.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/live_cap_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/main.rs:5 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" ) )]
+crates/trawl-web-ui/src/notice_key.rs:12 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/degraded_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/offset.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/editor.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/perms.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/layout.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/query_error.rs:9 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/editor.rs and components/query_error_notice.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/repin_flow.rs:5 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/repin_modal.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/repin_hint.rs:11 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/field_case_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/response_policy.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "api/mod.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/result_actions.rs:5 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/results_table.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/results_layout.rs:5 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/results_table.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/run_read.rs:5 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/runs.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/schedule_edit.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/nets.rs and pages/runs.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/schema_nav.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/schema.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/search_status.rs:10 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/status_bar.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/send_investigation.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/send_to_investigation.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/series.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/chart.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/service_card_fmt.rs:8 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/service_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/severity_cell.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/results_table.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/sort_label.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "components/sort_th.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/state/app_mode.rs:11 | reason | #![allow( dead_code, reason = "`ALL` and `mode_from_path` exist for `section`'s native tests and for `from_url`; neither target reaches every item" )]
+crates/trawl-web-ui/src/state/section.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/layout.rs calls these on wasm32; on native, only the tests consume `items_for` / `default_for`" ) )]
+crates/trawl-web-ui/src/state/stream_session_value.rs:7 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "state/stream_session.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web-ui/src/tone_vocab.rs:11 | reason | #![cfg_attr( not(target_arch = "wasm32"), allow( dead_code, reason = "pages/nets.rs, pages/runs.rs and pages/health.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them" ) )]
+crates/trawl-web/src/lib.rs:5 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" ) )]
+crates/trawl-web/src/test_support.rs:16 | reason | #![allow(dead_code, reason = "each test binary uses a subset of these items")]
+crates/trawl-web/tests/web_doctor.rs:11 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
+
+=== counts
+allow attributes: 93
+allow attributes without a reason: 0
+by crate:
+     39 trawl-web-ui
+     25 trawl-server
+      7 trawl-engine
+      6 trawl-cli
+      5 trawl-mcp
+      4 trawl-core
+      3 trawl-web
+      1 trawl-api
+      1 fleet-ui
+      1 fleet-auth
+      1 fleet-admin

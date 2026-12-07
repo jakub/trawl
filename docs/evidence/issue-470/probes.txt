@@ -1,0 +1,99 @@
+# #470 lint probes at 5b70a6297e4807ba220b72f5f3e790cacf1caf71 (the tree this file is committed on top of)
+rustc 1.98.0 (88d9e12ae 2026-08-18)
+clippy 0.1.98 (88d9e12ae1 2026-08-18)
+# each probe is applied alone to a clean checkout, then reverted
+# cargo output filter: ^(warning|error)|-->|= note: .*(-D |#\[)|= help: for further information|Finished|exit:
+
+##### probe: bare #[allow(clippy::unused_self)] in trawl-core, on a method that uses self
+=== $ git status --porcelain   (before)
+=== $ git diff
+diff --git i/crates/trawl-core/src/filter.rs w/crates/trawl-core/src/filter.rs
+index 360bedf85..0562536ea 100644
+--- i/crates/trawl-core/src/filter.rs
++++ w/crates/trawl-core/src/filter.rs
+@@ -360,6 +360,7 @@ impl<'a> EventView<'a> {
+         }
+     }
+ 
++    #[allow(clippy::unused_self)]
+     fn folded_message(&self) -> Option<&str> {
+         self.folded(&self.message, "message")
+     }
+=== $ cargo clippy -p trawl-core --all-targets -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+error: #[allow] attribute found
+   --> crates/trawl-core/src/filter.rs:363:7
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#allow_attributes
+    = note: `-D clippy::allow-attributes` implied by `-D warnings`
+error: `allow` attribute without specifying a reason
+   --> crates/trawl-core/src/filter.rs:363:5
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#allow_attributes_without_reason
+    = note: `-D clippy::allow-attributes-without-reason` implied by `-D warnings`
+error: could not compile `trawl-core` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `trawl-core` (lib test) due to 2 previous errors
+exit: 101
+=== $ git checkout -- . && git status --porcelain   (after revert)
+exit: 0
+
+##### probe: #[expect(clippy::too_many_lines, reason = "probe")] on a short fn in trawl-core
+=== $ git status --porcelain   (before)
+=== $ git diff
+diff --git i/crates/trawl-core/src/advice.rs w/crates/trawl-core/src/advice.rs
+index ab86c8c61..1a43485c5 100644
+--- i/crates/trawl-core/src/advice.rs
++++ w/crates/trawl-core/src/advice.rs
+@@ -210,6 +210,7 @@ fn filter_field(name: &str) -> String {
+ /// negates the next token only when it opens with an identifier
+ /// character, a quote, `-`, `(` or a backtick: a bare `@`-name there
+ /// would leave `NOT` a text search (see [`backtick_dsl_field`]).
++#[expect(clippy::too_many_lines, reason = "probe")]
+ fn not_field(name: &str) -> String {
+     let field = filter_field(name);
+     if field.starts_with('@') {
+=== $ cargo clippy -p trawl-core --all-targets -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+error: this lint expectation is unfulfilled
+   --> crates/trawl-core/src/advice.rs:213:10
+    = note: `-D unfulfilled-lint-expectations` implied by `-D warnings`
+error: could not compile `trawl-core` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `trawl-core` (lib test) due to 1 previous error
+exit: 101
+=== $ git checkout -- . && git status --porcelain   (after revert)
+exit: 0
+
+##### probe: bare #[allow(clippy::unused_self)] in trawl-crashdump, on a method that uses self
+=== $ git status --porcelain   (before)
+=== $ git diff
+diff --git i/crates/trawl-crashdump/src/lib.rs w/crates/trawl-crashdump/src/lib.rs
+index da870a361..630e9e54f 100644
+--- i/crates/trawl-crashdump/src/lib.rs
++++ w/crates/trawl-crashdump/src/lib.rs
+@@ -61,6 +61,7 @@ pub enum InitReport {
+ impl InitReport {
+     /// The verdict without the guard, for logging.
+     #[must_use]
++    #[allow(clippy::unused_self)]
+     pub fn status(&self) -> Status {
+         match self {
+             Self::Disabled => Status::Disabled,
+=== $ cargo clippy -p trawl-crashdump --all-targets -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+error: #[allow] attribute found
+  --> crates/trawl-crashdump/src/lib.rs:64:7
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#allow_attributes
+   = note: `-D clippy::allow-attributes` implied by `-D warnings`
+error: `allow` attribute without specifying a reason
+  --> crates/trawl-crashdump/src/lib.rs:64:5
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#allow_attributes_without_reason
+   = note: `-D clippy::allow-attributes-without-reason` implied by `-D warnings`
+error: could not compile `trawl-crashdump` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `trawl-crashdump` (lib test) due to 2 previous errors
+exit: 101
+=== $ git checkout -- . && git status --porcelain   (after revert)
+exit: 0
