@@ -18,7 +18,7 @@ pub struct LayoutAreas {
     pub editor: Option<Rect>,
     pub results: Option<Rect>,
     pub panel: Option<Rect>,
-    #[expect(trawl_probe_31, dead_code)]
+    #[allow(dead_code)]
     pub status: Rect,
     pub popup: Option<Rect>,
     /// Column header x-ranges for mouse click detection: `(x_start, x_end, original_col_index)`.
@@ -189,13 +189,13 @@ impl ColumnConfig {
         }
     }
 
-    #[expect(trawl_probe_32, clippy::cast_possible_wrap)] // Column widths are always < 120, safe for i32
+    #[allow(clippy::cast_possible_wrap)] // Column widths are always < 120, safe for i32
     pub fn adjust_selected_width(&mut self, delta: i32) {
         if let Some(idx) = self.selected
             && let Some(entry) = self.columns.get_mut(idx)
         {
             let current = i32::from(entry.width_override.unwrap_or(20));
-            #[expect(trawl_probe_33, clippy::cast_sign_loss)]
+            #[allow(clippy::cast_sign_loss)]
             let new_width = (current + delta).clamp(4, 120) as u16;
             entry.width_override = Some(new_width);
         }
@@ -313,7 +313,7 @@ impl SchemaBrowser {
 }
 
 #[derive(Debug, Clone)]
-#[expect(trawl_probe_34, dead_code)]
+#[allow(dead_code)]
 pub struct CommonField {
     pub name: String,
     pub data_type: String,
@@ -325,7 +325,7 @@ pub struct CommonField {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[expect(trawl_probe_35, dead_code)]
+#[allow(dead_code)]
 pub enum DetailSelection {
     None,
     CommonHeader,
@@ -496,7 +496,7 @@ pub struct SavedDetailState {
     pub runs: Vec<trawl_api::ReportRunSummary>,
     pub total_runs: usize,
     pub run_selected: usize,
-    #[expect(trawl_probe_36, dead_code)]
+    #[allow(dead_code)]
     pub run_scroll: usize,
     pub result: Option<LoadedRun>,
     pub result_scroll: usize,
@@ -713,7 +713,7 @@ impl ChartView {
 pub enum TabStatus {
     Idle,
     Running {
-        #[expect(trawl_probe_37, dead_code)]
+        #[allow(dead_code)]
         start: Instant,
     },
     Success {
@@ -850,7 +850,7 @@ impl WrapMap {
         self.line_breaks.iter().map(Vec::len).sum()
     }
 
-    #[expect(trawl_probe_38, dead_code)]
+    #[allow(dead_code)]
     pub fn visual_lines_for(&self, logical_row: usize) -> usize {
         self.line_breaks.get(logical_row).map_or(1, Vec::len)
     }
@@ -865,7 +865,7 @@ impl WrapMap {
         CONTINUATION_INDENT
     }
 
-    #[expect(trawl_probe_39, dead_code)]
+    #[allow(dead_code)]
     pub fn viewport_width(&self) -> usize {
         self.viewport_width
     }
@@ -1051,7 +1051,7 @@ impl SimpleEditor {
         s.chars().count()
     }
 
-    #[expect(trawl_probe_40, dead_code)]
+    #[allow(dead_code)]
     pub fn current_line(&self) -> &str {
         &self.lines[self.cursor.0]
     }
@@ -1664,12 +1664,12 @@ impl LiveBuffer {
         place
     }
 
-    #[expect(trawl_probe_41, dead_code)]
+    #[allow(dead_code)]
     pub fn len(&self) -> usize {
         self.rows.len()
     }
 
-    #[expect(trawl_probe_42, dead_code)]
+    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }

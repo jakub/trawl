@@ -40,7 +40,7 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    #[expect(trawl_probe_156, clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_possible_truncation)]
     fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
     }

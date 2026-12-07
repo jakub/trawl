@@ -9,7 +9,7 @@ use super::super::state::{Focus, Popup, ResultsSearch};
 use super::super::ui;
 
 impl App {
-    #[expect(trawl_probe_22, clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn handle_results_key(&mut self, key: event::KeyEvent) {
         // Ctrl+C cancels a running query from every results mode, so the
         // search bar and column mode cannot swallow it.

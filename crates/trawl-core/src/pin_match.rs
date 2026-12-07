@@ -199,7 +199,7 @@ pub(crate) fn compare_values(
             if let Some(ev) = extract_i64(event_val) {
                 Some(apply_ord(ev.cmp(fv), op))
             } else if let Some(ev) = extract_f64(event_val) {
-                #[expect(trawl_probe_141, clippy::cast_precision_loss)]
+                #[allow(clippy::cast_precision_loss)]
                 Some(apply_f64(ev, *fv as f64, op))
             } else {
                 Some(false)
@@ -361,7 +361,7 @@ pub(crate) fn conformed_cell(v: &Value, pin: CanonicalType) -> Option<crate::eva
     })
 }
 
-#[expect(trawl_probe_142, clippy::cast_precision_loss)] // mirrors DuckDB's own BIGINT → DOUBLE promotion
+#[allow(clippy::cast_precision_loss)] // mirrors DuckDB's own BIGINT → DOUBLE promotion
 fn compare_conformed(reading: Conformed, op: CompareOp, literal: PinLiteral) -> Truth {
     match (reading, literal) {
         (Conformed::Int(value), PinLiteral::Int(lit)) => Some(apply_ord(value.cmp(&lit), op)),

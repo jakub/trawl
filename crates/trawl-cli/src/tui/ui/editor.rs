@@ -18,7 +18,7 @@ use crate::tui::App;
 use crate::tui::highlight::Highlighter;
 use crate::tui::state::{Focus, WrapMap};
 
-#[expect(trawl_probe_43, clippy::too_many_lines)]
+#[allow(clippy::too_many_lines)]
 pub fn render(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     let theme = &app.theme;
 
@@ -137,7 +137,7 @@ pub fn render(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     }
 }
 
-#[expect(trawl_probe_44, clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn build_wrapped_lines(
     lines: &[String],
     wm: &WrapMap,
@@ -222,7 +222,7 @@ fn build_wrapped_lines(
     result
 }
 
-#[expect(trawl_probe_45, clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn build_unwrapped_lines(
     lines: &[String],
     scroll_row: usize,

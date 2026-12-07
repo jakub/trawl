@@ -188,7 +188,7 @@ impl<'q> Walk<'q> {
         fa == fb && aa == ab && self.exprs(xa, xb)
     }
 
-    #[expect(trawl_probe_110, clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)]
     fn stage(&mut self, a: &'q PipeStage, b: &'q PipeStage) -> bool {
         match a {
             PipeStage::Stats(StatsStage {

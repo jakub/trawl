@@ -1961,7 +1961,7 @@ mod tests {
     }
 
     #[test]
-    #[expect(trawl_probe_138, clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)]
     fn every_regex_body_is_validated() {
         use crate::pattern::{MAX_REGEX_LEN, MSG_REGEX_TOO_LARGE};
         type Operand = fn(&str) -> (String, String);
@@ -2430,7 +2430,7 @@ mod tests {
 
     /// Spans are bytes, so a multibyte prefix moves them by its length.
     #[test]
-    #[expect(trawl_probe_139, clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)]
     fn new_admission_errors_carry_span_and_hint() {
         use comment::{
             HINT_NESTED_TIME_CLAUSE, HINT_NOT_DASH_BEFORE_BACKTICK, HINT_OR_ONLY_GROUP,

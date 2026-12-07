@@ -56,7 +56,7 @@ impl EvalValue {
         }
     }
 
-    #[expect(trawl_probe_118, clippy::cast_precision_loss)]
+    #[allow(clippy::cast_precision_loss)]
     fn as_f64(&self) -> Option<f64> {
         match self {
             Self::Int(n) => Some(*n as f64),
@@ -70,7 +70,7 @@ impl EvalValue {
         match self {
             Self::Str(s) => Some(s.clone()),
             Self::Int(n) => Some(n.to_string()),
-            #[expect(trawl_probe_119, clippy::cast_precision_loss)]
+            #[allow(clippy::cast_precision_loss)]
             Self::UInt(n) => Some(duckdb_double_to_string(*n as f64)),
             Self::Float(n) => Some(duckdb_double_to_string(*n)),
             Self::Bool(b) => Some(b.to_string()),
@@ -725,7 +725,7 @@ fn eval_unary(op: UnaryOp, operand: EvalValue) -> EvalValue {
         },
         UnaryOp::Neg => match operand {
             EvalValue::Int(n) => n.checked_neg().map_or(EvalValue::Null, EvalValue::Int),
-            #[expect(trawl_probe_120, clippy::cast_precision_loss)]
+            #[allow(clippy::cast_precision_loss)]
             EvalValue::UInt(n) => EvalValue::Float(-(n as f64)),
             EvalValue::Float(n) => EvalValue::Float(-n),
             _ => EvalValue::Null,
@@ -738,12 +738,12 @@ fn eval_unary(op: UnaryOp, operand: EvalValue) -> EvalValue {
 /// function evaluated to SQL NULL). The call site maps `None` to
 /// `EvalValue::Null`; the `Option` wrapper exists so the coverage test
 /// can detect un-implemented scalars.
-#[expect(trawl_probe_121, clippy::too_many_lines)]
+#[allow(clippy::too_many_lines)]
 fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<EvalValue> {
     let v = match name {
         "lower" => unary_str(args, str::to_lowercase),
         "upper" => unary_str(args, str::to_uppercase),
-        #[expect(trawl_probe_122, clippy::cast_possible_wrap)]
+        #[allow(clippy::cast_possible_wrap)]
         "length" | "len" => args.first().map_or(EvalValue::Null, |v| match v {
             // DuckDB's LENGTH() returns the character count, not the
             // byte count.
@@ -823,7 +823,7 @@ fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<E
 
         "abs" => args.first().map_or(EvalValue::Null, |v| match v {
             EvalValue::Int(n) => n.checked_abs().map_or(EvalValue::Null, EvalValue::Int),
-            #[expect(trawl_probe_123, clippy::cast_precision_loss)]
+            #[allow(clippy::cast_precision_loss)]
             EvalValue::UInt(n) => EvalValue::Float(*n as f64),
             EvalValue::Float(n) => EvalValue::Float(n.abs()),
             _ => EvalValue::Null,
@@ -916,7 +916,7 @@ fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<E
             }
             _ => EvalValue::Null,
         }),
-        #[expect(trawl_probe_124, clippy::cast_possible_wrap)]
+        #[allow(clippy::cast_possible_wrap)]
         "json_array_length" => args.first().map_or(EvalValue::Null, |v| match v {
             EvalValue::Str(s) => serde_json::from_str::<serde_json::Value>(s)
                 .ok()
@@ -1056,7 +1056,7 @@ fn read_condition(value: &EvalValue) -> ConditionRead {
         EvalValue::Null => return ConditionRead::NotTaken,
         EvalValue::Int(n) => *n != 0,
         EvalValue::UInt(n) => *n != 0,
-        #[expect(trawl_probe_125, clippy::float_cmp)]
+        #[allow(clippy::float_cmp)]
         EvalValue::Float(n) => *n != 0.0,
         EvalValue::Str(s) => match crate::compare::try_cast_boolean(s) {
             Some(b) => b,
@@ -1080,7 +1080,7 @@ fn unary_str(args: &[EvalValue], f: impl FnOnce(&str) -> String) -> EvalValue {
 
 /// `CEIL` returns DOUBLE over a BIGINT argument as well as over a DOUBLE
 /// one, and `ceil(-0.5)` is `-0.0`, a value no integer can carry.
-#[expect(trawl_probe_126, clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss)]
 fn eval_ceil(args: &[EvalValue]) -> EvalValue {
     args.first().map_or(EvalValue::Null, |v| match v {
         EvalValue::Int(n) => EvalValue::Float(*n as f64),
@@ -1090,7 +1090,7 @@ fn eval_ceil(args: &[EvalValue]) -> EvalValue {
     })
 }
 
-#[expect(trawl_probe_127, clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss)]
 fn eval_floor(args: &[EvalValue]) -> EvalValue {
     args.first().map_or(EvalValue::Null, |v| match v {
         EvalValue::Int(n) => EvalValue::Float(*n as f64),
@@ -1148,20 +1148,20 @@ fn eval_substr(args: &[EvalValue]) -> EvalValue {
         return EvalValue::Str(String::new());
     }
     // 0-based slice [lo-1 .. hi]; both are now in 1..=n so the casts are safe.
-    #[expect(trawl_probe_128, clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
     EvalValue::Str(chars[(lo - 1) as usize..hi as usize].iter().collect())
 }
 
 /// `ROUND` over a BIGINT returns BIGINT while `CEIL`/`FLOOR` widen to
 /// DOUBLE.
-#[expect(trawl_probe_129, clippy::cast_possible_truncation)]
+#[allow(clippy::cast_possible_truncation)]
 fn eval_round(args: &[EvalValue]) -> EvalValue {
     if args.is_empty() || args.len() > 2 {
         return EvalValue::Null;
     }
     let val = match &args[0] {
         EvalValue::Int(n) => return EvalValue::Int(*n),
-        #[expect(trawl_probe_130, clippy::cast_precision_loss)]
+        #[allow(clippy::cast_precision_loss)]
         EvalValue::UInt(n) => *n as f64,
         EvalValue::Float(n) => *n,
         _ => return EvalValue::Null,
@@ -1184,7 +1184,7 @@ fn eval_round(args: &[EvalValue]) -> EvalValue {
 }
 
 /// `tonumber(x)` — mirrors `TRY_CAST(x AS DOUBLE)`.
-#[expect(trawl_probe_131, clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss)]
 fn eval_tonumber(args: &[EvalValue]) -> EvalValue {
     match args.first() {
         Some(EvalValue::Int(n)) => EvalValue::Float(*n as f64),
@@ -1298,7 +1298,7 @@ fn eval_date_trunc(args: &[EvalValue]) -> EvalValue {
 /// Replicates `DuckDB`'s boundary-crossing count (not floored elapsed time).
 /// Example: `date_diff('hour', '…23:59:59', '…00:00:01')` = 1 (crosses the
 /// hour boundary once), not 0 (which floored division would produce).
-#[expect(trawl_probe_132, clippy::cast_possible_truncation)]
+#[allow(clippy::cast_possible_truncation)]
 fn eval_date_diff(args: &[EvalValue]) -> EvalValue {
     if args.len() != 3 {
         return EvalValue::Null;

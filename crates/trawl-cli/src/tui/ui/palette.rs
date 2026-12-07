@@ -70,7 +70,7 @@ pub fn render(app: &App, frame: &mut Frame<'_>) {
     ]);
     frame.render_widget(Paragraph::new(input_line), chunks[0]);
 
-    #[expect(trawl_probe_55, clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_possible_truncation)]
     let cursor_x = chunks[0].x + 2 + cursor as u16;
     frame.set_cursor_position((
         cursor_x.min(chunks[0].right().saturating_sub(1)),

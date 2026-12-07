@@ -554,7 +554,7 @@ fn matches_time_filter_at(
         return false;
     };
 
-    #[expect(trawl_probe_133, clippy::cast_possible_wrap)]
+    #[allow(clippy::cast_possible_wrap)]
     let cutoff = now - chrono::Duration::seconds(tf.duration_secs as i64);
     event_time >= cutoff
 }
@@ -592,13 +592,13 @@ fn parse_epoch_i64(val: i64) -> Option<chrono::DateTime<chrono::Utc>> {
         chrono::DateTime::from_timestamp(val, 0)
     } else {
         let secs = val / 1000;
-        #[expect(trawl_probe_134, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let ns = ((val % 1000).unsigned_abs() as u32) * 1_000_000;
         chrono::DateTime::from_timestamp(secs, ns)
     }
 }
 
-#[expect(trawl_probe_135,
+#[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss

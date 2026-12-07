@@ -1362,7 +1362,7 @@ mod tests {
             prop::collection::vec(agg(), 1..3)
         }
 
-        #[expect(trawl_probe_136, clippy::too_many_lines)]
+        #[allow(clippy::too_many_lines)]
         fn stage() -> impl Strategy<Value = PipeStage> {
             let keyword = |words: Vec<&'static str>| prop::sample::select(words);
             prop_oneof![

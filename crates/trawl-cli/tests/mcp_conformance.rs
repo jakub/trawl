@@ -147,7 +147,7 @@ async fn executions(server: &Server) -> (Vec<u64>, Vec<u64>, Vec<String>) {
     )
 }
 
-#[expect(trawl_probe_102, clippy::too_many_lines)] // one session, each call asserted in order
+#[allow(clippy::too_many_lines)] // one session, each call asserted in order
 async fn every_tool(server: &Server, home: &Path, era: Era, now: DateTime<Utc>) -> Vec<Value> {
     let case = format!("era {}", era.version());
     let mut mcp = Mcp::spawn(home, era);

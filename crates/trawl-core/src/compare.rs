@@ -209,7 +209,7 @@ impl Instant {
     ///
     /// `None` for an infinity, which is what `date_part` answers for one.
     #[must_use]
-    #[expect(trawl_probe_111, clippy::cast_precision_loss)]
+    #[allow(clippy::cast_precision_loss)]
     pub fn epoch_seconds(self) -> Option<f64> {
         match self {
             Self::At(at) => Some((at.and_utc().timestamp_micros() as f64) / 1e6),

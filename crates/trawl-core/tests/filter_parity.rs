@@ -33,7 +33,7 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    #[expect(trawl_probe_157, clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_possible_truncation)]
     fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
     }
@@ -301,7 +301,7 @@ fn random_event_value(rng: &mut Rng, field: &str) -> Value {
             if rng.range(5) == 0 {
                 Value::Null
             } else {
-                #[expect(trawl_probe_158, clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+                #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
                 Value::Number(((rng.range(24) + 1) as i64).into())
             }
         }
@@ -1089,7 +1089,7 @@ const BOUND_EVENTS: &[(&str, Option<&str>)] = &[
 ];
 
 #[test]
-#[expect(trawl_probe_159, clippy::too_many_lines)]
+#[allow(clippy::too_many_lines)]
 fn search_time_bound_parity() {
     const FROM_MIDNIGHT: &[&str] = &[
         "midnight",
@@ -1996,7 +1996,7 @@ fn byte_glob_cases(pin: Option<CanonicalType>) -> Vec<ComplementCase> {
     ]
 }
 
-#[expect(trawl_probe_160, clippy::too_many_lines)] // one matrix, kept in one place to stay readable
+#[allow(clippy::too_many_lines)] // one matrix, kept in one place to stay readable
 fn complement_cases() -> Vec<ComplementCase> {
     use CanonicalType as CT;
     let multiline = "'web-1' || chr(10) || 'retry'";
@@ -2536,7 +2536,7 @@ fn pinned_varchar_numeric_comparison_is_exact_above_2_pow_53() {
 }
 
 #[test]
-#[expect(trawl_probe_161, clippy::too_many_lines)] // one matrix, kept in one place to stay readable
+#[allow(clippy::too_many_lines)] // one matrix, kept in one place to stay readable
 fn pinned_typed_comparison_parity() {
     let conn = Connection::open_in_memory().unwrap();
     conn.execute_batch(trawl_core::conform::SESSION_TIME_ZONE_SQL)

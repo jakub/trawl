@@ -504,7 +504,7 @@ mod optional_tagged_cell {
     use super::{Deserializer, Serializer, Value};
 
     // serde's `with` hands an `Option` field to the module by reference.
-    #[expect(trawl_probe_7, clippy::ref_option)]
+    #[allow(clippy::ref_option)]
     pub(super) fn serialize<S: Serializer>(
         value: &Option<Value>,
         serializer: S,

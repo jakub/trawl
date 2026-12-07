@@ -5,7 +5,7 @@
 //! Saved-queries overlay, unreferenced.
 //!
 //! The Saved tab draws its list inline through `panels.rs` instead.
-#![expect(trawl_probe_82, dead_code, unused_imports)]
+#![allow(dead_code, unused_imports)]
 
 use ratatui::Frame;
 use ratatui::layout::Alignment;

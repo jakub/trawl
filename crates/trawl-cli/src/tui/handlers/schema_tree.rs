@@ -182,7 +182,7 @@ impl App {
         None
     }
 
-    #[expect(trawl_probe_23, unused_assignments)]
+    #[allow(unused_assignments)]
     fn find_parent_service_index(&self) -> Option<usize> {
         let schema = self.panel.schema.as_ref()?;
         let filter = schema.filter.to_lowercase();

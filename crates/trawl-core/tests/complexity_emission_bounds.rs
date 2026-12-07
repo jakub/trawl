@@ -23,7 +23,7 @@ mod oracle {
     /// On any character or word it does not recognise. Counting an unknown
     /// construct as zero would silently weaken every bound in this file.
     #[must_use]
-    #[expect(trawl_probe_153, clippy::match_same_arms)]
+    #[allow(clippy::match_same_arms)]
     pub fn nodes(sql: &str) -> u64 {
         let bytes: Vec<char> = sql.chars().collect();
         let mut i = 0;
@@ -130,7 +130,7 @@ mod oracle {
     /// A function name and a bare column reference are both one node, so
     /// the only distinction that matters is the structural vocabulary: a
     /// word that decorates an expression rather than being one.
-    #[expect(trawl_probe_154, clippy::match_same_arms)]
+    #[allow(clippy::match_same_arms)]
     fn word_nodes(word: &str) -> u64 {
         match word.to_ascii_uppercase().as_str() {
             // Structural words that are not expression nodes.

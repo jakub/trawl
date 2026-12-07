@@ -34,7 +34,7 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    #[expect(trawl_probe_163, clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_possible_truncation)]
     fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
     }
@@ -430,12 +430,12 @@ fn random_tostring(rng: &mut Rng) -> Generated {
 
 fn random_substr(rng: &mut Rng) -> Generated {
     let s = str_lit(rng);
-    #[expect(trawl_probe_164, clippy::cast_possible_wrap)]
+    #[allow(clippy::cast_possible_wrap)]
     let start = rng.range(SUBSTR_WINDOW_ARMS) as i64 - 8; // -8..=8
     if rng.bool() {
         Generated::new("substr/start_only", format!("substr({s}, {start})"))
     } else {
-        #[expect(trawl_probe_165, clippy::cast_possible_wrap)]
+        #[allow(clippy::cast_possible_wrap)]
         let len = rng.range(SUBSTR_WINDOW_ARMS) as i64 - 8; // -8..=8
         Generated::new(
             "substr/start_and_len",
@@ -914,7 +914,7 @@ const REQUIRED_FAMILY_CASE_COUNTS: &[(&str, usize)] = &[
     ("now", 11),
 ];
 
-#[expect(trawl_probe_166, clippy::too_many_lines)]
+#[allow(clippy::too_many_lines)]
 fn generated_cases() -> Vec<GeneratedCase> {
     let mut cases = Vec::new();
     let mut add = |family, expressions: &[&'static str]| {
@@ -2098,7 +2098,7 @@ fn keys(names: &[&str]) -> EvalValue {
 /// `json_keys(doc)` and `json_array_length(doc)`).
 type JsonDocumentCase = (&'static str, &'static str, [EvalValue; 6]);
 
-#[expect(trawl_probe_167, clippy::too_many_lines)]
+#[allow(clippy::too_many_lines)]
 fn json_document_cases() -> Vec<JsonDocumentCase> {
     let null = EvalValue::Null;
     vec![

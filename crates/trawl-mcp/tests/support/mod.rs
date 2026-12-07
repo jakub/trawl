@@ -5,7 +5,7 @@
 //! A recording [`Backend`] over fixtures, and the fixtures the tool tests
 //! share.
 
-#![expect(trawl_probe_174,
+#![allow(
     dead_code,
     clippy::missing_panics_doc,
     clippy::unnecessary_wraps,
