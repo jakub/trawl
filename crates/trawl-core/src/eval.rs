@@ -1183,11 +1183,9 @@ fn eval_substr(args: &[EvalValue]) -> EvalValue {
 }
 
 /// `ROUND` over a BIGINT returns BIGINT while `CEIL`/`FLOOR` widen to
-/// DOUBLE.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "powi takes an i32 exponent; precision is the call's i64 argument"
-)]
+/// DOUBLE. A precision is `DuckDB`'s INTEGER, and the arithmetic is its
+/// `RoundOperatorPrecision`: a result that overflows to infinity or NaN
+/// gives back the input, or 0 for a negative precision.
 fn eval_round(args: &[EvalValue]) -> EvalValue {
     if args.is_empty() || args.len() > 2 {
         return EvalValue::Null;
@@ -1208,12 +1206,19 @@ fn eval_round(args: &[EvalValue]) -> EvalValue {
         0
     };
 
-    if precision == 0 {
-        EvalValue::Float(val.round())
+    let Ok(precision) = i32::try_from(precision) else {
+        return EvalValue::Null;
+    };
+    let rounded = if precision < 0 {
+        let modifier = 10_f64.powf(-f64::from(precision));
+        let rounded = (val / modifier).round() * modifier;
+        if rounded.is_finite() { rounded } else { 0.0 }
     } else {
-        let factor = 10_f64.powi(precision as i32);
-        EvalValue::Float((val * factor).round() / factor)
-    }
+        let modifier = 10_f64.powf(f64::from(precision));
+        let rounded = (val * modifier).round() / modifier;
+        if rounded.is_finite() { rounded } else { val }
+    };
+    EvalValue::Float(rounded)
 }
 
 /// `tonumber(x)` — mirrors `TRY_CAST(x AS DOUBLE)`.

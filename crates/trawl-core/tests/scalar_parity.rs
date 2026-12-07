@@ -1674,6 +1674,13 @@ fn ceil_floor_and_round_return_duckdbs_argument_driven_shapes() {
         // precision at all.
         "round(1.5, 0)",
         "round(2.5, 0)",
+        // A precision past f64's exponent range overflows the modifier;
+        // DuckDB hands the input back rather than NaN.
+        "round(2.5, 308)",
+        "round(2.5, 400)",
+        "round(2.5, 2147483647)",
+        // Past INTEGER, DuckDB's binder refuses the call.
+        "round(2.5, 2147483648)",
     ] {
         assert_eq!(
             assert_parity_case(&conn, &event, "numeric rounding shape", expression),
