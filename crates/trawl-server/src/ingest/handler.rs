@@ -503,9 +503,16 @@ fn write_wal_batches(
     let mut wal_paths: Vec<(BatchKey, PathBuf)> = Vec::new();
     let mut wal_failures: Vec<BatchKey> = Vec::new();
 
-    for (key, batch) in &parsed.batches {
+    let groups: Vec<(&str, &str, &[u8])> = parsed
+        .batches
+        .iter()
+        .map(|((env, svc), batch)| (env.as_str(), svc.as_str(), batch.ndjson.as_slice()))
+        .collect();
+    let outcomes = wal_writer.write_batch(&groups);
+
+    for ((key, batch), outcome) in parsed.batches.iter().zip(outcomes) {
         let (env, svc) = key;
-        match wal_writer.write(env, svc, &batch.ndjson) {
+        match outcome {
             Ok(path) => wal_paths.push((key.clone(), path)),
             Err(e) => {
                 tracing::debug!(

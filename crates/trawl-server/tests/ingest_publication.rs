@@ -274,8 +274,11 @@ async fn http_handler_wal_failure_emits_rejections_and_publishes_only_successful
     );
 }
 
-#[tokio::test]
-async fn http_handler_directory_sync_failure_is_a_redacted_500_after_publishing_written_groups() {
+async fn ingest_server() -> (
+    tempfile::TempDir,
+    common::TestServer,
+    fleet_auth::VerifiedKey,
+) {
     let root = tempfile::tempdir().unwrap();
     let data = root.path().join("data");
     std::fs::create_dir_all(&data).unwrap();
@@ -289,12 +292,57 @@ async fn http_handler_directory_sync_failure_is_a_redacted_500_after_publishing_
         .verify_key(&server.ingest_token)
         .await
         .unwrap();
-    let state = server.state.clone();
+    (root, server, verified)
+}
+
+/// The `id` of every event in `hot`, in snapshot order.
+fn hot_ids(hot: &HotBuffer) -> Vec<u64> {
+    let scratch = trawl_server::hot_buffer::TestScratch::new();
+    let Some(snapshot) = hot.snapshot(&scratch).unwrap() else {
+        return Vec::new();
+    };
+    std::fs::read_to_string(snapshot.path())
+        .unwrap()
+        .lines()
+        .map(|line| {
+            serde_json::from_str::<serde_json::Value>(line).unwrap()["id"]
+                .as_u64()
+                .unwrap()
+        })
+        .collect()
+}
+
+/// Every `.ndjson` and `.tmp` file in `dir`.
+fn wal_entries(dir: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ext| ext == "ndjson" || ext == "tmp")
+        })
+        .collect()
+}
+
+/// Post `body` with every env in `envs` already durable and one directory
+/// sync failing, which is the first env's directory sync after its links.
+/// That env holds 3 events in two groups, all of them rejected. Returns the
+/// hot buffer's event ids.
+async fn ingest_with_env_sync_failure(envs: &[&str], body: &'static [u8]) -> Vec<u64> {
+    let (_root, server, verified) = ingest_server().await;
+    let mut state = server.state.clone();
+    state.ingest.envs = envs
+        .iter()
+        .map(|&env| env.to_owned())
+        .collect::<Vec<_>>()
+        .into();
     let hot = state.query.hot_buffer.as_ref().unwrap().clone();
     let wal = state.ingest.wal_writer.as_ref().unwrap().clone();
-    // Make `prod` durable first, so the injected failure hits the env
-    // directory sync after the first group's link, not the root sync.
-    std::fs::remove_file(wal.write("prod", "warm", b"{}\n").unwrap()).unwrap();
+    // A write into a new env syncs the WAL root, which would take the
+    // injected failure.
+    for env in envs {
+        std::fs::remove_file(wal.write(env, "warm", b"{}\n").unwrap()).unwrap();
+    }
 
     let metrics = common::test_metrics_handle();
     trawl_server::metrics::init_operational_alert_metrics();
@@ -308,42 +356,82 @@ async fn http_handler_directory_sync_failure_is_a_redacted_500_after_publishing_
         trawl_server::ingest::handler::IngestKey::new(verified).unwrap(),
         axum::Extension("127.0.0.1:12345".parse().unwrap()),
         axum::http::HeaderMap::new(),
-        Ok(axum::body::Bytes::from_static(
-            b"{\"service\":\"failed\",\"id\":1}\n\
-              {\"service\":\"written\",\"id\":2}\n\
-              {\"service\":\"written\",\"id\":3}\n",
-        )),
+        Ok(axum::body::Bytes::from_static(body)),
     )
     .await
     .unwrap_err();
     assert_redacted_wal_500(error, &["injected", "directory", "failed", "WAL"]).await;
     assert_eq!(counter(&metrics, sync_series) - sync_before, 1);
-    assert_eq!(counter(&metrics, rejected_series) - rejected_before, 1);
-
-    let files: Vec<_> = std::fs::read_dir(wal.dir().join("prod"))
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    assert_eq!(files.len(), 1, "only the written group's file: {files:?}");
+    assert_eq!(counter(&metrics, rejected_series) - rejected_before, 3);
+    let failed = wal_entries(&wal.dir().join(envs[0]));
     assert!(
-        files[0]
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .starts_with("written_")
+        failed.is_empty(),
+        "the failed env keeps no file: {failed:?}"
     );
-    let durable: Vec<u64> = std::fs::read_to_string(&files[0])
-        .unwrap()
-        .lines()
-        .map(|line| {
-            serde_json::from_str::<serde_json::Value>(line).unwrap()["id"]
-                .as_u64()
-                .unwrap()
-        })
-        .collect();
-    assert_eq!(durable, [2, 3]);
-    assert_eq!(hot.event_count(), 2, "the written group is published");
+    for env in &envs[1..] {
+        assert_eq!(wal_entries(&wal.dir().join(env)).len(), 1, "{env}");
+    }
+    hot_ids(&hot)
+}
+
+#[tokio::test]
+async fn one_env_sync_failure_rejects_every_group_of_that_env() {
+    let published = Box::pin(ingest_with_env_sync_failure(
+        &["prod"],
+        b"{\"env\":\"prod\",\"service\":\"one\",\"id\":1}\n\
+          {\"env\":\"prod\",\"service\":\"two\",\"id\":2}\n\
+          {\"env\":\"prod\",\"service\":\"two\",\"id\":3}\n",
+    ))
+    .await;
+    assert!(published.is_empty(), "{published:?}");
+}
+
+#[tokio::test]
+async fn second_env_survives_an_env_sync_failure() {
+    let published = Box::pin(ingest_with_env_sync_failure(
+        &["prod", "lab"],
+        b"{\"env\":\"prod\",\"service\":\"one\",\"id\":1}\n\
+          {\"env\":\"lab\",\"service\":\"kept\",\"id\":4}\n\
+          {\"env\":\"prod\",\"service\":\"two\",\"id\":2}\n\
+          {\"env\":\"lab\",\"service\":\"kept\",\"id\":5}\n\
+          {\"env\":\"prod\",\"service\":\"two\",\"id\":3}\n",
+    ))
+    .await;
+    assert_eq!(published, [4, 5]);
+}
+
+#[tokio::test]
+async fn a_batch_publishes_in_request_order() {
+    use trawl_server::bus::{EventBus as _, EventSubscriber as _};
+
+    let (_root, server, verified) = ingest_server().await;
+    let mut state = server.state.clone();
+    state.ingest.envs = vec!["prod".to_owned(), "lab".to_owned()].into();
+    let hot = state.query.hot_buffer.as_ref().unwrap().clone();
+    let mut bus = state.ingest.event_bus.as_ref().unwrap().subscribe();
+    let response = trawl_server::ingest::handler::ingest(
+        axum::extract::State(state),
+        trawl_server::ingest::handler::IngestKey::new(verified).unwrap(),
+        axum::Extension("127.0.0.1:12345".parse().unwrap()),
+        axum::http::HeaderMap::new(),
+        Ok(axum::body::Bytes::from_static(
+            b"{\"env\":\"prod\",\"service\":\"a\",\"id\":1}\n\
+              {\"env\":\"lab\",\"service\":\"b\",\"id\":2}\n\
+              {\"env\":\"prod\",\"service\":\"c\",\"id\":3}\n",
+        )),
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.0.accepted, 3);
+    assert_eq!(hot_ids(&hot), [1, 2, 3]);
+    let mut published = Vec::new();
+    while let Some(batch) = bus.try_recv() {
+        let batch = batch.unwrap();
+        let (env, stem) = batch.batch_id.split_once('/').unwrap();
+        assert!(stem.starts_with(&format!("{}_", batch.service)), "{stem}");
+        published.push(format!("{env}/{}", batch.service));
+    }
+    assert_eq!(published, ["prod/a", "lab/b", "prod/c"]);
 }
 
 #[test]
@@ -376,7 +464,9 @@ fn waiting_http_ingest_leaves_blocking_pool_available() {
             axum::Extension("127.0.0.1:12345".parse().unwrap()),
             axum::http::HeaderMap::new(),
             Ok(axum::body::Bytes::from_static(
-                b"{\"service\":\"http\",\"message\":\"wait\"}\n",
+                b"{\"service\":\"http-a\",\"message\":\"wait\"}\n\
+                  {\"service\":\"http-b\",\"message\":\"wait\"}\n\
+                  {\"service\":\"http-c\",\"message\":\"wait\"}\n",
             )),
         ));
         assert!(
@@ -394,8 +484,8 @@ fn waiting_http_ingest_leaves_blocking_pool_available() {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(response.0.accepted, 1);
-        assert_eq!(hot.event_count(), 1);
+        assert_eq!(response.0.accepted, 3);
+        assert_eq!(hot.event_count(), 3);
     });
 }
 
