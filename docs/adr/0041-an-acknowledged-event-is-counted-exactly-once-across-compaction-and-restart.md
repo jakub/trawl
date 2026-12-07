@@ -1,6 +1,6 @@
 # An acknowledged event is counted exactly once across compaction and restart
 
-status: accepted (2026-09-23), prep record for the restart-visibility work; amended (2026-11-08): rollup marker discovery ignores the parent's name, and marker hours are 00 to 23, see the Amendment; amended (2026-11-23): rulings moved from code comments, see the Amendment
+status: accepted (2026-09-23), prep record for the restart-visibility work; amended (2026-11-08): rollup marker discovery ignores the parent's name, and marker hours are 00 to 23, see the Amendment; amended (2026-11-23): rulings moved from code comments, see the Amendment; amended (2026-12-06): an HTTP request syncs each environment directory once, and the environment is the failure unit, see the Amendment
 
 A search can read an acknowledged event from two places: the hot buffer and the parquet files. Two defects break that on disk today.
 
@@ -33,7 +33,7 @@ Recovery runs at boot, before anything reads or writes the corpus, and again at 
 - **What the decision rests on.** Recovery decides whether the publish happened by checking that the canonical file carries the recorded identity. A missing temporary file never decides it, because recovery can itself crash after deleting that file.
 - **Both branches can be interrupted.** Both lead to the same end state, so recovery can safely be interrupted and rerun.
 - **What the marker blocks.** While a marker exists, no compaction, hydration, retention or rollup touches the files it names.
-- **Directory fsync is part of the ack.** A WAL write is acknowledged only after its directory entry is durable. A failed directory fsync, including the first write into a new environment directory, fails the ingest request.
+- **Directory fsync is part of the ack.** A WAL write is acknowledged only after its directory entry is durable. A failed directory fsync, including the first write into a new environment directory, fails the ingest request. *(Amended 2026-12-06: an HTTP ingest request syncs each environment directory once, after it links all its files there. See the amendment of that date.)*
 
 **Restart visibility (slice 2).** _Decided 2026-09-27 in the slice's prep._ Boot runs these steps in order, before any producer, compaction, the scheduler or the listener starts:
 
@@ -235,3 +235,32 @@ A comment audit on 2026-11-23 removed these rulings from the code, where they we
 
 - **Correction.** The rollup marker size bound is `MAX_ROLLUP_MARKER_BYTES` = 7168 bytes: 1 KiB for the fixed fields and identities, plus `MAX_INPUTS` (24) inputs of 128 bytes each plus `trawl_config::MAX_SERVICE_NAME_LEN` (128). Every marker a rollup writes fits. This corrects "comes to 26 KiB, down from about 1.2 MB" in the 2026-11-07 amendment, which held before `MAX_INPUTS` became 24.
 - **Correction.** The 2026-11-08 Amendment cites line ranges (`publication.rs:787-793`, `ingest/rollup_marker.rs:296-301`, `:56-59`, `ingest/publication_marker.rs:332-340`) that no longer point at the code they describe. Read them as `publication::scan_markers`, `rollup_marker::parse_input_name`, `rollup_marker::MAX_INPUTS` and `publication_marker::parse_partition`, in that order. Both `parse_input_name` and `parse_partition` accept the hours `00` to `23` only, through `env_dirs::parse_hour`.
+
+## Amendment (2026-12-06): an HTTP request syncs each environment directory once
+
+HTTP ingest wrote and synced one group at a time. Each (env, service) group paid for a file fsync and a directory fsync, one after the other. On the homelab's ceph-rbd volume this cost about 12 ms a group, and WAL writes took 98.8% of an ingest request's time: a request with 16 services spent about 190 ms there. A probe that staged the groups concurrently and synced each environment directory once cut a 12-service request's WAL time 7 to 11 times on btrfs, ext4, xfs and a delayed device.
+
+**The rule.** An HTTP ingest request writes its groups as one batch:
+
+- Every group still gets its own WAL file, under the same name format, so hydration, compaction, quarantine and publication markers do not change.
+- The request takes the ingest side of the publication gate before any WAL work and holds it until its last hot-buffer insert. Compaction's check that every consumed file still exists stays correct, because no linked file can be withdrawn after the gate is released.
+- Each environment directory is created and, the first time, made durable in the WAL root once per request.
+- The groups' files are staged at the same time: each is created, written, fsynced and closed. Helper threads do only that file I/O. They log nothing and count nothing, because the request's log context and metrics recorder belong to its own thread. A request uses at most 15 helper threads, and the process at most 64. A request that finds no free helper stages the files itself.
+- The files are linked one environment at a time, in request order. The publication marker is still read before every link.
+- Each environment directory that received a link is fsynced once. A group is acknowledged only after that fsync.
+- Groups are published to the hot buffer in request order.
+
+**The failure unit is the environment.** When an environment directory's fsync fails, every group linked there in that request is rejected, because none of their entries is known to be durable. The writer unlinks every one of those files, then fsyncs the directory once more. A group whose unlink and that second fsync both succeed is not published. Any other group is left visible. A group that fails before its link, such as one refused by its marker, still fails alone. Groups in other environments are unaffected. The request answers the redacted 500 whenever any group fails, as before, after the acknowledged groups are published.
+
+**A panic fails the request.** A helper that panics fails the whole request. Nothing is linked before staging ends, so a retry duplicates nothing.
+
+**Boot removes staging leftovers.** A crash during staging can leave one `.tmp` file per group. Before any producer starts, boot removes the files in the WAL environment directories whose names match the writer's own staging names. Nothing else writes those names.
+
+**Syslog and self-telemetry keep the one-group path.** Syslog takes the gate for each group so that compaction can run between groups, and it never retries a group. A batch there would discard every group of an environment after one failed fsync. Self-telemetry writes one group at a time.
+
+**Considered, not adopted.**
+
+- *One WAL file per request or per environment.* It would change the stored format and the identity that compaction, markers and hydration rely on. The probe showed per-group files already cost about one group's time.
+- *One sync shared by concurrent requests.* Peak load is about two requests a second, and one request's failure would reject another's groups.
+- *`syncfs`.* It flushes the whole filesystem, including compaction's Parquet output, and its errors cannot be tied to one directory.
+- *Batching syslog in chunks.* It would hold the gate longer and widen syslog's losses.
