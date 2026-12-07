@@ -254,9 +254,12 @@ impl Wave<'_> {
     }
 }
 
-/// Holds the first `parties` staging jobs of a batch inside `stage_as`, once
-/// each has created its staging file and written its events, until all of
-/// them have, then lets every later job through.
+/// Holds the first `parties` staging jobs of a batch at one point of
+/// `stage_as` until all of them have reached it, then lets every later job
+/// through. Under `cfg(test)` that point is inside the traced file's
+/// `sync_all`, so every held stager is inside its fsync call at once; a
+/// stager that fails before its fsync arrives when its file is dropped. Under
+/// the `test-support` feature alone it is after the events are written.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Debug)]
 struct StageBarrier {
@@ -268,39 +271,42 @@ struct StageBarrier {
 #[cfg(any(test, feature = "test-support"))]
 impl StageBarrier {
     fn arrive(&self) {
+        if let Some((seen, parties)) = self.arrive_timed_out() {
+            panic!("only {seen} of {parties} WAL stagers started within 10 s");
+        }
+    }
+
+    fn arrive_timed_out(&self) -> Option<(usize, usize)> {
         let mut arrived = self.arrived.lock();
         *arrived += 1;
         if *arrived >= self.parties {
             self.all_arrived.notify_all();
-            return;
+            return None;
         }
         let wait = self.all_arrived.wait_while_for(
             &mut arrived,
             |arrived| *arrived < self.parties,
             std::time::Duration::from_secs(10),
         );
-        let seen = *arrived;
-        drop(arrived);
-        assert!(
-            !wait.timed_out(),
-            "only {seen} of {} WAL stagers started within 10 s",
-            self.parties
-        );
+        wait.timed_out().then_some((*arrived, self.parties))
     }
 }
 
 #[cfg(test)]
-type StageFile = stage_trace::TracedFile;
+type StageFile<'a> = stage_trace::TracedFile<'a>;
 #[cfg(not(test))]
-type StageFile = File;
+type StageFile<'a> = File;
 
 #[cfg(test)]
 mod stage_trace {
+    use std::cell::Cell;
     use std::fs::File;
     use std::io::Write;
     use std::path::{Path, PathBuf};
 
     use parking_lot::Mutex;
+
+    use super::StageBarrier;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub(super) enum Step {
@@ -326,24 +332,40 @@ mod stage_trace {
         TRACE.lock().push((Step::Linked, tmp.to_owned()));
     }
 
-    pub(super) struct TracedFile {
+    pub(super) struct TracedFile<'a> {
         inner: File,
         path: PathBuf,
+        barrier: Cell<Option<&'a StageBarrier>>,
     }
 
-    impl TracedFile {
-        pub(super) fn new(inner: File, path: PathBuf) -> Self {
-            Self { inner, path }
+    impl<'a> TracedFile<'a> {
+        pub(super) fn new(inner: File, path: PathBuf, barrier: Option<&'a StageBarrier>) -> Self {
+            Self {
+                inner,
+                path,
+                barrier: Cell::new(barrier),
+            }
         }
 
         pub(super) fn sync_all(&self) -> std::io::Result<()> {
+            if let Some(barrier) = self.barrier.take() {
+                barrier.arrive();
+            }
             self.inner.sync_all()?;
             TRACE.lock().push((Step::Synced, self.path.clone()));
             Ok(())
         }
     }
 
-    impl Write for TracedFile {
+    impl Drop for TracedFile<'_> {
+        fn drop(&mut self) {
+            if let Some(barrier) = self.barrier.take() {
+                let _ = barrier.arrive_timed_out();
+            }
+        }
+    }
+
+    impl Write for TracedFile<'_> {
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
             self.inner.write(buf)
         }
@@ -789,7 +811,7 @@ impl WalWriter {
             }
         };
         #[cfg(test)]
-        let file = stage_trace::TracedFile::new(file, job.tmp.clone());
+        let file = stage_trace::TracedFile::new(file, job.tmp.clone(), barrier);
         let mut file = file;
         // Armed only after `create_new`, so it never removes a name this
         // call did not create.
@@ -800,7 +822,7 @@ impl WalWriter {
         let filled = Self::fill(
             &mut file,
             job,
-            #[cfg(any(test, feature = "test-support"))]
+            #[cfg(all(feature = "test-support", not(test)))]
             barrier,
         );
         drop(file);
@@ -808,20 +830,16 @@ impl WalWriter {
     }
 
     fn fill(
-        file: &mut StageFile,
+        file: &mut StageFile<'_>,
         job: &StageJob<'_>,
-        #[cfg(any(test, feature = "test-support"))] barrier: Option<&StageBarrier>,
+        #[cfg(all(feature = "test-support", not(test)))] barrier: Option<&StageBarrier>,
     ) -> std::io::Result<()> {
         #[cfg(test)]
         if job.fault == Some(StageFault::Write) {
-            #[cfg(any(test, feature = "test-support"))]
-            if let Some(barrier) = barrier {
-                barrier.arrive();
-            }
             return Err(std::io::Error::other("injected WAL staging write failure"));
         }
         let written = file.write_all(job.events);
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(all(feature = "test-support", not(test)))]
         if let Some(barrier) = barrier {
             barrier.arrive();
         }
@@ -1244,9 +1262,13 @@ impl WalWriter {
             .insert((env.to_owned(), service.to_owned()), fault);
     }
 
-    /// Hold the next batch's first `stagers` staging jobs after each has
-    /// created its staging file and written its events, until all of them
-    /// have. A stager still held after 10 s panics, which fails the batch.
+    /// Hold the next batch's first `stagers` staging jobs until all of them
+    /// have reached the same point, then release them. Under `cfg(test)` the
+    /// point is inside each stager's fsync call, after its staging file is
+    /// created and written, so the batch passes only if the fsyncs overlap.
+    /// A stager that fails before its fsync arrives without it. Under the
+    /// `test-support` feature alone the point is just before the fsync call.
+    /// A stager still held after 10 s panics, which fails the batch.
     #[cfg(any(test, feature = "test-support"))]
     pub fn stage_barrier_for_test(&self, stagers: usize) {
         *self.stage_barrier.lock() = Some(StageBarrier {
