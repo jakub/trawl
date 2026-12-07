@@ -361,10 +361,11 @@ sender may retry; this is not confirmed permanent loss. Malformed input,
 producer policy rejections, and field-conformance outcomes are excluded.
 
 1. Read daemon WAL errors and the sender's response, retry, and buffer state.
-2. A request with any failed group answers a redacted HTTP 500. Groups that
-   did write in the same request are still accepted and published, so a
-   retry of the whole request duplicates them. A failed three-event group
-   increments this metric by three.
+2. A request with any failed group answers a redacted HTTP 500. A failed
+   environment directory fsync rejects every group of that environment in
+   the request together. Groups that did write in the same request are
+   still accepted and published, so a retry of the whole request duplicates
+   them. A failed three-event group increments this metric by three.
 3. Correct the storage problem and reconcile accepted siblings before a
    controlled retry. Preserve sender copies and any temporary WAL bytes.
 
