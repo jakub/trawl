@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::time::SystemTime;
 
 use parking_lot::Mutex;
@@ -21,7 +21,7 @@ use super::publication_marker;
 use crate::error::CauseKind;
 
 /// How many names one write tries before it gives up. Every fresh name
-/// carries a new random nonce; the bound keeps a write from looping.
+/// carries the next nonce; the bound keeps a write from looping.
 const MAX_NAME_ATTEMPTS: usize = 8;
 
 /// Helper threads one batch may use to stage its groups, besides the
@@ -32,6 +32,10 @@ const HELPERS_PER_REQUEST: usize = 15;
 const HELPERS_PER_PROCESS: usize = 64;
 
 static HELPER_BUDGET: HelperBudget = HelperBudget::new(HELPERS_PER_PROCESS);
+
+/// The nonce of the next generated WAL name. Names repeat only when 65536
+/// of them share one millisecond.
+static NEXT_NONCE: AtomicU16 = AtomicU16::new(0);
 
 /// A WAL write that was not acknowledged.
 ///
@@ -103,7 +107,8 @@ pub struct WalName {
     pub service: String,
     /// Milliseconds since the Unix epoch when the writer named the file.
     pub millis: u64,
-    /// Random, so writes within one millisecond get distinct names.
+    /// Drawn from a process-wide counter, so writes within one millisecond
+    /// get distinct names.
     pub nonce: u16,
 }
 
@@ -1185,12 +1190,18 @@ impl WalWriter {
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(std::io::Error::other)?
             .as_millis();
+        Ok(Self::name_at(
+            service,
+            u64::try_from(millis).map_err(std::io::Error::other)?,
+        ))
+    }
 
-        Ok(WalName {
+    fn name_at(service: &str, millis: u64) -> WalName {
+        WalName {
             service: service.to_owned(),
-            millis: u64::try_from(millis).map_err(std::io::Error::other)?,
-            nonce: rand::random(),
-        })
+            millis,
+            nonce: NEXT_NONCE.fetch_add(1, Ordering::Relaxed),
+        }
     }
 }
 
@@ -1945,6 +1956,14 @@ mod tests {
             tmp.path().join("prod"),
             "WAL files land under wal_dir/{{env}}/"
         );
+    }
+
+    #[test]
+    fn names_generated_in_one_millisecond_are_distinct() {
+        let names: std::collections::HashSet<String> = (0..10_000)
+            .map(|_| WalWriter::name_at("api", 1_700_000_000_123).file_name())
+            .collect();
+        assert_eq!(names.len(), 10_000);
     }
 
     #[test]
