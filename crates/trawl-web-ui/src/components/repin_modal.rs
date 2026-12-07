@@ -163,7 +163,7 @@ struct Probed {
 #[component]
 #[expect(
     clippy::too_many_lines,
-    reason = "the target choice, the dry run, the submit and the status probes share the dialog's generation and busy state"
+    reason = "the target choice, the dry run and the submit (the `busy` flag) and the status probes (the `probing` flag) share the dialog's generation, and target_locked combines both flags"
 )]
 #[expect(
     clippy::needless_pass_by_value,

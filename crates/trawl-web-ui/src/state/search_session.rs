@@ -69,7 +69,7 @@ impl std::fmt::Display for ExecutedFailure {
 /// invalidation is consumed while a request is in flight.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the request is the query, plan, base, filters, range and resubmit memos, plus the pending and generation signals it writes"
+    reason = "the request is the query, plan, base, filters and range memos, plus the resubmit signal it tracks as a notification and the pending and generation signals it writes"
 )]
 pub fn rows_resource(
     effective_q: Memo<String>,

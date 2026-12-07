@@ -46,7 +46,7 @@ fn parse_run_selection(net: Option<&str>, run: Option<&str>) -> Option<(i64, i64
 #[component]
 #[expect(
     clippy::too_many_lines,
-    reason = "the paged run list, the sort, the filter and the run panel share the page's URL state"
+    reason = "the paged run list reads the local filter, sort and page signals, and the run panel reads the net and run URL parameters, all in one scope"
 )]
 pub fn RunsPage() -> impl IntoView {
     let table_viewport = NodeRef::<leptos::html::Div>::new();

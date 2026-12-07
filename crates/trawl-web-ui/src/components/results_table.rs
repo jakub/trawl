@@ -613,7 +613,7 @@ impl SortedIndices {
 
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "`render` runs inside a reactive closure that hands over fresh clones each time; each row clones what it needs"
+        reason = "nothing here needs ownership: `render` only indexes and clones the vectors, and borrowing would work, but the reactive caller already hands over fresh clones on each run"
     )]
     fn render(
         &self,

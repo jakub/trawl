@@ -739,7 +739,7 @@ fn non_null_ratio(c: &ServiceColumnStats) -> f64 {
     }
     #[expect(
         clippy::cast_precision_loss,
-        reason = "a coverage ratio of two counts, shown as a percentage"
+        reason = "the ratio is only a sort key; counts past 2^53 round to the nearest f64, so only ratios within about one part in 10^15 of each other can compare out of order"
     )]
     {
         (c.total_count - c.null_count) as f64 / c.total_count as f64
@@ -872,7 +872,7 @@ fn slots_to_aligned(slots: &[Slot]) -> JsValue {
     for slot in slots {
         #[expect(
             clippy::cast_precision_loss,
-            reason = "bucket starts and event counts are both far below 2^53"
+            reason = "bucket starts in epoch milliseconds are far below 2^53; a count is the plotted y value, and the accessible label sums the exact integers"
         )]
         {
             xs.push(&JsValue::from_f64(slot.start_ms as f64 / 1000.0));

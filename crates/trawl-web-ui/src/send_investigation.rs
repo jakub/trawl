@@ -234,7 +234,7 @@ pub fn send_refusal(status: u16, body: &str, retry_after_ms: f64) -> SendFailure
 pub fn busy_copy(message: &str, retry_after_ms: f64) -> String {
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "a pause is a few seconds at most, far below u64::MAX"
+        reason = "the caller passes a Retry-After pause, u32 seconds or an HTTP-date delta, so the whole seconds fit u64; a larger value saturates at u64::MAX"
     )]
     #[expect(
         clippy::cast_sign_loss,

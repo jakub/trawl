@@ -46,7 +46,7 @@ impl NetSort {
 #[component]
 #[expect(
     clippy::too_many_lines,
-    reason = "the filter, the sort, the net list and the drawer panel share the page's URL state"
+    reason = "the net list reads the local filter and sort signals, and the drawer panel reads the net and ntab URL parameters, all in one scope"
 )]
 pub fn NetsPage() -> impl IntoView {
     let table_viewport = NodeRef::<leptos::html::Div>::new();

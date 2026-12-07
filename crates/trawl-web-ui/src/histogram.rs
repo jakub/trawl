@@ -6,7 +6,7 @@
     not(target_arch = "wasm32"),
     allow(
         dead_code,
-        reason = "components/histogram.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+        reason = "components/histogram.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests and tests/e2e_wire_fixture_contract.rs, which includes this file as a module, use them"
     )
 )]
 
@@ -89,7 +89,7 @@ impl Series {
     #[must_use]
     #[expect(
         clippy::cast_precision_loss,
-        reason = "an axis position in seconds; f64 keeps microseconds exact within 285 years of the epoch"
+        reason = "the cast is exact below 2^53 microseconds; the seconds value is an axis coordinate, not an exact instant"
     )]
     pub fn min_secs(&self) -> f64 {
         self.start_micros as f64 / 1e6
@@ -98,7 +98,7 @@ impl Series {
     #[must_use]
     #[expect(
         clippy::cast_precision_loss,
-        reason = "an axis position in seconds; f64 keeps microseconds exact within 285 years of the epoch"
+        reason = "the cast is exact below 2^53 microseconds; the seconds value is an axis coordinate, not an exact instant"
     )]
     pub fn max_secs(&self) -> f64 {
         self.bound_micros(self.buckets.len()) as f64 / 1e6
@@ -900,7 +900,7 @@ mod tests {
 
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "fixture extents of a few seconds, in microseconds, stay far inside i64"
+        reason = "the fixtures pass epoch seconds no later than DAY0 (2026), about 1.8e15 microseconds, far inside i64"
     )]
     fn span(min_secs: f64, max_secs: f64) -> Series {
         let start_micros = (min_secs * 1e6).round() as i64;
