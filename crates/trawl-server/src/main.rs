@@ -22,6 +22,9 @@ use trawl_server::state::AppState;
 use trawl_server::telemetry::{self, WalHandle, WalLayer};
 use trawl_server::transport::http;
 
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 /// trawld — the trawl daemon.
 #[derive(Parser)]
 #[command(name = "trawld", version, long_version = trawl_core::version::long_version(), about)]
