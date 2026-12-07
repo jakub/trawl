@@ -2029,10 +2029,6 @@ fn snapshot_stats(
     rows
 }
 
-#[expect(
-    clippy::cast_possible_wrap,
-    reason = "the parser caps a span at TrawlDuration::MAX_SECONDS, below i64::MAX"
-)]
 fn snapshot_timechart(
     accumulators: &[CompiledAcc],
     group_by: &[String],
@@ -2049,7 +2045,7 @@ fn snapshot_timechart(
                 let mut row = Row::new();
                 // A TIMESTAMP, as `time_bucket` answers in SQL, so the
                 // bucket compares, prints and types as the SQL lane's does.
-                let ts = chrono::DateTime::from_timestamp(bucket * span_secs as i64, 0)
+                let ts = chrono::DateTime::from_timestamp(bucket_start(bucket, span_secs), 0)
                     .map_or_else(
                         || EvalValue::Str(bucket.to_string()),
                         |dt| EvalValue::Timestamp(crate::compare::Instant::At(dt.naive_utc())),
@@ -2113,10 +2109,6 @@ fn make_group_key(group_by: &[String], event: &Row) -> GroupKey {
 /// `extract kv`. The wire string is read by the same RFC 3339 parse
 /// ingest accepted it with, so a leap second such as
 /// `2016-12-31T23:59:60Z` buckets here too.
-#[expect(
-    clippy::cast_possible_wrap,
-    reason = "the parser caps a span at TrawlDuration::MAX_SECONDS, below i64::MAX"
-)]
 fn event_time_bucket(event: &Row, span_secs: u64, ctx: &EvalContext) -> i64 {
     // The exact `_time` key, not `bind_event_key` as the rest of this
     // lane uses: ingest folds every name to lowercase and the pipeline
@@ -2124,13 +2116,37 @@ fn event_time_bucket(event: &Row, span_secs: u64, ctx: &EvalContext) -> i64 {
     // variant to bind.
     if let Some(EvalValue::Str(ts)) = event.get("_time") {
         if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(ts) {
-            return dt.timestamp() / span_secs as i64;
+            return bucket_of(dt.timestamp(), span_secs);
         }
         if let Some(crate::compare::Instant::At(at)) = crate::compare::conformed_timestamp(ts) {
-            return at.and_utc().timestamp() / span_secs as i64;
+            return bucket_of(at.and_utc().timestamp(), span_secs);
         }
     }
-    ctx.now_utc().timestamp() / span_secs as i64
+    bucket_of(ctx.now_utc().timestamp(), span_secs)
+}
+
+/// 2000-01-03T00:00:00Z, the origin `DuckDB`'s `time_bucket` counts from
+/// for every width the DSL can write. Counting from the Unix epoch
+/// instead starts a week on Thursday.
+const BUCKET_ORIGIN_SECS: i64 = 946_857_600;
+
+/// The index of the bucket holding `secs`, rounded down as `time_bucket`
+/// does, so a time before the origin lands in the bucket that starts
+/// before it.
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "the parser caps a span at TrawlDuration::MAX_SECONDS, below i64::MAX"
+)]
+fn bucket_of(secs: i64, span_secs: u64) -> i64 {
+    (secs - BUCKET_ORIGIN_SECS).div_euclid(span_secs as i64)
+}
+
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "the parser caps a span at TrawlDuration::MAX_SECONDS, below i64::MAX"
+)]
+fn bucket_start(bucket: i64, span_secs: u64) -> i64 {
+    BUCKET_ORIGIN_SECS + bucket * span_secs as i64
 }
 
 /// The numeric reading an accumulator takes off a cell.
@@ -2853,14 +2869,62 @@ mod tests {
     }
 
     #[test]
+    fn a_bucket_starts_where_duckdbs_time_bucket_starts() {
+        let conn = duckdb::Connection::open_in_memory().expect("in-memory duckdb");
+        for span in ["7s", "5m", "90m", "1h", "3d", "1w", "2w"] {
+            let duration = crate::parser::parse(&format!("* | timechart span={span} count()"))
+                .ok()
+                .and_then(|q| match q.pipeline.first().map(|s| &s.node) {
+                    Some(PipeStage::Timechart(tc)) => tc.span,
+                    _ => None,
+                })
+                .expect("the span parses");
+            let span_secs = duration.to_seconds();
+            for time in [
+                "2026-12-07 12:00:00",
+                "2026-12-03 23:59:59",
+                "2000-01-03 00:00:00",
+                "1999-06-15 03:04:05",
+                "1969-12-31 23:30:00",
+            ] {
+                let want: String = conn
+                    .query_row(
+                        &format!(
+                            "SELECT strftime(time_bucket(INTERVAL '{}', TIMESTAMP '{time}'), \
+                             '%Y-%m-%d %H:%M:%S')",
+                            duration.to_interval_string()
+                        ),
+                        [],
+                        |row| row.get(0),
+                    )
+                    .expect("time_bucket answers");
+                let secs = chrono::NaiveDateTime::parse_from_str(time, "%Y-%m-%d %H:%M:%S")
+                    .expect("fixture parses")
+                    .and_utc()
+                    .timestamp();
+                let got = chrono::DateTime::from_timestamp(
+                    bucket_start(bucket_of(secs, span_secs), span_secs),
+                    0,
+                )
+                .expect("in range")
+                .format("%Y-%m-%d %H:%M:%S")
+                .to_string();
+                assert_eq!(got, want, "span={span} time={time}");
+            }
+        }
+    }
+
+    #[test]
     fn the_time_bucket_reads_the_wire_string() {
         let ev = event(&json!({"_time": "2026-01-15T09:07:00Z", "service": "nginx"}));
         let span: u64 = 300;
         let bucket = event_time_bucket(&ev, span, &ctx());
-        let expected = chrono::DateTime::parse_from_rfc3339("2026-01-15T09:07:00Z")
-            .unwrap()
-            .timestamp()
-            / i64::try_from(span).unwrap();
+        let expected = bucket_of(
+            chrono::DateTime::parse_from_rfc3339("2026-01-15T09:07:00Z")
+                .unwrap()
+                .timestamp(),
+            span,
+        );
         assert_eq!(bucket, expected);
 
         // The batch tail behind `extract kv` receives the SQL prefix's
@@ -2878,15 +2942,17 @@ mod tests {
         // here rather than typed, because how it lands the 60th second
         // is chrono's to decide.
         let leap = "2016-12-31T23:59:60Z";
-        let leap_expected = chrono::DateTime::parse_from_rfc3339(leap)
-            .expect("chrono reads a leap second")
-            .timestamp()
-            / i64::try_from(span).unwrap();
+        let leap_expected = bucket_of(
+            chrono::DateTime::parse_from_rfc3339(leap)
+                .expect("chrono reads a leap second")
+                .timestamp(),
+            span,
+        );
         let ev = event(&json!({"_time": leap, "service": "nginx"}));
         assert_eq!(event_time_bucket(&ev, span, &ctx()), leap_expected);
         assert_ne!(
             leap_expected,
-            ctx().now_utc().timestamp() / i64::try_from(span).unwrap(),
+            bucket_of(ctx().now_utc().timestamp(), span),
             "the fixture must not coincide with the fallback"
         );
 

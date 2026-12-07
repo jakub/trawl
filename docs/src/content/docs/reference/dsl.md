@@ -843,7 +843,7 @@ timechart span=1h count() by service
 | from saved daily_errors run=all | timechart on _run_time span=1h sum(count)
 ```
 
-Outputs rows ordered by the `_time` bucket column. Buckets are computed from `_time` unless `on` specifies another `TIMESTAMP` column. Non-`TIMESTAMP` columns (including `DATE`) are rejected. Cast `DATE` to `TIMESTAMP` or bucket `_time` with `span=1d`. Using `on` with a column other than `_time` works in batch SQL only and fails in live streaming and after `extract kv`.
+Outputs rows ordered by the `_time` bucket column. Buckets are computed from `_time` unless `on` specifies another `TIMESTAMP` column. Each bucket starts a whole number of spans after Monday 2000-01-03 00:00 UTC, as DuckDB's `time_bucket` counts, so a `span=1w` bucket starts on a Monday in live tail and stored search alike. Non-`TIMESTAMP` columns (including `DATE`) are rejected. Cast `DATE` to `TIMESTAMP` or bucket `_time` with `span=1d`. Using `on` with a column other than `_time` works in batch SQL only and fails in live streaming and after `extract kv`.
 
 When `span=` is omitted, the bucket width derives from the `last=` window:
 
