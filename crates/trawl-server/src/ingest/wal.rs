@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
 
 use parking_lot::Mutex;
@@ -22,6 +23,15 @@ use crate::error::CauseKind;
 /// How many names one write tries before it gives up. Every fresh name
 /// carries a new random nonce; the bound keeps a write from looping.
 const MAX_NAME_ATTEMPTS: usize = 8;
+
+/// Helper threads one batch may use to stage its groups, besides the
+/// calling thread.
+const HELPERS_PER_REQUEST: usize = 15;
+
+/// Staging helper threads the process may run at once, across batches.
+const HELPERS_PER_PROCESS: usize = 64;
+
+static HELPER_BUDGET: HelperBudget = HelperBudget::new(HELPERS_PER_PROCESS);
 
 /// A WAL write that was not acknowledged.
 ///
@@ -156,6 +166,121 @@ struct EnvBatch<'a> {
     groups: Vec<usize>,
 }
 
+/// Staging helper slots shared by every batch in the process. Taking slots
+/// never waits: a batch that finds none stages on its own thread.
+#[derive(Debug)]
+struct HelperBudget {
+    free: AtomicUsize,
+}
+
+impl HelperBudget {
+    const fn new(slots: usize) -> Self {
+        Self {
+            free: AtomicUsize::new(slots),
+        }
+    }
+
+    /// Take up to `wanted` free slots, possibly none.
+    fn take(&self, wanted: usize) -> HelperSlots<'_> {
+        let count = self
+            .free
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |free| {
+                (free > 0).then(|| free - free.min(wanted))
+            })
+            .map_or(0, |free| free.min(wanted));
+        HelperSlots {
+            budget: self,
+            count,
+        }
+    }
+}
+
+/// Slots one batch took from a [`HelperBudget`], given back on drop.
+#[derive(Debug)]
+struct HelperSlots<'a> {
+    budget: &'a HelperBudget,
+    count: usize,
+}
+
+impl Drop for HelperSlots<'_> {
+    fn drop(&mut self) {
+        if self.count > 0 {
+            self.budget.free.fetch_add(self.count, Ordering::AcqRel);
+        }
+    }
+}
+
+/// One batch's staging jobs, shared by the calling thread and its helpers,
+/// each taking the next unstaged job. It reaches no writer state: helpers
+/// must not log, count or lock, because the batch's log context and metrics
+/// recorder belong to the calling thread.
+#[derive(Debug)]
+struct Wave<'a> {
+    jobs: &'a [StageJob<'a>],
+    next: AtomicUsize,
+    #[cfg(any(test, feature = "test-support"))]
+    barrier: Option<StageBarrier>,
+    #[cfg(test)]
+    panic_in_helpers: bool,
+}
+
+impl Wave<'_> {
+    /// Stage jobs until none is left, returning each with its position.
+    fn stage(&self) -> Vec<(usize, Result<StagingFile, StageError>)> {
+        let mut staged = Vec::new();
+        loop {
+            let position = self.next.fetch_add(1, Ordering::Relaxed);
+            let Some(job) = self.jobs.get(position) else {
+                return staged;
+            };
+            #[cfg(any(test, feature = "test-support"))]
+            if let Some(barrier) = &self.barrier {
+                barrier.arrive();
+            }
+            staged.push((position, WalWriter::stage_as(job)));
+        }
+    }
+}
+
+/// Holds the first `parties` staging jobs of a batch at their start until
+/// all of them have started, then lets every later job through.
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Debug)]
+struct StageBarrier {
+    parties: usize,
+    arrived: Mutex<usize>,
+    all_arrived: parking_lot::Condvar,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl StageBarrier {
+    fn arrive(&self) {
+        let mut arrived = self.arrived.lock();
+        *arrived += 1;
+        if *arrived >= self.parties {
+            self.all_arrived.notify_all();
+            return;
+        }
+        let wait = self.all_arrived.wait_while_for(
+            &mut arrived,
+            |arrived| *arrived < self.parties,
+            std::time::Duration::from_secs(10),
+        );
+        let seen = *arrived;
+        drop(arrived);
+        assert!(
+            !wait.timed_out(),
+            "only {seen} of {} WAL stagers started within 10 s",
+            self.parties
+        );
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static PANIC_BEFORE_FSYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// One group's staging work. It holds no reference to the writer.
 #[derive(Debug)]
 struct StageJob<'a> {
@@ -279,6 +404,12 @@ pub struct WalWriter {
     pause_after_create: Mutex<Option<std::sync::Arc<std::sync::Barrier>>>,
     #[cfg(test)]
     panic_after_writes: std::sync::atomic::AtomicUsize,
+    #[cfg(any(test, feature = "test-support"))]
+    stage_barrier: Mutex<Option<StageBarrier>>,
+    #[cfg(test)]
+    panic_in_helpers: std::sync::atomic::AtomicBool,
+    #[cfg(test)]
+    helpers_spawned: AtomicUsize,
 }
 
 impl WalWriter {
@@ -306,6 +437,12 @@ impl WalWriter {
             pause_after_create: Mutex::new(None),
             #[cfg(test)]
             panic_after_writes: std::sync::atomic::AtomicUsize::new(usize::MAX),
+            #[cfg(any(test, feature = "test-support"))]
+            stage_barrier: Mutex::new(None),
+            #[cfg(test)]
+            panic_in_helpers: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            helpers_spawned: AtomicUsize::new(0),
         }
     }
 
@@ -352,10 +489,24 @@ impl WalWriter {
     /// The writer never replaces an existing file (ADR-0041). The final name is
     /// published with a hard link, which fails on an existing entry where a
     /// rename would replace it.
+    ///
+    /// The groups are staged at the same time: the calling thread and up to
+    /// `HELPERS_PER_REQUEST` helper threads, as many as the process-wide
+    /// `HELPER_BUDGET` has free, each create, write, fsync and close one file
+    /// at a time. A helper that panics fails the whole batch before anything is
+    /// linked, so a retry duplicates nothing.
     pub fn write_batch(
         &self,
         groups: &[(&str, &str, &[u8])],
     ) -> Vec<Result<PathBuf, WalWriteError>> {
+        self.write_batch_using(groups, &HELPER_BUDGET)
+    }
+
+    fn write_batch_using(
+        &self,
+        groups: &[(&str, &str, &[u8])],
+        budget: &HelperBudget,
+    ) -> Vec<Outcome> {
         let mut outcomes: Vec<Option<Outcome>> = groups.iter().map(|_| None).collect();
         let envs = self.ready_envs(groups, &mut outcomes);
 
@@ -389,7 +540,7 @@ impl WalWriter {
             }
         }
 
-        let first_attempts: Vec<_> = jobs.iter().map(Self::stage_as).collect();
+        let first_attempts = self.stage_wave(&jobs, budget);
         let mut staged: Vec<Option<StagingFile>> = groups.iter().map(|_| None).collect();
         for (mut job, first) in jobs.into_iter().zip(first_attempts) {
             let Some(name) = names[job.group].as_mut() else {
@@ -454,6 +605,82 @@ impl WalWriter {
         envs
     }
 
+    /// Stage every job once, on this thread and on as many helper threads as
+    /// `budget` grants, and return each job's attempt in job order.
+    #[cfg_attr(
+        not(any(test, feature = "test-support")),
+        expect(
+            clippy::unused_self,
+            reason = "self holds the injected staging barrier only under test or test-support"
+        )
+    )]
+    fn stage_wave(
+        &self,
+        jobs: &[StageJob<'_>],
+        budget: &HelperBudget,
+    ) -> Vec<Result<StagingFile, StageError>> {
+        let wave = Wave {
+            jobs,
+            next: AtomicUsize::new(0),
+            #[cfg(any(test, feature = "test-support"))]
+            barrier: self.stage_barrier.lock().take(),
+            #[cfg(test)]
+            panic_in_helpers: self
+                .panic_in_helpers
+                .swap(false, std::sync::atomic::Ordering::Relaxed),
+        };
+        let slots =
+            (jobs.len() > 1).then(|| budget.take((jobs.len() - 1).min(HELPERS_PER_REQUEST)));
+        let helpers = slots.as_ref().map_or(0, |slots| slots.count);
+        let (staged, panic) = if helpers == 0 {
+            #[cfg(test)]
+            self.helpers_spawned.store(0, Ordering::Relaxed);
+            (wave.stage(), None)
+        } else {
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = (0..helpers)
+                    .filter_map(|_| {
+                        std::thread::Builder::new()
+                            .name("wal-stage".to_owned())
+                            .spawn_scoped(scope, || {
+                                #[cfg(test)]
+                                PANIC_BEFORE_FSYNC.set(wave.panic_in_helpers);
+                                wave.stage()
+                            })
+                            .ok()
+                    })
+                    .collect();
+                #[cfg(test)]
+                self.helpers_spawned.store(handles.len(), Ordering::Relaxed);
+                let mut staged = wave.stage();
+                let mut panic = None;
+                for handle in handles {
+                    match handle.join() {
+                        Ok(theirs) => staged.extend(theirs),
+                        Err(payload) => {
+                            panic.get_or_insert(payload);
+                        }
+                    }
+                }
+                (staged, panic)
+            })
+        };
+        if let Some(payload) = panic {
+            drop(staged);
+            drop(slots);
+            std::panic::resume_unwind(payload);
+        }
+        let mut by_job: Vec<Option<Result<StagingFile, StageError>>> =
+            jobs.iter().map(|_| None).collect();
+        for (position, attempt) in staged {
+            by_job[position] = Some(attempt);
+        }
+        by_job
+            .into_iter()
+            .map(|attempt| attempt.expect("every job was staged once"))
+            .collect()
+    }
+
     /// Stage `job.events` in a new `job.tmp` and fsync them. The file is
     /// created exclusively, so another writer's staging file, or one a crash
     /// left behind, is never truncated. A staging file whose write or fsync
@@ -487,6 +714,11 @@ impl WalWriter {
             return Err(std::io::Error::other("injected WAL staging write failure"));
         }
         file.write_all(job.events)?;
+        #[cfg(test)]
+        assert!(
+            !PANIC_BEFORE_FSYNC.get(),
+            "injected panic in a WAL staging helper"
+        );
         #[cfg(test)]
         if job.fault == Some(StageFault::Fsync) {
             return Err(std::io::Error::other("injected WAL staging fsync failure"));
@@ -881,9 +1113,34 @@ impl WalWriter {
             .insert((env.to_owned(), service.to_owned()), fault);
     }
 
+    /// Hold the next batch's first `stagers` staging jobs at their start
+    /// until all of them have started. A stager still held after 10 s
+    /// panics, which fails the batch.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn stage_barrier_for_test(&self, stagers: usize) {
+        *self.stage_barrier.lock() = Some(StageBarrier {
+            parties: stagers,
+            arrived: Mutex::new(0),
+            all_arrived: parking_lot::Condvar::new(),
+        });
+    }
+
+    /// Make every helper thread of the next batch panic after writing its
+    /// first job, before its fsync.
+    #[cfg(test)]
+    pub(crate) fn panic_in_helpers_for_test(&self) {
+        self.panic_in_helpers
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// How many helper threads the last batch spawned.
+    #[cfg(test)]
+    pub(crate) fn helpers_spawned_for_test(&self) -> usize {
+        self.helpers_spawned.load(Ordering::Relaxed)
+    }
+
     #[cfg(test)]
     fn acknowledged_for_test(&self, path: &Path) {
-        use std::sync::atomic::Ordering;
         let mut order = ACK_ORDER.lock();
         let sequence = order.len() as u64;
         order.insert(path.to_path_buf(), sequence);
@@ -1304,6 +1561,94 @@ mod tests {
             std::fs::read(env_dir.join(taken.file_name())).unwrap(),
             b"existing\n"
         );
+
+        let budget = HelperBudget::new(HELPERS_PER_PROCESS);
+        let before = wal_names(&env_dir);
+        writer.take_synced_dirs_for_test();
+        writer.stage_barrier_for_test(4);
+        writer.panic_in_helpers_for_test();
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            writer.write_batch_using(&PROD_ABCD, &budget)
+        }));
+        assert!(panicked.is_err(), "a helper panic fails the whole batch");
+        assert_eq!(writer.helpers_spawned_for_test(), 3);
+        assert_eq!(
+            wal_names(&env_dir),
+            before,
+            "no staging file is left and nothing was linked"
+        );
+        assert!(
+            writer.take_synced_dirs_for_test().is_empty(),
+            "nothing was linked, so no directory was synced"
+        );
+        assert_eq!(
+            budget.free.load(Ordering::Relaxed),
+            HELPERS_PER_PROCESS,
+            "the helper slots are back"
+        );
+    }
+
+    const PROD_ABCD: [(&str, &str, &[u8]); 4] = [
+        ("prod", "a", b"{\"id\":1}\n"),
+        ("prod", "b", b"{\"id\":2}\n"),
+        ("prod", "c", b"{\"id\":3}\n"),
+        ("prod", "d", b"{\"id\":4}\n"),
+    ];
+
+    #[test]
+    fn a_batch_stages_its_groups_concurrently() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let budget = HelperBudget::new(HELPERS_PER_PROCESS);
+        // Serial staging would hold the first stager at the barrier until
+        // its hang guard fails the batch.
+        writer.stage_barrier_for_test(PROD_ABCD.len());
+
+        let outcomes = writer.write_batch_using(&PROD_ABCD, &budget);
+
+        assert_eq!(writer.helpers_spawned_for_test(), 3);
+        for (outcome, (_, _, events)) in outcomes.iter().zip(PROD_ABCD) {
+            assert_eq!(std::fs::read(outcome.as_ref().unwrap()).unwrap(), events);
+        }
+        assert_eq!(budget.free.load(Ordering::Relaxed), HELPERS_PER_PROCESS);
+    }
+
+    #[test]
+    fn the_helper_budget_bounds_staging_threads() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let services: Vec<String> = (0..20).map(|i| format!("s{i:02}")).collect();
+        let groups: Vec<(&str, &str, &[u8])> = services
+            .iter()
+            .map(|service| ("prod", service.as_str(), b"{}\n".as_slice()))
+            .collect();
+        let budget = HelperBudget::new(HELPERS_PER_PROCESS);
+        let free = || budget.free.load(Ordering::Relaxed);
+        let write = || {
+            let outcomes = writer.write_batch_using(&groups, &budget);
+            assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 20]);
+            writer.helpers_spawned_for_test()
+        };
+
+        assert_eq!(write(), HELPERS_PER_REQUEST, "a request's own cap");
+        assert_eq!(free(), HELPERS_PER_PROCESS);
+
+        let held: Vec<_> = (0..4).map(|_| budget.take(HELPERS_PER_REQUEST)).collect();
+        assert_eq!(free(), HELPERS_PER_PROCESS - 4 * HELPERS_PER_REQUEST);
+        assert_eq!(write(), 4, "the process-wide cap leaves 4 slots");
+
+        let rest = budget.take(HELPERS_PER_REQUEST);
+        assert_eq!(rest.count, 4);
+        assert_eq!(free(), 0);
+        assert_eq!(write(), 0, "with no free slot the request stages alone");
+
+        drop(held);
+        drop(rest);
+        assert_eq!(free(), HELPERS_PER_PROCESS);
+        writer.write_batch_using(&groups[..1], &budget)[0]
+            .as_ref()
+            .unwrap();
+        assert_eq!(writer.helpers_spawned_for_test(), 0, "one group, no helper");
     }
 
     #[test]
