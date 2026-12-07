@@ -1,0 +1,278 @@
+# #470 build legs at 2a3ac27d3f45a4e720645704f7392c146cbaa8ed (the tree this file is committed on top of)
+rustc 1.98.0 (88d9e12ae 2026-08-18)
+clippy 0.1.98 (88d9e12ae1 2026-08-18)
+msrv: rustc 1.94.0 (4a4ef493e 2026-03-02)
+# cargo output filter: ^(warning|error)|-->|Finished|exit:
+
+=== $ cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 35.01s
+exit: 0
+
+=== $ cargo clippy --workspace --all-targets -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 32.59s
+exit: 0
+
+=== $ cargo clippy --workspace --lib --bins --no-default-features --features trawl-cli/clipboard -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.68s
+exit: 0
+
+=== $ cargo clippy -p trawl-web-ui --target wasm32-unknown-unknown -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.00s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+exit: 0
+
+=== $ cargo clippy -p trawl-search-url --target wasm32-unknown-unknown -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.12s
+exit: 0
+
+=== $ cargo clippy -p fleet-ui --target wasm32-unknown-unknown -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.94s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+exit: 0
+
+=== $ cargo clippy -p fleet-ui --target wasm32-unknown-unknown --features atmosphere -- -D warnings
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.34s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+exit: 0
+
+=== $ RUSTFLAGS="-D warnings" cargo +1.94.0 check --workspace --no-default-features
+warning: unused config key `resolver.incompatible-publish-age` in `/home/jakub/.cargo/config.toml`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.77s
+exit: 0
+
+=== $ git grep -n 'too_many_lines' -- crates xtask
+crates/fleet-dev/src/command.rs:180:        clippy::too_many_lines,
+crates/fleet-dev/src/config.rs:319:        clippy::too_many_lines,
+crates/fleet-ui/src/icon.rs:68:    clippy::too_many_lines,
+crates/fleet-ui/src/shell.rs:29:    clippy::too_many_lines,
+crates/trawl-api/src/lib.rs:9:        clippy::too_many_lines,
+crates/trawl-api/src/lib.rs:10:        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-cli/src/lib.rs:10:        clippy::too_many_lines,
+crates/trawl-cli/src/lib.rs:11:        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-cli/src/tui/handlers/editor.rs:71:    #[expect(clippy::too_many_lines, reason = "dispatches every editor key binding")]
+crates/trawl-cli/src/tui/handlers/palette.rs:17:        clippy::too_many_lines,
+crates/trawl-cli/src/tui/handlers/popup.rs:12:        clippy::too_many_lines,
+crates/trawl-cli/src/tui/handlers/results.rs:13:        clippy::too_many_lines,
+crates/trawl-cli/src/tui/highlight.rs:105:        clippy::too_many_lines,
+crates/trawl-cli/src/tui/live.rs:23:        clippy::too_many_lines,
+crates/trawl-cli/src/tui/mod.rs:605:        clippy::too_many_lines,
+crates/trawl-cli/src/tui/mod.rs:764:    clippy::too_many_lines,
+crates/trawl-cli/src/tui/ui/panels.rs:701:    clippy::too_many_lines,
+crates/trawl-cli/src/tui/ui/results.rs:162:    clippy::too_many_lines,
+crates/trawl-cli/src/tui/ui/results.rs:723:    clippy::too_many_lines,
+crates/trawl-cli/src/tui/ui/schema.rs:161:    clippy::too_many_lines,
+crates/trawl-cli/tests/common/mod.rs:16:    clippy::too_many_lines,
+crates/trawl-cli/tests/common/mod.rs:17:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-cli/tests/mcp_conformance.rs:8:    clippy::too_many_lines,
+crates/trawl-cli/tests/mcp_conformance.rs:9:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-cli/tests/mcp_investigation.rs:9:    clippy::too_many_lines,
+crates/trawl-cli/tests/mcp_investigation.rs:10:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-core/src/canonical_form.rs:192:        clippy::too_many_lines,
+crates/trawl-core/src/emitter/functions.rs:244:    clippy::too_many_lines,
+crates/trawl-core/src/emitter/regex_calls.rs:140:    clippy::too_many_lines,
+crates/trawl-core/src/eval.rs:751:    clippy::too_many_lines,
+crates/trawl-core/src/lib.rs:13:        clippy::too_many_lines,
+crates/trawl-core/src/lib.rs:14:        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-core/src/parser/expr.rs:64:    clippy::too_many_lines,
+crates/trawl-core/tests/dsl_meaning.rs:15:    clippy::too_many_lines,
+crates/trawl-core/tests/dsl_meaning.rs:16:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-core/tests/filter_parity.rs:9:    clippy::too_many_lines,
+crates/trawl-core/tests/filter_parity.rs:10:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-core/tests/scalar_parity.rs:9:    clippy::too_many_lines,
+crates/trawl-core/tests/scalar_parity.rs:10:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-engine/src/lib.rs:10:        clippy::too_many_lines,
+crates/trawl-engine/tests/duckdb_probe.rs:10:    clippy::too_many_lines,
+crates/trawl-engine/tests/regex_cost.rs:156:    clippy::too_many_lines,
+crates/trawl-engine/tests/result_parquet.rs:9:    clippy::too_many_lines,
+crates/trawl-mcp/tests/investigation.rs:12:    clippy::too_many_lines,
+crates/trawl-mcp/tests/investigation.rs:13:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-server/src/catalog/conform.rs:610:    clippy::too_many_lines,
+crates/trawl-server/src/doctor/storage.rs:342:    clippy::too_many_lines,
+crates/trawl-server/src/error.rs:1075:        clippy::too_many_lines,
+crates/trawl-server/src/handlers.rs:99:    clippy::too_many_lines,
+crates/trawl-server/src/handlers.rs:3008:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:372:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:728:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:1436:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:2356:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:2639:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/envelope.rs:846:    clippy::too_many_lines,
+crates/trawl-server/src/lib.rs:9:        clippy::too_many_lines,
+crates/trawl-server/src/main.rs:206:    clippy::too_many_lines,
+crates/trawl-server/src/metrics.rs:363:    clippy::too_many_lines,
+crates/trawl-server/src/monitor/state.rs:231:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:1691:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:1914:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:2336:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:2502:        clippy::too_many_lines,
+crates/trawl-server/src/repin/engine.rs:546:        clippy::too_many_lines,
+crates/trawl-server/src/repin/engine.rs:843:        clippy::too_many_lines,
+crates/trawl-server/src/repin/engine.rs:1559:        clippy::too_many_lines,
+crates/trawl-server/src/results/service.rs:288:    clippy::too_many_lines,
+crates/trawl-server/src/results/service.rs:607:        clippy::too_many_lines,
+crates/trawl-server/src/retention.rs:360:    clippy::too_many_lines,
+crates/trawl-server/src/state.rs:553:        clippy::too_many_lines,
+crates/trawl-server/src/transport/http.rs:64:    clippy::too_many_lines,
+crates/trawl-server/src/transport/http.rs:724:    clippy::too_many_lines,
+crates/trawl-server/tests/admission_stall.rs:24:    clippy::too_many_lines,
+crates/trawl-server/tests/capacity_metrics.rs:13:    clippy::too_many_lines,
+crates/trawl-server/tests/catalog_surface.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/common/mod.rs:12:    clippy::too_many_lines,
+crates/trawl-server/tests/gc_pins.rs:10:    clippy::too_many_lines,
+crates/trawl-server/tests/hot_query.rs:6:    clippy::too_many_lines,
+crates/trawl-server/tests/http_api.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/ingest_repair_logging.rs:12:    clippy::too_many_lines,
+crates/trawl-server/tests/investigations_api.rs:17:    clippy::too_many_lines,
+crates/trawl-server/tests/investigations_attach.rs:12:    clippy::too_many_lines,
+crates/trawl-server/tests/publication_consistency.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/query_resources.rs:14:    clippy::too_many_lines,
+crates/trawl-server/tests/repin.rs:6:    clippy::too_many_lines,
+crates/trawl-server/tests/request_limit/routes.rs:20:    clippy::too_many_lines,
+crates/trawl-server/tests/results_abort.rs:21:    clippy::too_many_lines,
+crates/trawl-server/tests/results_capture.rs:17:    clippy::too_many_lines,
+crates/trawl-server/tests/results_lifecycle.rs:11:    clippy::too_many_lines,
+crates/trawl-server/tests/startup_pg.rs:9:    clippy::too_many_lines,
+crates/trawl-server/tests/timestamp_repair.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/trawld_doctor/storage.rs:8:    clippy::too_many_lines,
+crates/trawl-web-ui/src/components/chart.rs:268:    clippy::too_many_lines,
+crates/trawl-web-ui/src/components/facet_sidebar.rs:26:    clippy::too_many_lines,
+crates/trawl-web-ui/src/components/field_case_drawer.rs:60:    clippy::too_many_lines,
+crates/trawl-web-ui/src/components/net_drawer.rs:37:    clippy::too_many_lines,
+crates/trawl-web-ui/src/components/repin_modal.rs:165:    clippy::too_many_lines,
+crates/trawl-web-ui/src/components/send_to_investigation.rs:75:    clippy::too_many_lines,
+crates/trawl-web-ui/src/main.rs:8:        clippy::too_many_lines,
+crates/trawl-web-ui/src/main.rs:9:        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-web-ui/src/pages/health.rs:104:    clippy::too_many_lines,
+crates/trawl-web-ui/src/pages/history.rs:73:    clippy::too_many_lines,
+crates/trawl-web-ui/src/pages/layout.rs:30:    clippy::too_many_lines,
+crates/trawl-web-ui/src/pages/nets.rs:48:    clippy::too_many_lines,
+crates/trawl-web-ui/src/pages/runs.rs:48:    clippy::too_many_lines,
+crates/trawl-web-ui/src/pages/schema.rs:97:    clippy::too_many_lines,
+crates/trawl-web-ui/src/pages/search.rs:94:    clippy::too_many_lines,
+crates/trawl-web-ui/src/series.rs:281:    clippy::too_many_lines,
+crates/trawl-web/src/lib.rs:8:        clippy::too_many_lines,
+crates/trawl-web/src/lib.rs:9:        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+crates/trawl-web/tests/web_doctor.rs:12:    clippy::too_many_lines,
+crates/trawl-web/tests/web_doctor.rs:13:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+exit: 0
+
+=== too_many_lines classification (opener found by scanning up from each hit; ADR-0071 crate-root reason lines skipped): file:line | opener | scope | item
+crates/fleet-dev/src/command.rs:180 | #[expect( | production item | fn output(&self, spec: &CommandSpec) -> Result<Output> {
+crates/fleet-dev/src/config.rs:319 | #[expect( | production item | pub fn validate(&self, path: &Path) -> Result<()> {
+crates/fleet-ui/src/icon.rs:68 | #[expect( | production item | fn icon_body(icon: Icon) -> AnyView {
+crates/fleet-ui/src/shell.rs:29 | #[expect( | production item | pub fn Shell(
+crates/trawl-api/src/lib.rs:9 | #![cfg_attr( | file/crate-level inner attribute | pub mod capabilities;
+crates/trawl-cli/src/lib.rs:10 | #![cfg_attr( | file/crate-level inner attribute | pub mod cli;
+crates/trawl-cli/src/tui/handlers/editor.rs:71 | #[expect(clippy::too_many_lines, reason = "dispatches every editor key binding")] | production item | pub(crate) fn handle_editor_key(&mut self, key: event::KeyEvent) {
+crates/trawl-cli/src/tui/handlers/palette.rs:17 | #[expect( | production item | pub(crate) fn handle_command_palette_key(&mut self, key: event::KeyEvent) {
+crates/trawl-cli/src/tui/handlers/popup.rs:12 | #[expect( | production item | pub(crate) fn handle_popup_key(&mut self, key: event::KeyEvent) {
+crates/trawl-cli/src/tui/handlers/results.rs:13 | #[expect( | production item | pub(crate) fn handle_results_key(&mut self, key: event::KeyEvent) {
+crates/trawl-cli/src/tui/highlight.rs:105 | #[expect( | production item | fn tokenize(text: &str) -> Vec<(TokenType, std::string::String)> {
+crates/trawl-cli/src/tui/live.rs:23 | #[expect( | production item | pub(crate) fn start_live_stream(&mut self) {
+crates/trawl-cli/src/tui/mod.rs:605 | #[expect( | production item | pub fn handle_key(&mut self, key: event::KeyEvent) {
+crates/trawl-cli/src/tui/mod.rs:764 | #[expect( | production item | pub async fn run(
+crates/trawl-cli/src/tui/ui/panels.rs:701 | #[expect( | production item | fn render_saved_detail_inner(app: &App, theme: &Theme, frame: &mut Frame<'_>, area: Rect) {
+crates/trawl-cli/src/tui/ui/results.rs:162 | #[expect( | production item | fn render_table(
+crates/trawl-cli/src/tui/ui/results.rs:723 | #[expect( | production item | fn render_line_chart(
+crates/trawl-cli/src/tui/ui/schema.rs:161 | #[expect( | production item | fn render_service_detail(
+crates/trawl-cli/tests/common/mod.rs:16 | #![allow( | file/crate-level inner attribute | pub mod mcp;
+crates/trawl-cli/tests/mcp_conformance.rs:8 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-cli/tests/mcp_investigation.rs:9 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-core/src/canonical_form.rs:192 | #[expect( | production item | fn stage(&mut self, a: &'q PipeStage, b: &'q PipeStage) -> bool {
+crates/trawl-core/src/emitter/functions.rs:244 | #[expect( | production item | pub(crate) fn translate_function(
+crates/trawl-core/src/emitter/regex_calls.rs:140 | #[expect( | production item | fn tokenize(sql: &str) -> Vec<Tok> {
+crates/trawl-core/src/eval.rs:751 | #[expect( | production item | fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<EvalValue> {
+crates/trawl-core/src/lib.rs:13 | #![cfg_attr( | file/crate-level inner attribute | pub mod ast;
+crates/trawl-core/src/parser/expr.rs:64 | #[expect( | production item | pub(crate) fn expr<'src>()
+crates/trawl-core/tests/dsl_meaning.rs:15 | #![allow( | file/crate-level inner attribute | fn operator(op: FilterOp) -> &'static str {
+crates/trawl-core/tests/filter_parity.rs:9 | #![allow( | file/crate-level inner attribute | struct Rng {
+crates/trawl-core/tests/scalar_parity.rs:9 | #![allow( | file/crate-level inner attribute | struct Rng {
+crates/trawl-engine/src/lib.rs:10 | #![cfg_attr( | file/crate-level inner attribute | pub mod cancel;
+crates/trawl-engine/tests/duckdb_probe.rs:10 | #![allow( | file/crate-level inner attribute | fn hot_reader(path: &std::path::Path) -> String {
+crates/trawl-engine/tests/regex_cost.rs:156 | #![allow( | file/crate-level inner attribute | struct Alphabet {
+crates/trawl-engine/tests/result_parquet.rs:9 | #![allow( | file/crate-level inner attribute | fn text(s: &str) -> Value {
+crates/trawl-mcp/tests/investigation.rs:12 | #![allow( | file/crate-level inner attribute | mod support;
+crates/trawl-server/src/catalog/conform.rs:610 | #[expect( | production item | fn scan_corpus(
+crates/trawl-server/src/doctor/storage.rs:342 | #[expect( | production item | fn closing_row(closing: Closing) -> Option<Row> {
+crates/trawl-server/src/error.rs:1075 | #[expect( | production item | fn rendered(&self) -> (StatusCode, trawl_api::ErrorEnvelope) {
+crates/trawl-server/src/handlers.rs:99 | #[expect( | production item | pub async fn query(
+crates/trawl-server/src/handlers.rs:3008 | #[expect( | production item | pub async fn export(
+crates/trawl-server/src/ingest/compaction.rs:372 | #[expect( | production item | pub fn spawn_compaction(
+crates/trawl-server/src/ingest/compaction.rs:728 | #[expect( | production item | async fn compact_pass(
+crates/trawl-server/src/ingest/compaction.rs:1436 | #[expect( | production item | async fn rollup_env_once(
+crates/trawl-server/src/ingest/compaction.rs:2356 | #[expect( | production item | fn rollup_day_inner(
+crates/trawl-server/src/ingest/compaction.rs:2639 | #[expect( | production item | async fn compact_service_batch(
+crates/trawl-server/src/ingest/envelope.rs:846 | #[expect( | production item | pub fn canonicalize(
+crates/trawl-server/src/lib.rs:9 | #![cfg_attr( | file/crate-level inner attribute | pub mod admission;
+crates/trawl-server/src/main.rs:206 | #[expect( | production item | async fn async_main(crash_dump: trawl_crashdump::Status) -> Result<(), Box<dyn std::error::Error>> {
+crates/trawl-server/src/metrics.rs:363 | #[expect( | production item | pub fn describe_metrics() {
+crates/trawl-server/src/monitor/state.rs:231 | #[expect( | production item | pub fn snapshot(&mut self) -> MonitorSnapshot {
+crates/trawl-server/src/pool.rs:1691 | #[expect( | production item | pub async fn execute_capped(
+crates/trawl-server/src/pool.rs:1914 | #[expect( | production item | pub async fn execute_with_source(
+crates/trawl-server/src/pool.rs:2336 | #[expect( | production item | pub async fn export_parquet(
+crates/trawl-server/src/pool.rs:2502 | #[expect( | production item | pub async fn capture<T: Send + 'static>(
+crates/trawl-server/src/repin/engine.rs:546 | #[expect( | production item | async fn run_request(
+crates/trawl-server/src/repin/engine.rs:843 | #[expect( | production item | async fn decide(
+crates/trawl-server/src/repin/engine.rs:1559 | #[expect( | production item | async fn run_job_inner(
+crates/trawl-server/src/results/service.rs:288 | #[expect( | production item | pub(crate) async fn run(
+crates/trawl-server/src/results/service.rs:607 | #[expect( | production item | async fn finish(
+crates/trawl-server/src/retention.rs:360 | #[expect( | production item | fn sweep(
+crates/trawl-server/src/state.rs:553 | #[expect( | production item | pub async fn from_parts(
+crates/trawl-server/src/transport/http.rs:64 | #[expect( | production item | pub fn router(state: AppState, http: &HttpConfig) -> Router {
+crates/trawl-server/src/transport/http.rs:724 | #[expect( | production item | async fn accept_loop(
+crates/trawl-server/tests/admission_stall.rs:24 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/capacity_metrics.rs:13 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/catalog_surface.rs:8 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/common/mod.rs:12 | #![allow( | file/crate-level inner attribute | pub mod userns;
+crates/trawl-server/tests/gc_pins.rs:10 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/hot_query.rs:6 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/http_api.rs:8 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/ingest_repair_logging.rs:12 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/investigations_api.rs:17 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/investigations_attach.rs:12 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/publication_consistency.rs:8 | #![allow( | file/crate-level inner attribute | async fn queries_and_exports_wait_for_publish_and_drain() {
+crates/trawl-server/tests/query_resources.rs:14 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/repin.rs:6 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/request_limit/routes.rs:20 | #![allow( | file/crate-level inner attribute | fn request(method: &str, uri: &str, token: Option<&str>, body: Body) -> Request<Body> {
+crates/trawl-server/tests/results_abort.rs:21 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/results_capture.rs:17 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/results_lifecycle.rs:11 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/startup_pg.rs:9 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/timestamp_repair.rs:8 | #![allow( | file/crate-level inner attribute | mod common;
+crates/trawl-server/tests/trawld_doctor/storage.rs:8 | #![allow( | file/crate-level inner attribute | struct Databases {
+crates/trawl-web-ui/src/components/chart.rs:268 | #[expect( | production item | pub fn Chart(
+crates/trawl-web-ui/src/components/facet_sidebar.rs:26 | #[expect( | production item | pub fn FacetSidebar(
+crates/trawl-web-ui/src/components/field_case_drawer.rs:60 | #[expect( | production item | pub fn FieldCaseDrawer(
+crates/trawl-web-ui/src/components/net_drawer.rs:37 | #[expect( | production item | pub fn NetDrawer(
+crates/trawl-web-ui/src/components/repin_modal.rs:165 | #[expect( | production item | pub fn RepinModal(
+crates/trawl-web-ui/src/components/send_to_investigation.rs:75 | #[expect( | production item | pub fn SendToInvestigation(
+crates/trawl-web-ui/src/main.rs:8 | #![cfg_attr( | file/crate-level inner attribute | mod api_error;
+crates/trawl-web-ui/src/pages/health.rs:104 | #[expect( | production item | pub fn HealthPage() -> impl IntoView {
+crates/trawl-web-ui/src/pages/history.rs:73 | #[expect( | production item | pub fn HistoryPage() -> impl IntoView {
+crates/trawl-web-ui/src/pages/layout.rs:30 | #[expect( | production item | pub fn AuthShell() -> impl IntoView {
+crates/trawl-web-ui/src/pages/nets.rs:48 | #[expect( | production item | pub fn NetsPage() -> impl IntoView {
+crates/trawl-web-ui/src/pages/runs.rs:48 | #[expect( | production item | pub fn RunsPage() -> impl IntoView {
+crates/trawl-web-ui/src/pages/schema.rs:97 | #[expect( | production item | pub fn SchemaPage() -> impl IntoView {
+crates/trawl-web-ui/src/pages/search.rs:94 | #[expect( | production item | pub fn Search() -> impl IntoView {
+crates/trawl-web-ui/src/series.rs:281 | #[expect( | production item | pub fn align_series(query: &str, result: &QueryResult, lane: Lane) -> Result<SeriesSet, Refusal> {
+crates/trawl-web/src/lib.rs:8 | #![cfg_attr( | file/crate-level inner attribute | pub mod assets;
+crates/trawl-web/tests/web_doctor.rs:12 | #![allow( | file/crate-level inner attribute | mod test_support;
+item-level hits inside #[cfg(test)] modules: 0
+
+=== $ for p in crates/trawl-server/mutations/*.patch crates/trawl-web-ui/e2e/mutations/*.patch; do git apply --check "$p" || echo "BROKEN $p"; done
+(no output)
+exit: 0

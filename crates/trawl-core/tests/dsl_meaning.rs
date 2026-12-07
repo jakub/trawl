@@ -11,6 +11,11 @@
 //! format-then-reparse check, so the parser is checked against what the
 //! author wrote instead.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+
 use std::fmt;
 use std::ops::Range;
 
@@ -490,7 +495,6 @@ fn refused_at(dsl: &str, part: &str, fragment: &'static str) -> (String, Want) {
     (dsl.to_string(), err(fragment, start..start + part.len()))
 }
 
-#[allow(clippy::too_many_lines)]
 fn pattern_rows() -> Vec<(String, Want)> {
     let over = "a".repeat(1025);
     let quoted_over = format!("\"{over}\"");

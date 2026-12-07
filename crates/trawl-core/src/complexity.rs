@@ -350,7 +350,6 @@ pub enum Rendering {
 /// rendering that has not stated its cost must fail to compile rather than
 /// score as something cheaper.
 #[must_use]
-#[allow(clippy::match_same_arms)]
 pub fn profile(rendering: &Rendering) -> RenderProfile {
     match rendering {
         Rendering::Leaf => RenderProfile::new(1, Vec::new()),
@@ -425,7 +424,10 @@ fn n_u64(n: usize) -> u64 {
     u64::try_from(n).unwrap_or(u64::MAX)
 }
 
-#[allow(clippy::match_same_arms)]
+#[expect(
+    clippy::match_same_arms,
+    reason = "IsNull and Percentile both render as RenderProfile::new(2, vec![1]); each shape states its own profile"
+)]
 fn function_profile(shape: FunctionShape) -> RenderProfile {
     match shape {
         FunctionShape::Plain(n) => RenderProfile::uniform(1, n),
@@ -730,7 +732,10 @@ type Memo = HashMap<String, Weight>;
 /// The match is exhaustive with no wildcard arm: a new stage variant must
 /// state whether it has a recursive output-alias sequence before it can
 /// compile, rather than defaulting to free.
-#[allow(clippy::match_same_arms)]
+#[expect(
+    clippy::match_same_arms,
+    reason = "the Regex and KeyValue extract arms are both empty; each mode states its own answer"
+)]
 fn score_stage(
     index: usize,
     stage: &PipeStage,
@@ -833,7 +838,10 @@ fn score_aggregations(
 /// which the emitter charges if a later stage renders it
 /// ([`pivot_aggregate_regex`]).
 #[must_use]
-#[allow(clippy::match_same_arms)]
+#[expect(
+    clippy::match_same_arms,
+    reason = "Extract answers RegexLoad::NONE like the stage list below it, with its own comment on why"
+)]
 pub fn stage_regex_copies(stage: &PipeStage) -> RegexLoad {
     let mut stats = CheckStats::default();
     match stage {

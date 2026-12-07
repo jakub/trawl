@@ -385,7 +385,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::too_many_lines, reason = "one row per case")]
     fn the_decision_table() {
         type Case = (
             &'static str,

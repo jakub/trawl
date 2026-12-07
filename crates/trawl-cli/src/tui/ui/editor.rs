@@ -18,7 +18,6 @@ use crate::tui::App;
 use crate::tui::highlight::Highlighter;
 use crate::tui::state::{Focus, WrapMap};
 
-#[allow(clippy::too_many_lines)]
 pub fn render(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     let theme = &app.theme;
 
@@ -137,7 +136,10 @@ pub fn render(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "render passes each draw input separately; no struct groups them"
+)]
 fn build_wrapped_lines(
     lines: &[String],
     wm: &WrapMap,
@@ -222,7 +224,10 @@ fn build_wrapped_lines(
     result
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "render passes each draw input separately; no struct groups them"
+)]
 fn build_unwrapped_lines(
     lines: &[String],
     scroll_row: usize,

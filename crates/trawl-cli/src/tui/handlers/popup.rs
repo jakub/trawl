@@ -8,7 +8,10 @@ use super::super::state::Popup;
 use super::super::{App, MutationResult};
 
 impl App {
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one branch per Popup variant's key bindings"
+    )]
     pub(crate) fn handle_popup_key(&mut self, key: event::KeyEvent) {
         if let Some(Popup::Help { ref mut scroll }) = self.popup {
             match (key.modifiers, key.code) {

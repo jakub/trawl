@@ -97,7 +97,7 @@ pub fn number_for_exact(token: &str) -> Option<u8> {
         _ => (lowered.as_str(), 0),
     };
     let index = BAND_BASES.iter().position(|b| *b == base)?;
-    #[allow(clippy::cast_possible_truncation)] // index < 6
+    #[expect(clippy::cast_possible_truncation, reason = "index < 6")]
     Some((index as u8) * 4 + offset + 1)
 }
 

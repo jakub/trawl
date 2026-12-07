@@ -85,7 +85,10 @@ pub struct ImageRecord {
 /// Steps of `up` that are done and are skipped on resume.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[allow(clippy::struct_excessive_bools)] // four independent milestones
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one flag per trial milestone"
+)]
 pub struct Phases {
     pub database: bool,
     pub fleet_migrated: bool,

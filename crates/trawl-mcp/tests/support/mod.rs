@@ -7,10 +7,19 @@
 
 #![allow(
     dead_code,
-    clippy::missing_panics_doc,
+    reason = "each test binary that includes this module uses a different subset of it"
+)]
+#![allow(
     clippy::unnecessary_wraps,
+    reason = "`ok`, `each` and `refuse` build the `Option<Handler<T>>` the Fake's handler fields hold"
+)]
+#![allow(
     clippy::unused_async_trait_impl,
-    clippy::unused_self
+    reason = "the async `Backend` trait fixes the signature of Fake methods that await nothing"
+)]
+#![allow(
+    clippy::unused_self,
+    reason = "the Fake's `Backend` methods call `answer` as a method"
 )]
 
 use std::collections::HashMap;

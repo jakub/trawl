@@ -23,7 +23,10 @@ mod oracle {
     /// On any character or word it does not recognise. Counting an unknown
     /// construct as zero would silently weaken every bound in this file.
     #[must_use]
-    #[allow(clippy::match_same_arms)]
+    #[expect(
+        clippy::match_same_arms,
+        reason = "the '?' and '[' arms each count one node; each character class keeps its own arm"
+    )]
     pub fn nodes(sql: &str) -> u64 {
         let bytes: Vec<char> = sql.chars().collect();
         let mut i = 0;
@@ -130,7 +133,10 @@ mod oracle {
     /// A function name and a bare column reference are both one node, so
     /// the only distinction that matters is the structural vocabulary: a
     /// word that decorates an expression rather than being one.
-    #[allow(clippy::match_same_arms)]
+    #[expect(
+        clippy::match_same_arms,
+        reason = "the one-node keyword arm and the wildcard both return 1; the keyword list names which words are nodes"
+    )]
     fn word_nodes(word: &str) -> u64 {
         match word.to_ascii_uppercase().as_str() {
             // Structural words that are not expression nodes.

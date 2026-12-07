@@ -68,7 +68,7 @@ impl App {
         }
     }
 
-    #[allow(clippy::too_many_lines)] // Inherently large key dispatch
+    #[expect(clippy::too_many_lines, reason = "dispatches every editor key binding")]
     pub(crate) fn handle_editor_key(&mut self, key: event::KeyEvent) {
         tracing::debug!(
             "editor key: modifiers={:?}, code={:?}",

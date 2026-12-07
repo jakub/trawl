@@ -56,7 +56,10 @@ impl EvalValue {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the DOUBLE reading of an integer, as DuckDB promotes BIGINT to DOUBLE"
+    )]
     fn as_f64(&self) -> Option<f64> {
         match self {
             Self::Int(n) => Some(*n as f64),
@@ -70,7 +73,10 @@ impl EvalValue {
         match self {
             Self::Str(s) => Some(s.clone()),
             Self::Int(n) => Some(n.to_string()),
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a UInt prints as its DOUBLE spelling through duckdb_double_to_string"
+            )]
             Self::UInt(n) => Some(duckdb_double_to_string(*n as f64)),
             Self::Float(n) => Some(duckdb_double_to_string(*n)),
             Self::Bool(b) => Some(b.to_string()),
@@ -725,7 +731,10 @@ fn eval_unary(op: UnaryOp, operand: EvalValue) -> EvalValue {
         },
         UnaryOp::Neg => match operand {
             EvalValue::Int(n) => n.checked_neg().map_or(EvalValue::Null, EvalValue::Int),
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "EvalValue has no signed type wider than i64, so a negated UInt is a Float"
+            )]
             EvalValue::UInt(n) => EvalValue::Float(-(n as f64)),
             EvalValue::Float(n) => EvalValue::Float(-n),
             _ => EvalValue::Null,
@@ -738,12 +747,18 @@ fn eval_unary(op: UnaryOp, operand: EvalValue) -> EvalValue {
 /// function evaluated to SQL NULL). The call site maps `None` to
 /// `EvalValue::Null`; the `Option` wrapper exists so the coverage test
 /// can detect un-implemented scalars.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one match over the scalar function names"
+)]
 fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<EvalValue> {
     let v = match name {
         "lower" => unary_str(args, str::to_lowercase),
         "upper" => unary_str(args, str::to_uppercase),
-        #[allow(clippy::cast_possible_wrap)]
+        #[expect(
+            clippy::cast_possible_wrap,
+            reason = "a String's char count is at most its byte length, which is at most isize::MAX"
+        )]
         "length" | "len" => args.first().map_or(EvalValue::Null, |v| match v {
             // DuckDB's LENGTH() returns the character count, not the
             // byte count.
@@ -823,7 +838,7 @@ fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<E
 
         "abs" => args.first().map_or(EvalValue::Null, |v| match v {
             EvalValue::Int(n) => n.checked_abs().map_or(EvalValue::Null, EvalValue::Int),
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(clippy::cast_precision_loss, reason = "abs reads a UInt as a Float")]
             EvalValue::UInt(n) => EvalValue::Float(*n as f64),
             EvalValue::Float(n) => EvalValue::Float(n.abs()),
             _ => EvalValue::Null,
@@ -916,7 +931,10 @@ fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<E
             }
             _ => EvalValue::Null,
         }),
-        #[allow(clippy::cast_possible_wrap)]
+        #[expect(
+            clippy::cast_possible_wrap,
+            reason = "a Vec's length is at most isize::MAX"
+        )]
         "json_array_length" => args.first().map_or(EvalValue::Null, |v| match v {
             EvalValue::Str(s) => serde_json::from_str::<serde_json::Value>(s)
                 .ok()
@@ -1056,7 +1074,6 @@ fn read_condition(value: &EvalValue) -> ConditionRead {
         EvalValue::Null => return ConditionRead::NotTaken,
         EvalValue::Int(n) => *n != 0,
         EvalValue::UInt(n) => *n != 0,
-        #[allow(clippy::float_cmp)]
         EvalValue::Float(n) => *n != 0.0,
         EvalValue::Str(s) => match crate::compare::try_cast_boolean(s) {
             Some(b) => b,
@@ -1080,7 +1097,10 @@ fn unary_str(args: &[EvalValue], f: impl FnOnce(&str) -> String) -> EvalValue {
 
 /// `CEIL` returns DOUBLE over a BIGINT argument as well as over a DOUBLE
 /// one, and `ceil(-0.5)` is `-0.0`, a value no integer can carry.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "CEIL returns DOUBLE over a BIGINT argument"
+)]
 fn eval_ceil(args: &[EvalValue]) -> EvalValue {
     args.first().map_or(EvalValue::Null, |v| match v {
         EvalValue::Int(n) => EvalValue::Float(*n as f64),
@@ -1090,7 +1110,10 @@ fn eval_ceil(args: &[EvalValue]) -> EvalValue {
     })
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "FLOOR returns DOUBLE over a BIGINT argument"
+)]
 fn eval_floor(args: &[EvalValue]) -> EvalValue {
     args.first().map_or(EvalValue::Null, |v| match v {
         EvalValue::Int(n) => EvalValue::Float(*n as f64),
@@ -1147,21 +1170,31 @@ fn eval_substr(args: &[EvalValue]) -> EvalValue {
     if lo > hi {
         return EvalValue::Str(String::new());
     }
-    // 0-based slice [lo-1 .. hi]; both are now in 1..=n so the casts are safe.
-    #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+    // 0-based slice [lo-1 .. hi].
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "lo and hi are clamped into 1..=n above"
+    )]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "lo and hi are clamped into 1..=n above, and n is chars.len() read as i64"
+    )]
     EvalValue::Str(chars[(lo - 1) as usize..hi as usize].iter().collect())
 }
 
 /// `ROUND` over a BIGINT returns BIGINT while `CEIL`/`FLOOR` widen to
 /// DOUBLE.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "powi takes an i32 exponent; precision is the call's i64 argument"
+)]
 fn eval_round(args: &[EvalValue]) -> EvalValue {
     if args.is_empty() || args.len() > 2 {
         return EvalValue::Null;
     }
     let val = match &args[0] {
         EvalValue::Int(n) => return EvalValue::Int(*n),
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(clippy::cast_precision_loss, reason = "ROUND reads a UInt as DOUBLE")]
         EvalValue::UInt(n) => *n as f64,
         EvalValue::Float(n) => *n,
         _ => return EvalValue::Null,
@@ -1184,7 +1217,10 @@ fn eval_round(args: &[EvalValue]) -> EvalValue {
 }
 
 /// `tonumber(x)` — mirrors `TRY_CAST(x AS DOUBLE)`.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "TRY_CAST(x AS DOUBLE) rounds an integer to the nearest DOUBLE"
+)]
 fn eval_tonumber(args: &[EvalValue]) -> EvalValue {
     match args.first() {
         Some(EvalValue::Int(n)) => EvalValue::Float(*n as f64),
@@ -1298,7 +1334,6 @@ fn eval_date_trunc(args: &[EvalValue]) -> EvalValue {
 /// Replicates `DuckDB`'s boundary-crossing count (not floored elapsed time).
 /// Example: `date_diff('hour', '…23:59:59', '…00:00:01')` = 1 (crosses the
 /// hour boundary once), not 0 (which floored division would produce).
-#[allow(clippy::cast_possible_truncation)]
 fn eval_date_diff(args: &[EvalValue]) -> EvalValue {
     if args.len() != 3 {
         return EvalValue::Null;

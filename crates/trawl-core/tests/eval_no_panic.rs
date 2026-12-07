@@ -40,7 +40,10 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "only the residue mod n is used"
+    )]
     fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
     }

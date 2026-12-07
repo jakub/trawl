@@ -174,7 +174,10 @@ fn embedded_severity_columns(parsed: Option<&trawl_core::ast::Query>) -> Vec<Str
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each output option of a query run arrives as its own parameter"
+)]
 fn emit_results(
     result: &mut QueryResult,
     format: OutputFormat,
@@ -1431,10 +1434,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "both table renderers share one fixture"
-    )]
     fn terminal_table_sanitizes_sender_text() {
         use trawl_engine::value::{Column, ColumnType};
 
@@ -1695,10 +1694,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the query, driver and status renderers share one fixture"
-    )]
     fn terminal_json_escapes_without_changing_values() {
         use serde_json::{Map, Value as Json, json};
         use trawl_core::sanitize::is_unsafe_display_char;

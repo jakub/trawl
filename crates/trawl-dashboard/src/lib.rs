@@ -133,7 +133,7 @@ fn render_body(snapshot: &DashboardSnapshot, frame: &mut Frame<'_>, area: Rect) 
     render_queries(snapshot, frame, row5_area);
 }
 
-#[allow(clippy::cast_precision_loss)] // gauge ratio — pool capacity is small
+#[expect(clippy::cast_precision_loss, reason = "the ratio only feeds a Gauge")]
 fn render_executor_pool(snapshot: &DashboardSnapshot, frame: &mut Frame<'_>, area: Rect) {
     let block = panel_block(" EXECUTOR POOL ");
 
@@ -172,7 +172,10 @@ fn render_executor_pool(snapshot: &DashboardSnapshot, frame: &mut Frame<'_>, are
     frame.render_widget(gauge, gauge_row);
 }
 
-#[allow(clippy::cast_precision_loss)] // percentage display — precision is irrelevant
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "both percentages are only printed with `{:.1}`"
+)]
 fn render_hot_buffer(snapshot: &DashboardSnapshot, frame: &mut Frame<'_>, area: Rect) {
     let block = panel_block(" HOT BUFFER ");
 
@@ -615,7 +618,10 @@ pub fn format_duration(d: Duration) -> String {
     }
 }
 
-#[allow(clippy::cast_precision_loss)] // display only
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "the quotient is only printed with `{:.1}`"
+)]
 pub fn format_duration_short(ms: u64) -> String {
     if ms >= 1000 {
         format!("{:.1}s", ms as f64 / 1000.0)
@@ -639,7 +645,10 @@ pub fn format_number(n: u64) -> String {
     result.chars().rev().collect()
 }
 
-#[allow(clippy::cast_precision_loss)] // display only — sub-byte precision is meaningless
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "each quotient is only printed with `{:.1}`"
+)]
 pub fn format_bytes(bytes: u64) -> String {
     const KB: u64 = 1024;
     const MB: u64 = 1024 * 1024;

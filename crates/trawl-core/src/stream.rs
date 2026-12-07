@@ -1694,7 +1694,10 @@ impl WelfordState {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "Welford's running mean divides by the count as f64"
+    )]
     fn update(&mut self, x: f64) {
         self.count += 1;
         let delta = x - self.mean;
@@ -1703,7 +1706,10 @@ impl WelfordState {
         self.m2 += delta * delta2;
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the sample variance divides m2 by count - 1 as f64"
+    )]
     fn stddev(&self) -> Option<f64> {
         if self.count < 2 {
             None
@@ -2023,7 +2029,10 @@ fn snapshot_stats(
     rows
 }
 
-#[allow(clippy::cast_possible_wrap)]
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "span_secs is a span in seconds, bounded by u64::MAX, not i64::MAX"
+)]
 fn snapshot_timechart(
     accumulators: &[CompiledAcc],
     group_by: &[String],
@@ -2059,7 +2068,10 @@ fn snapshot_timechart(
     rows
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "count only caps take(), so a smaller usize still bounds the rows listed"
+)]
 fn snapshot_frequency(
     counters: &HashMap<GroupKey, HashMap<Option<String>, u64>>,
     field: &str,
@@ -2101,7 +2113,10 @@ fn make_group_key(group_by: &[String], event: &Row) -> GroupKey {
 /// `extract kv`. The wire string is read by the same RFC 3339 parse
 /// ingest accepted it with, so a leap second such as
 /// `2016-12-31T23:59:60Z` buckets here too.
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_wrap)]
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "span_secs is a span in seconds, bounded by u64::MAX, not i64::MAX"
+)]
 fn event_time_bucket(event: &Row, span_secs: u64, ctx: &EvalContext) -> i64 {
     // The exact `_time` key, not `bind_event_key` as the rest of this
     // lane uses: ingest folds every name to lowercase and the pipeline
@@ -2122,7 +2137,10 @@ fn event_time_bucket(event: &Row, span_secs: u64, ctx: &EvalContext) -> i64 {
 ///
 /// Numbers only, never a numeric-looking string: widening it would make
 /// `sum(x)` start counting text the SQL lane does not.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "sum, avg, min and max accumulate f64 readings"
+)]
 fn extract_f64(event: &Row, field: &str) -> Option<f64> {
     event_value(event, field).and_then(|v| match v {
         EvalValue::Int(n) => Some(*n as f64),
@@ -2256,7 +2274,10 @@ fn feed_acc_f64_vec(acc: &CompiledAcc, values: &mut Vec<f64>, event: &Row, cappe
 /// A computed double is stored as one, non-finite included: nulling a
 /// value JSON cannot spell is a wire concern the wire door owns
 /// ([`row::to_json`]). An empty accumulator is NULL.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "avg divides the f64 sum by its count"
+)]
 fn snapshot_acc(state: &AccState) -> EvalValue {
     match state {
         AccState::Count(n) => row::count_value(*n),
@@ -2308,10 +2329,17 @@ fn snapshot_median(values: &[f64]) -> EvalValue {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
+    reason = "idx is clamped to sorted.len() - 1 after the cast"
+)]
+#[expect(
     clippy::cast_sign_loss,
-    clippy::cast_precision_loss
+    reason = "a negative product saturates to index 0"
+)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "sorted.len() - 1 scales an f64 percentile target"
 )]
 fn snapshot_percentile(values: &[f64], target: f64) -> EvalValue {
     if values.is_empty() {

@@ -8,6 +8,11 @@
 //! in `crates/trawl-cli/tests/mcp_investigation.rs`: this crate never
 //! depends on trawl-server.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+
 mod support;
 
 use rmcp::model::CallToolResult;
@@ -567,7 +572,6 @@ fn theirs_printed(result: &CallToolResult) -> Vec<u64> {
 }
 
 #[tokio::test]
-#[allow(clippy::too_many_lines)] // one session's writes, each step asserted in order
 async fn overwrites_print_unseen_activity_once() {
     let header = |seq: u64, status: InvestigationStatus| Investigation {
         status,

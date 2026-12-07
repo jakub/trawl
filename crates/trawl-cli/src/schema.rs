@@ -1000,7 +1000,10 @@ mod tests {
 }
 
 #[derive(Debug, Clone, Copy)]
-#[allow(clippy::struct_excessive_bools)] // four independent CLI switches
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four independent CLI switches"
+)]
 pub struct RepinFlags {
     /// The asserted numeral dialect, for a `SEVERITY` target only.
     pub dialect: Option<crate::cli::SeverityDialect>,

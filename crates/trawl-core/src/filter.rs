@@ -554,7 +554,10 @@ fn matches_time_filter_at(
         return false;
     };
 
-    #[allow(clippy::cast_possible_wrap)]
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "the parser bounds a duration by u64::MAX seconds, not i64::MAX"
+    )]
     let cutoff = now - chrono::Duration::seconds(tf.duration_secs as i64);
     event_time >= cutoff
 }
@@ -592,16 +595,23 @@ fn parse_epoch_i64(val: i64) -> Option<chrono::DateTime<chrono::Utc>> {
         chrono::DateTime::from_timestamp(val, 0)
     } else {
         let secs = val / 1000;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "(val % 1000).unsigned_abs() is below 1000"
+        )]
         let ns = ((val % 1000).unsigned_abs() as u32) * 1_000_000;
         chrono::DateTime::from_timestamp(secs, ns)
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss
+    reason = "saturates for |val| >= 2^63; nanos is below 1e9 otherwise"
+)]
+#[expect(clippy::cast_sign_loss, reason = "nanos takes .abs() before the cast")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "secs as f64 is subtracted from val to compute nanos"
 )]
 fn parse_epoch_f64(val: f64) -> Option<chrono::DateTime<chrono::Utc>> {
     let secs = val as i64;

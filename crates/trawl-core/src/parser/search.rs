@@ -1272,7 +1272,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn absolute_bounds_are_checked_and_spanned() {
         use crate::compare::literal_timestamp;
         use comment::{HINT_LAST_WITH_BOUND, HINT_UNREADABLE_BOUND};

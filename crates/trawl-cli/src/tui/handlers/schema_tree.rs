@@ -182,7 +182,10 @@ impl App {
         None
     }
 
-    #[allow(unused_assignments)]
+    #[expect(
+        unused_assignments,
+        reason = "the initial `last_service_idx = 0` is overwritten before any read"
+    )]
     fn find_parent_service_index(&self) -> Option<usize> {
         let schema = self.panel.schema.as_ref()?;
         let filter = schema.filter.to_lowercase();

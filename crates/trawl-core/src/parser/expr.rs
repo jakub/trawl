@@ -60,7 +60,10 @@ fn nested<'src, T: 'src>(
     })
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "builds every precedence level, from atom to and/or, inside one recursive closure"
+)]
 pub(crate) fn expr<'src>()
 -> impl Parser<'src, ParserInput<'src>, Spanned<Expr>, ParserExtra<'src>> + Clone {
     recursive(|expr| {

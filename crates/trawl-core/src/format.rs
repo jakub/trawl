@@ -1362,7 +1362,6 @@ mod tests {
             prop::collection::vec(agg(), 1..3)
         }
 
-        #[allow(clippy::too_many_lines)]
         fn stage() -> impl Strategy<Value = PipeStage> {
             let keyword = |words: Vec<&'static str>| prop::sample::select(words);
             prop_oneof![

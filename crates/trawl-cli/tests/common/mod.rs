@@ -11,7 +11,11 @@
 //! Every binary that declares this module is in the ADR-0021 `postgres`
 //! nextest group.
 
-#![allow(dead_code)] // each test binary uses a subset of these items
+#![allow(dead_code, reason = "each test binary uses a subset of these items")]
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
 
 pub mod mcp;
 pub mod tui;
@@ -103,7 +107,6 @@ impl Server {
         .await
     }
 
-    #[allow(clippy::too_many_lines)] // linear assembly: two databases, one config, one boot
     pub async fn start_with(options: Options) -> Self {
         let _ = rustls::crypto::ring::default_provider().install_default();
         let dir = tempfile::tempdir().expect("tempdir");
@@ -454,7 +457,10 @@ fn database_name(url: &str) -> String {
 /// The one pool constructor of every binary that declares this module
 /// (ADR-0021 ruling 3).
 async fn fixture_pool(dsn: &str, max_connections: u32) -> PgPool {
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "fixture_pool is the one pool constructor of every binary that declares this module (ADR-0021 ruling 3)"
+    )]
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(max_connections)
         .connect(dsn)

@@ -7,6 +7,13 @@
 //! This crate is the pure-logic heart of trawl. It has no I/O dependencies
 //! and no database coupling — it transforms DSL query strings into SQL
 //! strings with parameters. Everything here should be testable in isolation.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
 
 pub mod ast;
 

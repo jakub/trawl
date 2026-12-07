@@ -19,7 +19,10 @@ impl App {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "holds the spawned stream task's whole event loop inline"
+    )]
     pub(crate) fn start_live_stream(&mut self) {
         let query = self.active_tab().editor.text().trim().to_owned();
 

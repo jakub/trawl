@@ -188,7 +188,10 @@ impl<'q> Walk<'q> {
         fa == fb && aa == ab && self.exprs(xa, xb)
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per PipeStage variant, each comparing that stage's fields"
+    )]
     fn stage(&mut self, a: &'q PipeStage, b: &'q PipeStage) -> bool {
         match a {
             PipeStage::Stats(StatsStage {

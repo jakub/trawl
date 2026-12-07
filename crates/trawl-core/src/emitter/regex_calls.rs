@@ -136,7 +136,10 @@ fn fold(name: &str) -> String {
     name.to_lowercase()
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one character-scanning loop over the SQL text"
+)]
 fn tokenize(sql: &str) -> Vec<Tok> {
     let chars: Vec<char> = sql.chars().collect();
     let mut tokens = Vec::new();

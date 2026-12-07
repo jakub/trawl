@@ -969,15 +969,26 @@ fn parse_byte_size(s: &str) -> Result<u64, String> {
         let num: f64 = num_str
             .parse()
             .map_err(|_| format!("invalid number in byte size: {s:?}"))?;
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "multiplier is at most 1024^4, which f64 holds exactly"
+        )]
         let bytes = num * multiplier as f64;
-        // `u64::MAX as f64` rounds up to 2^64, so `<` keeps every accepted
-        // value inside `u64`; the cast would otherwise saturate silently.
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "`u64::MAX as f64` rounds up to 2^64, so `<` keeps every accepted value inside `u64`"
+        )]
         if !bytes.is_finite() || bytes >= u64::MAX as f64 {
             return Err(BYTE_SIZE_OVERFLOW.into());
         }
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the guard above leaves `bytes` finite and below 2^64"
+        )]
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "`num_str` holds only ASCII digits and '.', so `bytes` is non-negative"
+        )]
         Ok(bytes as u64)
     } else {
         let num: u64 = num_str.parse().map_err(|e: std::num::ParseIntError| {
