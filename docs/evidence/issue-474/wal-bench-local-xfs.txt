@@ -1,0 +1,31 @@
+commit:     e13b7488bc8cb7b5f5333525d4c8b3d2b55e063c
+directory:  /home/jakub/code/trawl/.flow-worktrees/trawl-issue-474-cp4/.flow-scratch/bench-dir
+filesystem: xfs
+kernel:     Linux 7.2.15-4-omarchy
+cpus:       16
+load1:      2.78 at start, waited 0s for quiet
+requests:   200 per writer per run, 5 unrecorded warm-up, 3 rounds with alternating mode order
+
+round=1 mode=serial services=1 files=820 requests=800 p50_ms=3.04 p90_ms=4.03 p99_ms=4.99 max_ms=7.25
+round=1 mode=batch services=1 files=820 requests=800 p50_ms=2.31 p90_ms=3.52 p99_ms=4.32 max_ms=4.92
+round=2 mode=batch services=1 files=820 requests=800 p50_ms=2.28 p90_ms=3.26 p99_ms=3.91 max_ms=4.73
+round=2 mode=serial services=1 files=820 requests=800 p50_ms=1.93 p90_ms=2.85 p99_ms=3.66 max_ms=4.05
+round=3 mode=serial services=1 files=820 requests=800 p50_ms=1.85 p90_ms=2.72 p99_ms=3.60 max_ms=4.18
+round=3 mode=batch services=1 files=820 requests=800 p50_ms=1.90 p90_ms=2.98 p99_ms=4.18 max_ms=5.34
+mode=serial services=1 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=2.13 p90_ms=3.52 p99_ms=4.59 max_ms=7.25
+mode=batch services=1 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=2.14 p90_ms=3.30 p99_ms=4.20 max_ms=5.34
+
+round=1 mode=serial services=12 files=9840 requests=800 p50_ms=42.56 p90_ms=46.27 p99_ms=514.32 max_ms=692.34
+round=1 mode=batch services=12 files=9840 requests=800 p50_ms=35.64 p90_ms=46.86 p99_ms=249.72 max_ms=298.29
+round=2 mode=batch services=12 files=9840 requests=800 p50_ms=38.52 p90_ms=45.44 p99_ms=55.44 max_ms=109.01
+round=2 mode=serial services=12 files=9840 requests=800 p50_ms=176.34 p90_ms=208.21 p99_ms=576.50 max_ms=758.41
+round=3 mode=serial services=12 files=9840 requests=800 p50_ms=180.87 p90_ms=209.40 p99_ms=647.85 max_ms=714.55
+round=3 mode=batch services=12 files=9840 requests=800 p50_ms=37.32 p90_ms=46.71 p99_ms=57.76 max_ms=70.03
+mode=serial services=12 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=164.91 p90_ms=203.11 p99_ms=613.67 max_ms=758.41
+mode=batch services=12 writers=4 events=100 rounds=3 warmup=5 requests=2400 p50_ms=37.38 p90_ms=46.46 p99_ms=207.24 max_ms=298.29
+
+1 service (identical code paths): batch p50 2.14 ms / serial p50 2.13 ms = 100.5% (valid between 67% and 150%)
+VALID
+12 services: batch p50 37.38 ms / serial p50 164.91 ms = 22.7% (limit 50%)
+PASS
+12 services: batch p99 207.24 ms vs serial p99 613.67 ms (information: batch no worse than serial = yes)
