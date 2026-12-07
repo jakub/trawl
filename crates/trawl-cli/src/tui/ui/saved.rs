@@ -7,7 +7,7 @@
 //! The Saved tab draws its list inline through `panels.rs` instead.
 #![allow(
     dead_code,
-    reason = "only the ui sink tests draw this overlay (ui/mod.rs); the Saved tab renders through panels.rs"
+    reason = "only tests draw this overlay; the Saved tab renders through panels.rs"
 )]
 
 use ratatui::Frame;

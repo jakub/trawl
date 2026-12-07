@@ -581,7 +581,7 @@ fn resample(data: &[u64], target_len: usize) -> Vec<u64> {
 
         #[expect(
             clippy::cast_possible_truncation,
-            reason = "src_pos lies in 0.0..=(src_len - 1) and min clamps it to the last index"
+            reason = "min clamps the truncated index to the last sample"
         )]
         #[expect(
             clippy::cast_sign_loss,
