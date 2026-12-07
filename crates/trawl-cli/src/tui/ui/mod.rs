@@ -87,7 +87,6 @@ fn render_query_layout(app: &mut App, frame: &mut Frame<'_>) {
 
     // Visible rows for scroll math: 2 borders plus the header row account for 3 of the 4
     // subtracted; the 4th is left spare, matching results::render_table.
-    #[allow(clippy::cast_possible_truncation)]
     let results_visible = results_area.height.saturating_sub(4) as usize;
     let search_adjust = usize::from(app.results_search.is_some());
     app.active_tab_mut().last_visible_rows = results_visible.saturating_sub(search_adjust).max(1);
@@ -105,9 +104,15 @@ fn render_query_layout(app: &mut App, frame: &mut Frame<'_>) {
         let scroll_row = tab.editor.scroll_row;
         // +2 for x: border (1) + horizontal padding (1)
         // +1 for y: border (1) only
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "ratatui cursor coordinates are u16 terminal cells"
+        )]
         let x = editor_area.x + vcol as u16 + 2;
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "ratatui cursor coordinates are u16 terminal cells"
+        )]
         let y = editor_area.y + vrow.saturating_sub(scroll_row) as u16 + 1;
         frame.set_cursor_position((x, y));
     }
@@ -1404,7 +1409,6 @@ mod tests {
         app
     }
 
-    #[allow(clippy::too_many_lines)]
     fn schema_cases() -> Vec<SinkCase> {
         let detail = Region::PanelRight(55);
         vec![
@@ -1619,7 +1623,6 @@ mod tests {
         ]
     }
 
-    #[allow(clippy::too_many_lines)]
     fn query_cases() -> Vec<SinkCase> {
         vec![
             SinkCase::new(
@@ -1934,7 +1937,6 @@ mod tests {
         app
     }
 
-    #[allow(clippy::too_many_lines)]
     fn palette_cases() -> Vec<SinkCase> {
         let popup = Region::Popup;
         let column_items = || {
@@ -2327,7 +2329,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn terminal_columns_keep_cell_alignment() {
         use crate::tui::palette::FilteredItem;
         use crate::tui::state::{Focus, SchemaBrowser, SimpleEditor};

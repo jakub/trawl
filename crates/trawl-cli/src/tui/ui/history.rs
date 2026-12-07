@@ -39,7 +39,6 @@ pub fn render_detail_pane(app: &App, frame: &mut Frame<'_>, area: Rect) {
             .add_modifier(Modifier::BOLD),
     )));
 
-    #[allow(clippy::cast_possible_truncation)]
     let sep_width = area.width.min(35) as usize;
     lines.push(Line::from(Span::styled(
         "\u{2500}".repeat(sep_width),

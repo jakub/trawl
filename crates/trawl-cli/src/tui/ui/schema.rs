@@ -157,7 +157,14 @@ fn render_common_header_detail(
     frame.render_widget(p, area);
 }
 
-#[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "draws the service summary, date range, common and unique field lists, and the daily-count chart"
+)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "event counts and indices become chart coordinates; f64 is exact for integers below 2^53"
+)]
 fn render_service_detail(
     schema: &SchemaBrowser,
     service_name: &str,
@@ -185,13 +192,30 @@ fn render_service_detail(
     let bytes_str = format_bytes(svc.total_bytes);
 
     let days = svc.daily_event_counts.len().max(1);
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the per-day rate is only shown, through format_count"
+    )]
     let daily_rate = svc.total_events as f64 / days as f64;
     let hourly_rate = daily_rate / 24.0;
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the rate is at most total_events, a u64"
+    )]
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "clamped with max(0.0) before the cast"
+    )]
     let daily_rate_u = daily_rate.max(0.0) as u64;
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the rate is at most total_events, a u64"
+    )]
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "clamped with max(0.0) before the cast"
+    )]
     let hourly_rate_u = hourly_rate.max(0.0) as u64;
 
     let mut lines = vec![
@@ -297,7 +321,10 @@ fn render_service_detail(
         let target = chart_width.saturating_mul(2).max(1);
         let display_data = resample(&data, target);
 
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "sample indices and counts become chart coordinates; f64 is exact for integers below 2^53"
+        )]
         let points: Vec<(f64, f64)> = display_data
             .iter()
             .enumerate()
@@ -460,7 +487,10 @@ fn format_non_null_pct(non_null: u64, total: u64) -> String {
     if non_null == 0 {
         return "0%".to_owned();
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "shown as a percentage rounded to one decimal place"
+    )]
     let pct = (non_null as f64 / total as f64) * 100.0;
     if pct < 0.1 {
         format!("< 0.1% ({})", format_count(non_null))
@@ -475,15 +505,24 @@ fn format_bytes(bytes: u64) -> String {
     const GB: u64 = 1024 * 1024 * 1024;
 
     if bytes >= GB {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "shown rounded to one decimal place"
+        )]
         let val = bytes as f64 / GB as f64;
         format!("{val:.1} GB")
     } else if bytes >= MB {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "shown rounded to one decimal place"
+        )]
         let val = bytes as f64 / MB as f64;
         format!("{val:.1} MB")
     } else if bytes >= KB {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "shown rounded to one decimal place"
+        )]
         let val = bytes as f64 / KB as f64;
         format!("{val:.1} KB")
     } else {
@@ -493,15 +532,24 @@ fn format_bytes(bytes: u64) -> String {
 
 fn format_count(count: u64) -> String {
     if count >= 1_000_000_000 {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "shown rounded to one decimal place"
+        )]
         let val = count as f64 / 1_000_000_000.0;
         format!("{val:.1}B")
     } else if count >= 1_000_000 {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "shown rounded to one decimal place"
+        )]
         let val = count as f64 / 1_000_000.0;
         format!("{val:.1}M")
     } else if count >= 1_000 {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "shown rounded to one decimal place"
+        )]
         let val = count as f64 / 1_000.0;
         format!("{val:.1}K")
     } else {
@@ -521,23 +569,43 @@ fn resample(data: &[u64], target_len: usize) -> Vec<u64> {
     let mut out = Vec::with_capacity(target_len);
 
     for i in 0..target_len {
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "indices into data and the output; f64 is exact for integers below 2^53"
+        )]
         let src_pos = if target_len == 1 {
             0.0
         } else {
             (i as f64) * ((src_len - 1) as f64) / ((target_len - 1) as f64)
         };
 
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "src_pos lies in 0.0..=(src_len - 1) and min clamps it to the last index"
+        )]
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "src_pos is a ratio of usize values, so never negative"
+        )]
         let lo = (src_pos as usize).min(src_len - 1);
         let hi = (lo + 1).min(src_len - 1);
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "lo is an index into data; f64 is exact for integers below 2^53"
+        )]
         let frac = src_pos - lo as f64;
 
-        #[allow(
+        #[expect(
             clippy::cast_precision_loss,
+            reason = "the interpolated value is rounded to a whole count for the chart"
+        )]
+        #[expect(
             clippy::cast_possible_truncation,
-            clippy::cast_sign_loss
+            reason = "the blend lies between data[lo] and data[hi], both u64"
+        )]
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "a blend of two u64 samples is never negative"
         )]
         let val = (data[lo] as f64 * (1.0 - frac) + data[hi] as f64 * frac).round() as u64;
         out.push(val);

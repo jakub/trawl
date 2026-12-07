@@ -70,7 +70,10 @@ pub fn render(app: &App, frame: &mut Frame<'_>) {
     ]);
     frame.render_widget(Paragraph::new(input_line), chunks[0]);
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "ratatui cursor coordinates are u16; the next statement clamps x to the input row"
+    )]
     let cursor_x = chunks[0].x + 2 + cursor as u16;
     frame.set_cursor_position((
         cursor_x.min(chunks[0].right().saturating_sub(1)),
