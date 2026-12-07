@@ -1,6 +1,6 @@
 
 ===== $ git rev-parse HEAD
-f85a7e7979a8b0292dd7d08bff7acea169c0f096
+51a95fc523cbdd79c164cf2bed6335a33e9cb872
 exit status: 0
 
 ===== $ git status --porcelain
@@ -17,53 +17,51 @@ exit status: 0
 ===== $ L=(-D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason); P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url); cargo clippy "${P[@]}" --no-deps --all-targets --no-default-features -- "${L[@]}"
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-api)
-    Checking fleet-auth v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-auth)
-    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-ui)
-   Compiling trawl-web v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web)
-    Checking trawl-config v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-config)
-   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-core)
-    Checking fleet-admin v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-admin)
-    Checking fleet-dev v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-dev)
-    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-search-url)
-    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web-ui)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.77s
+    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-api)
+    Checking fleet-auth v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-auth)
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-ui)
+   Compiling trawl-web v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-web)
+    Checking trawl-config v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-config)
+   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-core)
+    Checking fleet-admin v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-admin)
+    Checking fleet-dev v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-dev)
+    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-search-url)
+    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-web-ui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.80s
 exit status: 0
 
 ===== $ L=(-D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason); P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url); cargo clippy "${P[@]}" --no-deps --all-targets -- "${L[@]}"
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-core)
-    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-search-url)
-    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web-ui)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.15s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s
 exit status: 0
 
 ===== $ L=(-D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason); P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url); cargo clippy "${P[@]}" --no-deps --lib --bins --no-default-features -- "${L[@]}"
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Checking fleet-auth v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-auth)
-    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-api)
-    Checking trawl-config v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-config)
-    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-ui)
-    Checking trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-core)
-    Checking fleet-dev v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-dev)
-    Checking fleet-admin v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-admin)
-    Checking trawl-web v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web)
-    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-search-url)
-    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web-ui)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.79s
+    Checking fleet-auth v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-auth)
+    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-api)
+   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-core)
+    Checking trawl-config v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-config)
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-ui)
+    Checking fleet-dev v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-dev)
+    Checking fleet-admin v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-admin)
+    Checking trawl-web v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-web)
+    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-search-url)
+    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-web-ui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.48s
 exit status: 0
 
 ===== $ L=(-D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason); P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url); cargo clippy -p trawl-web-ui --no-deps --target wasm32-unknown-unknown -- "${L[@]}"
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-core)
-    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-api)
-    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-ui)
-    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-search-url)
-    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web-ui)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 18.09s
+   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-core)
+    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-api)
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-ui)
+    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-search-url)
+    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-web-ui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.74s
+    Blocking waiting for file lock on package cache
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 2`
 exit status: 0
@@ -71,15 +69,15 @@ exit status: 0
 ===== $ L=(-D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason); P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url); cargo clippy -p trawl-search-url --no-deps --target wasm32-unknown-unknown -- "${L[@]}"
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-core)
-    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-search-url)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.07s
+    Checking trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-core)
+    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-search-url)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.32s
 exit status: 0
 
 ===== $ L=(-D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason); P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url); cargo clippy -p fleet-ui --no-deps --target wasm32-unknown-unknown -- "${L[@]}"
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-ui)
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-ui)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.95s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 2`
@@ -88,8 +86,8 @@ exit status: 0
 ===== $ L=(-D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason); P=(-p trawl-web-ui -p fleet-ui -p fleet-dev -p fleet-auth -p fleet-admin -p trawl-web -p trawl-search-url); cargo clippy -p fleet-ui --no-deps --target wasm32-unknown-unknown --features atmosphere -- "${L[@]}"
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-ui)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.27s
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-ui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.81s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 2`
 exit status: 0
@@ -126,31 +124,31 @@ exit status: 0
 
 ===== $ RUSTUP_TOOLCHAIN=1.94.0 RUSTFLAGS="-D warnings" CARGO_TARGET_DIR=~/code/trawl/target-msrv cargo check --workspace --no-default-features
 warning: unused config key `resolver.incompatible-publish-age` in `~/.cargo/config.toml`
-   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-core)
-    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-api)
-    Checking fleet-auth v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-auth)
-    Checking trawl-config v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-config)
-    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-ui)
-   Compiling trawl-web v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web)
-    Checking trawl-crashdump v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-crashdump)
-    Checking fleet-dev v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-dev)
-    Checking fleet-admin v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-admin)
-    Checking trawl-engine v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-engine)
-    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-search-url)
-    Checking trawl-dashboard v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-dashboard)
-    Checking xtask v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/xtask)
-    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-web-ui)
-    Checking trawl-client v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-client)
-    Checking trawl-server v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-server)
-    Checking trawl-mcp v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-mcp)
-    Checking trawl-cli v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/trawl-cli)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.29s
+   Compiling trawl-core v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-core)
+    Checking trawl-api v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-api)
+    Checking fleet-auth v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-auth)
+    Checking trawl-config v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-config)
+    Checking fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-ui)
+   Compiling trawl-web v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-web)
+    Checking trawl-crashdump v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-crashdump)
+    Checking fleet-admin v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-admin)
+    Checking fleet-dev v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-dev)
+    Checking trawl-engine v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-engine)
+    Checking trawl-dashboard v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-dashboard)
+    Checking trawl-search-url v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-search-url)
+    Checking xtask v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/xtask)
+    Checking trawl-web-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-web-ui)
+    Checking trawl-client v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-client)
+    Checking trawl-server v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-server)
+    Checking trawl-mcp v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-mcp)
+    Checking trawl-cli v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/trawl-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.97s
 exit status: 0
 
 ===== $ cargo test -p fleet-ui --test component_class_contract
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-   Compiling fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-f85a7e7979a8/crates/fleet-ui)
+   Compiling fleet-ui v0.9.5 (~/code/trawl/.flow-worktrees/evidence-469-51a95fc523cb/crates/fleet-ui)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
      Running tests/component_class_contract.rs (~/code/trawl/target/debug/deps/component_class_contract-3a494ab20779d825)
 
@@ -158,42 +156,42 @@ running 42 tests
 test a_toast_link_is_a_native_anchor_its_css_styles ... ok
 test badge_emits_the_bdg_class_and_not_the_rail_chip_class ... ok
 test atmosphere_disposes_its_shader_mount_on_cleanup ... ok
-test actions_menu_emits_its_hooks_and_registers_with_the_overlay_stack ... ok
 test atmosphere_emits_its_hook_and_is_hidden_from_the_accessibility_tree ... ok
+test actions_menu_emits_its_hooks_and_registers_with_the_overlay_stack ... ok
 test confirm_reason_emits_field_and_reason_input ... ok
 test copy_button_reports_through_the_shared_toast_bus ... ok
 test drawer_and_tabs_meta_is_reactive ... ok
 test drawer_emits_the_sd_shell_hooks_its_css_styles ... ok
-test error_banner_emits_error_class_with_alert_role ... ok
-test drawer_is_an_honest_non_modal_dialog ... ok
-test kbd_emits_both_chip_treatments ... ok
 test command_palette_trigger_is_a_live_native_button ... ok
-test load_more_emits_its_hooks_and_the_canonical_busy_label ... ok
+test drawer_is_an_honest_non_modal_dialog ... ok
+test error_banner_emits_error_class_with_alert_role ... ok
 test icon_ships_the_slice_d_glyphs_and_the_crate_doc_is_honest ... ok
+test kbd_emits_both_chip_treatments ... ok
+test load_more_emits_its_hooks_and_the_canonical_busy_label ... ok
 test loaded_emits_the_tri_state_hint_hooks ... ok
 test login_associates_its_error_with_the_input ... ok
 test markup_only_hides_prose_and_keeps_markup ... ok
+test drawer_names_its_dialog_from_a_required_label ... ok
+test modal_family_traps_focus_and_keeps_aria_modal ... ok
 test modal_shell_emits_the_hooks_its_css_styles ... ok
 test pager_emits_the_results_footer_family ... ok
-test modal_family_traps_focus_and_keeps_aria_modal ... ok
 test range_scrim_scan_counts_paired_tags_and_duplicate_dismissers ... ok
 test search_input_emits_the_inp_wrap_hook ... ok
-test drawer_names_its_dialog_from_a_required_label ... ok
 test sparkline_emits_the_spark_class ... ok
-test segmented_emits_one_strip_family_with_a_single_active_treatment ... ok
 test status_dot_emits_the_status_dot_class ... ok
+test segmented_emits_one_strip_family_with_a_single_active_treatment ... ok
 test tabs_emits_both_strip_families_with_distinct_active_idioms ... ok
 test toggle_emits_the_switch_hooks ... ok
-test when_renders_both_modes_off_the_shared_clock ... ok
 test sidebar_emits_an_unconditional_group_wrapper_and_names_labelled_groups ... ok
+test when_renders_both_modes_off_the_shared_clock ... ok
 test range_scrim_is_exactly_one_mousedown_dismisser ... ok
 test tabs_render_a_named_tablist ... ok
-test command_palette_dialog_uses_trap_combobox_and_real_router_options ... ok
 test shell_mounts_the_nav_overlay_as_a_capture_layer ... ok
-test command_palette_class_hooks_have_viewport_and_control_styles ... ok
 test theme_group_emits_its_labels_and_radio_contract ... ok
-test topbar_menu_is_native_and_registers_with_the_stack ... ok
+test command_palette_dialog_uses_trap_combobox_and_real_router_options ... ok
+test command_palette_class_hooks_have_viewport_and_control_styles ... ok
 test command_palette_shell_gates_chords_and_retains_anchors_through_dispatch ... ok
+test topbar_menu_is_native_and_registers_with_the_stack ... ok
 test the_menu_contract_is_shared_and_walks_by_index ... ok
 test range_control_owns_its_markup_and_styles ... ok
 test modal_close_toast_dismiss_and_bare_copy_are_native_buttons ... ok
