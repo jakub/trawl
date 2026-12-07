@@ -319,6 +319,11 @@ pub struct TrawlDuration {
 }
 
 impl TrawlDuration {
+    /// The longest duration the parser accepts: 100,000 Gregorian years.
+    /// `now` minus this stays inside both chrono's and `DuckDB`'s timestamp
+    /// range, and every unit's `DuckDB` interval field holds it.
+    pub const MAX_SECONDS: u64 = 100_000 * 31_556_952;
+
     /// Seconds-per-unit multiplier for this duration's time unit.
     #[must_use]
     pub const fn unit_multiplier(&self) -> u64 {
@@ -333,8 +338,7 @@ impl TrawlDuration {
 
     /// Convert to total seconds for comparison and heuristic purposes.
     ///
-    /// Safe from overflow: the parser rejects durations whose
-    /// `quantity * unit_multiplier()` would exceed `u64::MAX`.
+    /// At most [`MAX_SECONDS`](Self::MAX_SECONDS) for a parsed duration.
     #[must_use]
     pub fn to_seconds(&self) -> u64 {
         self.quantity * self.unit_multiplier()

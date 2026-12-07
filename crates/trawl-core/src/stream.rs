@@ -2031,7 +2031,7 @@ fn snapshot_stats(
 
 #[expect(
     clippy::cast_possible_wrap,
-    reason = "span_secs is a span in seconds, bounded by u64::MAX, not i64::MAX"
+    reason = "the parser caps a span at TrawlDuration::MAX_SECONDS, below i64::MAX"
 )]
 fn snapshot_timechart(
     accumulators: &[CompiledAcc],
@@ -2115,7 +2115,7 @@ fn make_group_key(group_by: &[String], event: &Row) -> GroupKey {
 /// `2016-12-31T23:59:60Z` buckets here too.
 #[expect(
     clippy::cast_possible_wrap,
-    reason = "span_secs is a span in seconds, bounded by u64::MAX, not i64::MAX"
+    reason = "the parser caps a span at TrawlDuration::MAX_SECONDS, below i64::MAX"
 )]
 fn event_time_bucket(event: &Row, span_secs: u64, ctx: &EvalContext) -> i64 {
     // The exact `_time` key, not `bind_event_key` as the rest of this

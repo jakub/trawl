@@ -556,7 +556,7 @@ fn matches_time_filter_at(
 
     #[expect(
         clippy::cast_possible_wrap,
-        reason = "the parser bounds a duration by u64::MAX seconds, not i64::MAX"
+        reason = "the parser caps a duration at TrawlDuration::MAX_SECONDS, below i64::MAX"
     )]
     let cutoff = now - chrono::Duration::seconds(tf.duration_secs as i64);
     event_time >= cutoff
@@ -1494,6 +1494,12 @@ mod tests {
         event.insert("message".into(), Value::String("test".into()));
         let json = serde_json::to_string(&event).unwrap();
         assert!(!matches_event("last=1h", &json));
+    }
+
+    #[test]
+    fn the_longest_time_filter_reaches_back_past_1970() {
+        let dsl = format!("last={}s", crate::ast::TrawlDuration::MAX_SECONDS);
+        assert!(matches_event(&dsl, r#"{"_time":"1900-01-01T00:00:00Z"}"#));
     }
 
     #[test]

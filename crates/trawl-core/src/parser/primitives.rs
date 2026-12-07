@@ -259,17 +259,17 @@ pub(crate) fn duration<'src>()
             if quantity == 0 {
                 return Err(Rich::custom(span, "duration must be greater than zero"));
             }
-            let multiplier = match unit {
-                TimeUnit::Seconds => 1,
-                TimeUnit::Minutes => 60,
-                TimeUnit::Hours => 3600,
-                TimeUnit::Days => 86_400,
-                TimeUnit::Weeks => 604_800,
-            };
-            if quantity.checked_mul(multiplier).is_none() {
-                return Err(Rich::custom(span, "duration too large"));
+            let duration = TrawlDuration { quantity, unit };
+            if quantity
+                .checked_mul(duration.unit_multiplier())
+                .is_none_or(|secs| secs > TrawlDuration::MAX_SECONDS)
+            {
+                return Err(Rich::custom(
+                    span,
+                    "duration too large: the limit is 100000 years",
+                ));
             }
-            Ok(TrawlDuration { quantity, unit })
+            Ok(duration)
         })
         .labelled("duration")
 }
@@ -882,6 +882,21 @@ mod tests {
                 .into_result()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn a_duration_past_100000_years_is_rejected() {
+        let max = TrawlDuration::MAX_SECONDS;
+        let at_limit = format!("{max}s");
+        let parsed = duration().parse(&at_limit).into_result().unwrap();
+        assert_eq!(parsed.to_seconds(), max);
+        for past in [
+            format!("{}s", max + 1),
+            "100000000d".to_owned(),
+            "18446744073709551615s".to_owned(),
+        ] {
+            assert!(duration().parse(&past).into_result().is_err(), "{past}");
+        }
     }
 
     #[test]
