@@ -107,7 +107,7 @@ impl App {
 
             #[expect(
                 clippy::cast_possible_truncation,
-                reason = "a tab label is a fixed name plus a shortcut and a status glyph"
+                reason = "a tab label is a fixed name with an optional shortcut and status glyph"
             )]
             let span_width = unicode_display_width(&label_text) as u16;
 
