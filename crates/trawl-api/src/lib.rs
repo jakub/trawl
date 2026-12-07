@@ -3,6 +3,13 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! Shared wire types for the trawl HTTP API.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
 
 use std::collections::HashMap;
 use std::fmt;

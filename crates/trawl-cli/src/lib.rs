@@ -4,6 +4,13 @@
 
 //! The command implementations live here so integration tests can drive
 //! them directly against a real server instead of shelling out.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
