@@ -49,10 +49,11 @@ Because `\s` is not a valid string escape, `* | where m matches "^\s+at "` fails
 
 Query advice is a non-blocking diagnostic on a syntactically valid query. `trawl-core` computes advice from query text alone to flag constructs that likely ask a different question than intended and suggest the alternative form. Advice never invalidates a query, prevents execution, or changes results or exit codes. When a query has parse errors, only the errors are shown.
 
-Two search-stage patterns trigger advice:
+Three search-stage patterns trigger advice:
 
 - A negated bare term shaped like a field filter, such as `-service=coredns`. This is a text search rather than a field filter. See [Text search](#text-search).
 - A field name followed by `in`, `not in`, or `NOT in` and a parenthesized group, such as `event_type in (a, b)`. The search stage has no `in (…)` operator. See [Field filters](#field-filters).
+- A bare `last=` followed by digits and a time unit that is not a valid duration, such as `last=0s` or `last=100000000d`. It filters a field named `last` instead of setting a time window. Write `` `last`=… `` to filter that field without the note. See [Time filters](#time-filters).
 
 Each note identifies the field and elides the value as `…`. A query receives at most 8 advice notes in source order, and each interface reports how many additional notes were omitted:
 
@@ -519,7 +520,7 @@ Time keywords parse before field filters and apply globally to the entire search
 - **Validation.** Every `earliest=` and `latest=` clause is validated even if overridden by a later clause. Invalid or out-of-range bounds (years > 9999, such as `earliest="yesterday"` or `latest="10000-01-01"`) fail with `cannot read this time bound as a timestamp`.
 - **Mutual exclusion.** Combining `last=` with `earliest=` or `latest=` fails with `cannot combine 'last=' with 'earliest='/'latest='` and hint `use last= alone, or earliest= and latest= without it` (pointing to the second clause, such as `earliest="2026-03-14"` in `last=1h earliest="2026-03-14"`).
 - **Duplicates.** When a keyword repeats, the last occurrence wins.
-- **Duration range.** Durations must be > 0 and <= 100,000 years. Outside this range, `last=0s` and `last=100000000d` parse as field filters on `last`, while `span=0s` in `timechart` fails to parse.
+- **Duration range.** Durations must be > 0 and <= 100,000 years. Outside this range, `last=0s` and `last=100000000d` parse as field filters on `last` and get [query advice](#query-advice), while `span=0s` in `timechart` fails to parse.
 - **Half-open tiling.** `[earliest, latest)` includes `earliest` and excludes `latest` (`2026-03-14T03:00:00Z` matches `earliest="2026-03-14T03:00:00Z"` and not `latest="2026-03-14T03:00:00Z"`), so consecutive windows tile without gaps or duplicates.
 
 ### Scheduled windows

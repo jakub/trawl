@@ -11,7 +11,9 @@
 
 use std::ops::Range;
 
-use crate::ast::{Query, SearchToken, Spanned, TextSearch, TimeClause};
+use crate::ast::{
+    FieldFilter, FilterOp, FilterValue, Query, Scalar, SearchToken, Spanned, TextSearch, TimeClause,
+};
 use crate::parser::suggest::{backtick_dsl_field, is_bare_field_name, quote_dsl_field};
 
 /// The most findings one call returns. Findings past it are counted in
@@ -25,6 +27,9 @@ pub enum AdviceKind {
     /// A field-shaped word, then `in`, `not in` or `NOT in`, then a
     /// bracketed group, in one search-stage AND sequence.
     SearchStageIn,
+    /// A bare `last=` whose value is shaped like a duration the parser
+    /// refused, so it reads as a field filter: `last=0s`.
+    LastNotADuration,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +48,12 @@ pub struct AdviceReport {
     pub findings: Vec<Advice>,
     pub omitted: usize,
 }
+
+const MSG_LAST_NOT_A_DURATION: &str = "last=… is not a time window: a duration must be more \
+     than zero and at most 100,000 years, so this filters a field named last";
+
+const HINT_LAST_NOT_A_DURATION: &str = "for a time window, write a duration such as last=1h; to \
+     filter a field named last and silence this, write `last`=…";
 
 const MSG_SEARCH_STAGE_IN: &str = "in the search stage, in (…) is not a list test: the words \
      before the brackets are text searches, and the brackets hold a search group";
@@ -98,6 +109,11 @@ pub fn advise(query: &Query) -> AdviceReport {
                         });
                     }
                 }
+                SearchToken::FieldFilter(filter) if last_not_a_duration(filter, &token.span) => {
+                    report.push(Pending::Last {
+                        span: token.span.clone(),
+                    });
+                }
                 SearchToken::Not(inner) => work.push(Work::Token(inner)),
                 SearchToken::Group(branches) => {
                     work.extend(branches.iter().rev().map(|tokens| Work::Seq(tokens, 0)));
@@ -130,6 +146,9 @@ enum Pending<'a> {
         name: &'a str,
         negated: bool,
     },
+    Last {
+        span: Range<usize>,
+    },
 }
 
 impl AdviceReport {
@@ -153,6 +172,12 @@ impl Pending<'_> {
                      message or _raw contain that text"
                 ),
                 hint: negated_hint(name, op),
+            },
+            Self::Last { span } => Advice {
+                kind: AdviceKind::LastNotADuration,
+                span,
+                message: MSG_LAST_NOT_A_DURATION.to_owned(),
+                hint: HINT_LAST_NOT_A_DURATION.to_owned(),
             },
             Self::In {
                 span,
@@ -182,6 +207,24 @@ impl Pending<'_> {
             }
         }
     }
+}
+
+/// `last=` followed by digits and a time unit, spelled bare: the parser
+/// read it as a field filter only because the duration was out of range.
+/// The span is exactly `last=` plus the value, which rules out a
+/// backticked name or a quoted value, the spellings that silence this.
+fn last_not_a_duration(filter: &FieldFilter, span: &Range<usize>) -> bool {
+    let (FilterOp::Eq, FilterValue::Single(Scalar::Exact(value))) = (&filter.op, &filter.value)
+    else {
+        return false;
+    };
+    let Some(digits) = value.strip_suffix(['s', 'm', 'h', 'd', 'w']) else {
+        return false;
+    };
+    filter.field == "last"
+        && !digits.is_empty()
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && span.len() == "last=".len() + value.len()
 }
 
 /// The quoted silencing form keeps the name as written: there it is text,

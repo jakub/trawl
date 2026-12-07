@@ -1,6 +1,6 @@
 # Advice on a valid query is a local mark that never gates
 
-status: accepted (2026-11-14) — prep ruling record for the DSL footgun hints (0.9.5 RC survey, bug 3); amended (2026-11-23): rulings moved from code comments, see the Amendment
+status: accepted (2026-11-14) — prep ruling record for the DSL footgun hints (0.9.5 RC survey, bug 3); amended (2026-11-23): rulings moved from code comments, see the Amendment; amended (2026-12-07): a third shape, a bare `last=` with a refused duration, see the Amendment
 
 The 0.9.5 RC survey on the homelab found three query texts that misled
 the person who wrote them. Each one behaves as the DSL reference says:
@@ -143,3 +143,9 @@ change.
 A comment audit on 2026-11-23 removed these rulings from the code, where they were the only record. They were already in force. None is a new decision.
 
 - **When the TUI advice region has fewer rows than the advice needs, it shows whole findings in source order and gives its last row to a note that counts every finding it left out.** The count includes the findings past the core's cap. A finding taller than the rows left is left out whole, even when it is the first one, and the note says that a taller terminal shows it. The note is clipped to the terminal width, so a very narrow terminal can cut off its count. A row budget or width of zero shows no region. The region never shows part of a finding, so it never points at text the author cannot reach (`advice_rows` in `crates/trawl-cli/src/tui/ui/editor.rs`).
+
+## Amendment (2026-12-07): a bare `last=` with a refused duration
+
+`last=` sets the time window only when a valid duration follows: more than zero and at most 100,000 years. Any other value makes the token a field filter on a field named `last`, which matches nothing on most installations. That rule stays. jakub ruled that the query keeps its meaning and gets advice instead of a parse error.
+
+**The third shape.** A field filter whose field is `last`, whose operator is `=`, and whose single unquoted value is one or more ASCII digits followed by one of `s`, `m`, `h`, `d` or `w`, spelled exactly `last=` and the value. This fires anywhere in the search stage, including under `NOT` and inside a group. The copy names the valid range, interpolates no value, and offers `` `last`=… `` as the field-filter spelling that silences it. A backticked name or a quoted value is a different spelling of the same tree, so the walk tells them apart by the token's span: only the bare spelling is exactly `last=` plus the value.

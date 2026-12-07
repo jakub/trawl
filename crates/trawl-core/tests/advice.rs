@@ -555,3 +555,45 @@ fn advice_walks_deep_trees_on_the_heap() {
         assert_eq!(report.omitted, 0);
     });
 }
+
+const LAST_MESSAGE: &str = "last=… is not a time window: a duration must be more than zero and \
+     at most 100,000 years, so this filters a field named last";
+const LAST_HINT: &str = "for a time window, write a duration such as last=1h; to filter a field \
+     named last and silence this, write `last`=…";
+
+#[test]
+fn a_last_filter_shaped_like_a_refused_duration_is_advised() {
+    for (text, span) in [
+        ("last=0s", 0..7),
+        ("error last=100000000d", 6..21),
+        ("last=99999999999999999999w", 0..26),
+        ("NOT last=0h", 4..11),
+        ("(a OR last=0m)", 6..13),
+    ] {
+        let finding = only(text);
+        assert_eq!(finding.kind, AdviceKind::LastNotADuration, "{text:?}");
+        assert_eq!(finding.span, span, "{text:?}");
+        assert_eq!(finding.message, LAST_MESSAGE, "{text:?}");
+        assert_eq!(finding.hint, LAST_HINT, "{text:?}");
+    }
+}
+
+#[test]
+fn a_last_filter_that_is_not_a_refused_duration_is_not_advised() {
+    for text in [
+        "last=1h",
+        "last=5",
+        "last=s",
+        "last=1y",
+        "last=1h5m",
+        "`last`=0s",
+        "last=\"0s\"",
+        "last!=0s",
+        "last=0s,1s",
+        "lasting=0s",
+        "LAST=0s",
+    ] {
+        let report = advice(text);
+        assert!(report.findings.is_empty(), "{text:?}: {report:?}");
+    }
+}
