@@ -1,0 +1,158 @@
+Issue #470 classification run (ADR-0071, slice 3 of 3)
+
+Base: f5a9d408. Work commit: every outer #[allow(..)] and inner #![allow(..)] in
+the slice crates became expect(..), with a unique unknown lint trawl_probe_<N>
+added to each attribute so that rustc's `unknown lint` warning shows which
+compilation units compile it. The edit changed no line count, so every
+file:line below is the ORIGINAL line at f5a9d408. For a multi-line attribute
+the line is that of the lint name inside it. Skipped: xtask/src/pg_admission.rs
+(`#[allow` inside a string literal). The work commit is reverted on this branch.
+
+P=(-p trawl-cli -p trawl-core -p trawl-api -p trawl-dashboard -p trawl-client -p trawl-config -p trawl-mcp -p xtask)
+Each command ran with CARGO_TARGET_DIR=<shared target>, without -D warnings,
+and again with --message-format=json -j1 to attribute each warning to its unit.
+leg4 exits 101: trawl-core tests filter_parity and eval_no_panic do not
+type-check on 1.94.0 (E0308/E0277 on `rng.pick(..)` slice inference), the same
+at f5a9d408; neither file holds a rustc-lint suppression. leg4/leg5 only
+measure rustc lints (dead_code, unused_*); rustc skips clippy expectations.
+
+Format: file:line  lint  [units where the expectation is unfulfilled]
+An entry absent from a leg's list fired in every unit of that leg that compiles it.
+
+== leg1: cargo clippy "${P[@]}" --no-deps --all-targets --no-default-features
+crates/trawl-api/src/zone.rs:210  clippy::cast_sign_loss  [trawl-api:lib:trawl_api, trawl-api:lib:trawl_api:test]
+crates/trawl-api/src/zone.rs:252  clippy::cast_sign_loss  [trawl-api:lib:trawl_api, trawl-api:lib:trawl_api:test]
+crates/trawl-cli/src/lib.rs:815  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:192  clippy::cast_possible_wrap  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:316  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:499  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:1667  dead_code  [trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:1672  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/editor.rs:21  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/history.rs:42  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/mod.rs:90  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:206  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:258  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:275  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:449  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:571  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:602  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:653  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:676  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:731  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:907  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:930  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:964  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:986  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/results.rs:608  clippy::too_many_arguments  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/results.rs:1134  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/saved.rs:8  dead_code  [trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/saved.rs:8  unused_imports  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-client/src/client.rs:1427  clippy::needless_pass_by_value  [trawl-client:lib:trawl_client, trawl-client:lib:trawl_client:test]
+crates/trawl-client/src/client.rs:1807  clippy::needless_pass_by_value  [trawl-client:lib:trawl_client, trawl-client:lib:trawl_client:test]
+crates/trawl-core/src/complexity.rs:353  clippy::match_same_arms  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/eval.rs:1059  clippy::float_cmp  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/eval.rs:1301  clippy::cast_possible_truncation  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/filter.rs:595  clippy::cast_sign_loss  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/parser/mod.rs:1964  clippy::too_many_lines  [trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/row.rs:156  clippy::cast_sign_loss  [trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/stream.rs:2104  clippy::cast_precision_loss  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/tests/filter_parity.rs:304  clippy::cast_possible_truncation  [trawl-core:test:filter_parity:test]
+crates/trawl-core/tests/pin_stage_parity.rs:298  clippy::type_complexity  [trawl-core:test:pin_stage_parity:test]
+crates/trawl-mcp/tests/support/mod.rs:10  clippy::missing_panics_doc  [trawl-mcp:lib:trawl_mcp:test, trawl-mcp:test:attached:test, trawl-mcp:test:correlation:test, trawl-mcp:test:hints:test, trawl-mcp:test:investigation:test, trawl-mcp:test:tools:test]
+(40 entries)
+
+== leg2: cargo clippy "${P[@]}" --no-deps --all-targets
+crates/trawl-api/src/zone.rs:210  clippy::cast_sign_loss  [trawl-api:lib:trawl_api, trawl-api:lib:trawl_api:test]
+crates/trawl-api/src/zone.rs:252  clippy::cast_sign_loss  [trawl-api:lib:trawl_api, trawl-api:lib:trawl_api:test]
+crates/trawl-cli/src/lib.rs:815  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:192  clippy::cast_possible_wrap  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:316  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:499  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:1667  dead_code  [trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:1672  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/editor.rs:21  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/history.rs:42  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/mod.rs:90  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:206  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:258  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:275  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:449  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:571  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:602  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:653  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:676  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:731  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:907  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:930  clippy::too_many_lines  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:964  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/panels.rs:986  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/results.rs:608  clippy::too_many_arguments  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/results.rs:1134  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/saved.rs:8  dead_code  [trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/saved.rs:8  unused_imports  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-client/src/client.rs:1427  clippy::needless_pass_by_value  [trawl-client:lib:trawl_client, trawl-client:lib:trawl_client:test]
+crates/trawl-client/src/client.rs:1807  clippy::needless_pass_by_value  [trawl-client:lib:trawl_client, trawl-client:lib:trawl_client:test]
+crates/trawl-core/src/complexity.rs:353  clippy::match_same_arms  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/eval.rs:1059  clippy::float_cmp  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/eval.rs:1301  clippy::cast_possible_truncation  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/filter.rs:595  clippy::cast_sign_loss  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/parser/mod.rs:1964  clippy::too_many_lines  [trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/row.rs:156  clippy::cast_sign_loss  [trawl-core:lib:trawl_core:test]
+crates/trawl-core/src/stream.rs:2104  clippy::cast_precision_loss  [trawl-core:lib:trawl_core, trawl-core:lib:trawl_core:test]
+crates/trawl-core/tests/filter_parity.rs:304  clippy::cast_possible_truncation  [trawl-core:test:filter_parity:test]
+crates/trawl-core/tests/pin_stage_parity.rs:298  clippy::type_complexity  [trawl-core:test:pin_stage_parity:test]
+crates/trawl-mcp/tests/support/mod.rs:10  clippy::missing_panics_doc  [trawl-mcp:lib:trawl_mcp:test, trawl-mcp:test:attached:test, trawl-mcp:test:correlation:test, trawl-mcp:test:hints:test, trawl-mcp:test:investigation:test, trawl-mcp:test:tools:test]
+(40 entries)
+
+== leg3: cargo clippy "${P[@]}" --no-deps --lib --bins --no-default-features --features trawl-cli/clipboard
+crates/trawl-api/src/zone.rs:210  clippy::cast_sign_loss  [trawl-api:lib:trawl_api]
+crates/trawl-api/src/zone.rs:252  clippy::cast_sign_loss  [trawl-api:lib:trawl_api]
+crates/trawl-cli/src/lib.rs:815  clippy::too_many_lines  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/state.rs:192  clippy::cast_possible_wrap  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/state.rs:316  dead_code  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/state.rs:499  dead_code  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/state.rs:1672  dead_code  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/editor.rs:21  clippy::too_many_lines  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/history.rs:42  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/mod.rs:90  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:206  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:258  clippy::too_many_lines  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:275  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:449  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:571  clippy::too_many_lines  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:602  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:653  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:676  clippy::too_many_lines  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:731  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:907  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:930  clippy::too_many_lines  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:964  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/panels.rs:986  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/results.rs:608  clippy::too_many_arguments  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/results.rs:1134  clippy::cast_possible_truncation  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/saved.rs:8  unused_imports  [trawl-cli:lib:trawl_cli]
+crates/trawl-client/src/client.rs:1427  clippy::needless_pass_by_value  [trawl-client:lib:trawl_client]
+crates/trawl-client/src/client.rs:1807  clippy::needless_pass_by_value  [trawl-client:lib:trawl_client]
+crates/trawl-core/src/complexity.rs:353  clippy::match_same_arms  [trawl-core:lib:trawl_core]
+crates/trawl-core/src/eval.rs:1059  clippy::float_cmp  [trawl-core:lib:trawl_core]
+crates/trawl-core/src/eval.rs:1301  clippy::cast_possible_truncation  [trawl-core:lib:trawl_core]
+crates/trawl-core/src/filter.rs:595  clippy::cast_sign_loss  [trawl-core:lib:trawl_core]
+crates/trawl-core/src/stream.rs:2104  clippy::cast_precision_loss  [trawl-core:lib:trawl_core]
+(33 entries)
+
+== leg4: cargo +1.94.0 check "${P[@]}" --all-targets --no-default-features --keep-going
+crates/trawl-cli/src/tui/state.rs:316  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:499  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:1667  dead_code  [trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/state.rs:1672  dead_code  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/saved.rs:8  dead_code  [trawl-cli:lib:trawl_cli:test]
+crates/trawl-cli/src/tui/ui/saved.rs:8  unused_imports  [trawl-cli:lib:trawl_cli, trawl-cli:lib:trawl_cli:test]
+(6 entries)
+
+== leg5: cargo +1.94.0 check "${P[@]}" --lib --bins --no-default-features --keep-going
+crates/trawl-cli/src/tui/state.rs:316  dead_code  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/state.rs:499  dead_code  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/state.rs:1672  dead_code  [trawl-cli:lib:trawl_cli]
+crates/trawl-cli/src/tui/ui/saved.rs:8  unused_imports  [trawl-cli:lib:trawl_cli]
+(4 entries)
