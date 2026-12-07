@@ -5,7 +5,13 @@
 //! The Show context window filters on the canonical `_time` column, never
 //! `@timestamp`: the DSL has no aliases (ADR-0013 §6).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs and components/service_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::display::value_to_string;
 use trawl_api::value::Value;

@@ -307,9 +307,10 @@ enum FocusPos {
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
-// The four booleans are exactly the DOM facts `cycle_tab` reads off the
-// document; folding them into enums here would only re-inflate the caller.
-#[allow(clippy::fn_params_excessive_bools)]
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "The four booleans are exactly the DOM facts `cycle_tab` reads off the document; folding them into enums here would only re-inflate the caller."
+)]
 fn focus_pos(empty: bool, inside: bool, at_first: bool, at_last: bool) -> FocusPos {
     if empty {
         FocusPos::Empty

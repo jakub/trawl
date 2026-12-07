@@ -13,7 +13,7 @@
 //! `#[path = "../src/test_support.rs"] mod test_support;`. So the module
 //! names only external crates, never `crate::`.
 
-#![allow(dead_code)] // each test binary uses a subset of these items
+#![allow(dead_code, reason = "each test binary uses a subset of these items")]
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};

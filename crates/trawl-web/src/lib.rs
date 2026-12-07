@@ -2,6 +2,14 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#![cfg_attr(
+    test,
+    allow(
+        clippy::too_many_lines,
+        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+    )
+)]
+
 /// trawld's `DEFAULT_LOG_FILTER` names no `trawl_web` target, so the sidecar
 /// must never inherit it: a target-only filter silences every target it fails
 /// to name.

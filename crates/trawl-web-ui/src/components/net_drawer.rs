@@ -33,7 +33,14 @@ const PREVIEW_PAGE_SIZE: std::num::NonZeroUsize = std::num::NonZeroUsize::new(20
 const INTERVAL_PRESETS: &[&str] = &["5m", "15m", "1h", "6h", "24h", "1w"];
 
 #[component]
-#[allow(clippy::too_many_lines, clippy::needless_pass_by_value)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the rename, the run-now action and the runs tab share the drawer's signals"
+)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Leptos props are owned; the body clones `net` into its closures"
+)]
 pub fn NetDrawer(
     net: SavedQueryResponse,
     saved: Signal<Option<SavedQueryResponse>>,
@@ -1026,7 +1033,10 @@ enum RunPreview {
 }
 
 #[component]
-#[allow(unused_variables)]
+#[expect(
+    unused_variables,
+    reason = "both callers pass `bus`, and nothing in the body reads it"
+)]
 pub(crate) fn RunResultPreview(
     active: Signal<bool>,
     /// What the LAST read said, and nothing more. A read refused for want of

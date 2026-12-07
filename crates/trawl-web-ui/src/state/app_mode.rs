@@ -8,10 +8,10 @@
 //! lives under `state::query` and only governs the search workspace's
 //! result rendering. `AppMode` governs which page mounts.
 
-// `ALL` and `mode_from_path` exist for `section`'s native tests and for
-// `from_url`; neither target reaches every item, so the module carries
-// the allowance rather than sprinkling it per item.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "`ALL` and `mode_from_path` exist for `section`'s native tests and for `from_url`; neither target reaches every item"
+)]
 
 #[cfg(target_arch = "wasm32")]
 use leptos::prelude::*;

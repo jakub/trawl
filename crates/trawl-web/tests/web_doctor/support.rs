@@ -2,8 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-#![allow(dead_code, reason = "each group uses a subset of these helpers")]
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -180,6 +178,10 @@ fn read_all(stream: &mut impl std::io::Read) -> String {
 }
 
 struct ChildWatch {
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(dead_code, reason = "only the Linux block in sample reads pid")
+    )]
     pid: u32,
     seen: BTreeSet<u32>,
 }

@@ -90,7 +90,10 @@ impl ResultsTab {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the editor, the snapshot request, the live tail and the result handlers share the page's URL state"
+)]
 pub fn Search() -> impl IntoView {
     let shell_status = use_context::<ShellStatus>().expect("ShellStatus context");
     let bus = expect_context::<ToastBus>();

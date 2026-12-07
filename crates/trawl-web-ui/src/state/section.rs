@@ -4,8 +4,13 @@
 
 //! The sidebar's destinations, grouped.
 
-// On native, only the tests consume `items_for` / `default_for`.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/layout.rs calls these on wasm32; on native, only the tests consume `items_for` / `default_for`"
+    )
+)]
 
 use fleet_ui::Icon;
 #[cfg(target_arch = "wasm32")]

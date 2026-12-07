@@ -161,7 +161,14 @@ struct Probed {
 /// 202 — the case file adopts that job, starts polling, and owns every
 /// receipt from there on.
 #[component]
-#[allow(clippy::too_many_lines, clippy::needless_pass_by_value)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the target choice, the dry run and the submit (the `busy` flag) and the status probes (the `probing` flag) share the dialog's generation, and target_locked combines both flags"
+)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Leptos props are owned; the body reads `field` and `suggested_to` by reference"
+)]
 pub fn RepinModal(
     field: String,
     current_type: String,

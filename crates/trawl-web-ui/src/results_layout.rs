@@ -2,7 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::display::{timestamp_cell_text, value_to_string};
 use trawl_api::value::{ColumnType, Value};

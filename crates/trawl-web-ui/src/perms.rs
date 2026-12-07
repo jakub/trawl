@@ -4,7 +4,13 @@
 
 //! Permission predicates for the SPA (ADR-0006).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/layout.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 const SERVER_MANAGE: &str = "server_manage";
 
@@ -20,12 +26,10 @@ pub fn is_trawl_admin(permissions: &[String]) -> bool {
     permissions.iter().any(|p| p == SERVER_MANAGE)
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn can_schema_read(permissions: &[String]) -> bool {
     permissions.iter().any(|p| p == SCHEMA_READ)
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn can_schema_write(permissions: &[String]) -> bool {
     permissions.iter().any(|p| p == SCHEMA_WRITE)
 }
@@ -44,7 +48,6 @@ pub fn can_read_investigations(permissions: &[String]) -> bool {
     can_query(permissions) && permissions.iter().any(|p| p == INVESTIGATION_READ)
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn can_write_investigations(permissions: &[String]) -> bool {
     can_read_investigations(permissions) && permissions.iter().any(|p| p == INVESTIGATION_WRITE)
 }

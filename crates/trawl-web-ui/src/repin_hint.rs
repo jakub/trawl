@@ -8,14 +8,19 @@
 //! status vocabulary in `crates/trawl-server/src/store/repin.rs`
 //! (`RepinJobStatus`), which is the authority.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/field_case_drawer.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_core::sanitize::sanitize_display_text;
 
 /// The one non-terminal status. Every other spelling — including a
 /// status a future server adds — is terminal, so an unknown value stops
 /// polling and renders verbatim rather than spinning forever.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 const STATUS_RUNNING: &str = "running";
 
 /// Mirrors the CLI's sentence, minus its `trawl schema field` pointer.
@@ -43,13 +48,11 @@ pub fn repin_command_hint(field: &str, suggested_to: &str) -> Option<String> {
     ))
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[must_use]
 pub fn repin_is_running(status: &str) -> bool {
     status == STATUS_RUNNING
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[must_use]
 pub fn repin_is_terminal(status: &str) -> bool {
     !repin_is_running(status)

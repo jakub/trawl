@@ -965,7 +965,6 @@ impl BoardReads {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)] // one page's view tree
 fn InvestigationDetail(id: InvestigationId) -> impl IntoView {
     let reads = BoardReads::new(id);
     let BoardReads {

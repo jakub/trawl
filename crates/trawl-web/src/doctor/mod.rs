@@ -262,7 +262,7 @@ impl Runner {
     }
 
     /// Add a report-level note, which never changes an outcome.
-    #[allow(dead_code, reason = "a group may add a note; none does yet")]
+    #[expect(dead_code, reason = "a group may add a note; none does yet")]
     pub(crate) fn note(&mut self, note: Text) {
         self.notes.push(note.into_string());
     }

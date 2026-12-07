@@ -41,7 +41,10 @@ const INGEST_CHART_H: f64 = 132.0;
 const INGEST_CHART_W: f64 = 360.0;
 
 #[component]
-#[allow(clippy::too_many_lines, clippy::needless_pass_by_value)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Leptos props are owned; each pane gets a clone of `svc`"
+)]
 pub fn ServiceDrawer(
     svc: ServiceSchema,
     tab: Signal<String>,
@@ -158,7 +161,6 @@ pub fn ServiceDrawer(
 }
 
 #[component]
-#[allow(clippy::too_many_lines, clippy::needless_pass_by_value)]
 fn OverviewPane(
     svc: ServiceSchema,
     cardinality: Signal<Option<Result<HashMap<String, u64>, String>>>,
@@ -213,7 +215,7 @@ fn OverviewPane(
                         let max = rows.iter().map(|r| r.2).max().unwrap_or(1).max(1);
                         let rows = rows.into_iter().map(|(fname, type_label, count)| {
                             let (pill_class, pill_text) = super::service_card_fmt::type_pill(&type_label);
-                            #[allow(clippy::cast_precision_loss)]
+                            #[expect(clippy::cast_precision_loss, reason = "a bar width percentage printed to one decimal, far coarser than f64's error on a count")]
                             let pct = (count as f64 / max as f64) * 100.0;
                             let bar_style = format!("width:{pct:.1}%");
                             let label = super::service_card_fmt::format_count(count);
@@ -257,7 +259,6 @@ impl SortKey {
 }
 
 #[component]
-#[allow(clippy::too_many_lines, clippy::needless_pass_by_value)]
 fn FieldsPane(
     svc: ServiceSchema,
     cardinality: Signal<Option<Result<HashMap<String, u64>, String>>>,
@@ -452,7 +453,6 @@ fn FieldsPane(
 }
 
 #[component]
-#[allow(clippy::needless_pass_by_value)]
 fn FieldDetail(
     svc: String,
     col: ServiceColumnStats,
@@ -505,7 +505,7 @@ fn FieldDetail(
                         }
                         let max = rows.iter().map(|(_, c)| *c).max().unwrap_or(1).max(1);
                         rows.into_iter().map(|(val, count)| {
-                            #[allow(clippy::cast_precision_loss)]
+                            #[expect(clippy::cast_precision_loss, reason = "a bar width percentage printed to one decimal, far coarser than f64's error on a count")]
                             let pct = (count as f64 / max as f64) * 100.0;
                             let bar_style = format!("width:{pct:.1}%");
                             let count_label = super::service_card_fmt::format_count(count);
@@ -542,7 +542,6 @@ fn FieldDetail(
 }
 
 #[component]
-#[allow(clippy::needless_pass_by_value)]
 fn TailPane(svc: ServiceSchema, bus: ToastBus) -> impl IntoView {
     let ring = RwSignal::new(RingBuffer::default());
     let snapshot = RwSignal::new(None::<QueryResult>);
@@ -738,7 +737,10 @@ fn non_null_ratio(c: &ServiceColumnStats) -> f64 {
     if c.total_count == 0 {
         return 0.0;
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the ratio is only a sort key; counts past 2^53 round to the nearest f64, so only ratios within about one part in 10^15 of each other can compare out of order"
+    )]
     {
         (c.total_count - c.null_count) as f64 / c.total_count as f64
     }
@@ -868,8 +870,10 @@ fn slots_to_aligned(slots: &[Slot]) -> JsValue {
     let xs = js_sys::Array::new();
     let ys = js_sys::Array::new();
     for slot in slots {
-        // Bucket starts and event counts are both far below 2^53.
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "the plotted x and y are approximate f64 coordinates; the accessible label sums the exact integer counts"
+        )]
         {
             xs.push(&JsValue::from_f64(slot.start_ms as f64 / 1000.0));
             ys.push(&JsValue::from_f64(slot.count as f64));
@@ -949,7 +953,7 @@ fn FieldTypeDonut(segments: Vec<DonutSegment>, total: usize) -> impl IntoView {
     let paths = segments_for_svg
         .into_iter()
         .map(|seg| {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(clippy::cast_precision_loss, reason = "a field count over the field total; both are a schema's column counts, far below 2^53")]
             let frac = seg.count as f64 / total as f64;
             let dash = format!("{} {}", frac * circ, circ);
             let offset = -acc * circ;

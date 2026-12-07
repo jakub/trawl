@@ -6,7 +6,13 @@
 //! through a `#[path]` module, so it names `trawl_api` and `trawl_core`
 //! directly and never says `crate::`.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/service_drawer.rs calls these on wasm32; the native binary's main only prints a message, and the unit tests and tests/e2e_wire_fixture_contract.rs each use part of them"
+    )
+)]
 
 pub struct TopValues {
     pub dsl: String,
@@ -116,12 +122,22 @@ pub fn decode_cardinality(
 pub fn value_as_u64(v: &trawl_api::value::Value) -> Option<u64> {
     use trawl_api::value::Value;
     match v {
-        #[allow(clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "the guard admits only a non-negative integer"
+        )]
         Value::Integer(i) if *i >= 0 => Some(*i as u64),
         Value::UInt(u) => Some(*u),
         Value::Float(f) if *f >= 0.0 =>
         {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a count sent as a float drops its fraction, and `as` saturates past u64::MAX"
+            )]
+            #[expect(
+                clippy::cast_sign_loss,
+                reason = "the guard admits only a non-negative float"
+            )]
             Some(*f as u64)
         }
         Value::String(s) => s.parse().ok(),

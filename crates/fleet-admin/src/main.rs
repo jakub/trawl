@@ -290,9 +290,10 @@ async fn connect_pool() -> Result<PgPool, AdminError> {
         Err(std::env::VarError::NotPresent) => return Err(AdminError::MissingDatabaseUrl),
         Err(std::env::VarError::NotUnicode(_)) => return Err(AdminError::EmptyDatabaseUrl),
     };
-    // connect_pool is the named production pool owner for the fleet-admin
-    // CLI (ADR-0021 ruling 3).
-    #[allow(clippy::disallowed_methods)]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "connect_pool is the named production pool owner for the fleet-admin CLI (ADR-0021 ruling 3)"
+    )]
     PgPoolOptions::new()
         .max_connections(4)
         .connect(&url)

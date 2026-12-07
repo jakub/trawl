@@ -264,7 +264,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[expect(clippy::too_many_lines, reason = "one row per variant")]
     async fn proxy_error_answers_the_envelope() {
         let clear = HeaderValue::from_static("trawl_session=; Max-Age=0; Path=/");
         let cases: Vec<(&str, ProxyError, u16, ErrorCode, &str)> = vec![

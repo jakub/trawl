@@ -7,7 +7,13 @@
 //! These client parsing limits do not guarantee that a deployment's proxy
 //! accepts the larger, encoded sign-in request URI.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/login.rs and pages/layout.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::investigations::InvestigationId;
 

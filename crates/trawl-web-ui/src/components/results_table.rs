@@ -611,7 +611,10 @@ impl SortedIndices {
         Self { indices }
     }
 
-    #[allow(clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "nothing here needs ownership: `render` only indexes and clones the vectors, and borrowing would work, but the reactive caller already hands over fresh clones on each run"
+    )]
     fn render(
         &self,
         rows: Vec<Vec<Value>>,

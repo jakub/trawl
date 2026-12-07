@@ -5,7 +5,13 @@
 //! What each endpoint makes of an answer, as pure functions of its
 //! status, headers and body (ADR-0066).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "api/mod.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use serde::de::DeserializeOwned;
 use trawl_api::{HealthResponse, RepinJobResponse, RepinResponse, RepinStatusResponse};

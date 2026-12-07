@@ -5,7 +5,13 @@
 //! How the investigation board keeps itself current (ADR-0059).
 //! Time is milliseconds on any clock the caller passes in.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "pages/investigations.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use fleet_ui::Tone;
 use trawl_api::investigations::KEEP_REASON_MAX_BYTES;

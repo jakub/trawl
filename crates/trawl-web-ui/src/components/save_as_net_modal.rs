@@ -18,7 +18,6 @@ use crate::api;
 use fleet_ui::{Btn, Field, Icon, Modal, ToastBus, ToastKind, Variant};
 
 #[component]
-#[allow(clippy::needless_pass_by_value)]
 pub fn SaveAsNetModal(
     query: String,
     /// Search captures an editor buffer; History supplies a recorded query instead.

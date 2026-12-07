@@ -5,7 +5,13 @@
 //! Shape detection for the categorical bar chart beside an aggregate
 //! result, and the group columns the exact table offers a search on.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/cat_chart.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use std::collections::HashSet;
 
@@ -219,7 +225,10 @@ fn final_stats(pipeline: &[Spanned<PipeStage>]) -> Option<(usize, &StatsStage)> 
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a bar length a few hundred pixels wide cannot move by a pixel when an integer past 2^53 loses its low bits"
+)]
 fn numeric(value: &Value) -> Option<f64> {
     match value {
         // Bar length is a ratio a few hundred pixels wide, so losing the

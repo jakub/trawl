@@ -8,6 +8,11 @@
 //! [`support::run_web_doctor`]. That helper applies the leak check to both
 //! output streams on every run, so no test can skip it.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+
 #[path = "../src/test_support.rs"]
 mod test_support;
 

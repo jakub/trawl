@@ -5,7 +5,13 @@
 //! Alignment of an aggregation result onto the axes the Visualization
 //! tab draws (ADR-0038).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/chart.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -271,7 +277,10 @@ pub enum Lane {
 /// # Errors
 ///
 /// A [`Refusal`] naming the rung of the ladder that stopped the draw.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the refusal ladder's rungs run in order over one parsed query and one sparse group map"
+)]
 pub fn align_series(query: &str, result: &QueryResult, lane: Lane) -> Result<SeriesSet, Refusal> {
     // A query that does not parse cannot have produced this result; it
     // has no time axis anyone can read off it.
@@ -476,8 +485,10 @@ pub fn align_series(query: &str, result: &QueryResult, lane: Lane) -> Result<Ser
         .map(|Sparse { label, points, .. }| (label, dense(points, xs.len())))
         .collect();
 
-    #[allow(clippy::cast_precision_loss)]
-    // epoch seconds fit in 2^53 for the next 285 million years
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "epoch seconds fit in 2^53 for the next 285 million years"
+    )]
     let xs = xs.into_iter().map(|t| t as f64).collect();
     Ok(SeriesSet {
         xs,
@@ -587,7 +598,10 @@ fn identity(value: &Value) -> String {
 /// An `i64` or `u64` past 2^53 loses its low bits here. The chart
 /// positions a point a few hundred pixels tall, so the loss cannot move
 /// it; the exact digits stay in the Events table.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a chart point a few hundred pixels tall cannot move when an integer past 2^53 loses its low bits"
+)]
 fn numeric(value: &Value) -> Option<f64> {
     match value {
         Value::Integer(i) => Some(*i as f64),
@@ -740,7 +754,10 @@ pub fn caption(drawn: usize, omitted: &[String], noun: &str, narrow: &[String]) 
 }
 
 #[cfg(test)]
-#[allow(clippy::cast_precision_loss)] // fixture instants and u64::MAX, compared loosely
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "fixture instants and u64::MAX, compared loosely"
+)]
 mod align_series_tests {
     use super::*;
     use trawl_api::value::Column;

@@ -314,10 +314,6 @@ fn check_origin_case(case: OriginCase<'_>, planted: &[&str]) {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one table of origin sources, clearer unsplit"
-)]
 fn web_doctor_origin_sources() {
     let second = "https://logs.private-secret.example:8443";
     let env_origin = "https://env.private-secret.example";

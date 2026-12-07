@@ -16,7 +16,10 @@ use web_sys::{EventSource, MessageEvent};
 pub type SharedDashboard = RwSignal<DashboardState<DashboardSnapshot>>;
 
 /// Closing invalidates queued callbacks and the outstanding bootstrap first.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "`on_error` keeps the error closure alive until Drop closes the source"
+)]
 pub struct StatsLifecycle {
     alive: Arc<AtomicBool>,
     source: EventSource,

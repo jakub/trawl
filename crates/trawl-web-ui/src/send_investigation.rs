@@ -4,7 +4,13 @@
 
 //! What "Send to investigation" sends from Search (ADR-0057, ADR-0059).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/send_to_investigation.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::investigations::{
     InvestigationId, InvestigationList, InvestigationStatus, PURPOSE_MAX_BYTES,
@@ -226,8 +232,14 @@ pub fn send_refusal(status: u16, body: &str, retry_after_ms: f64) -> SendFailure
 
 #[must_use]
 pub fn busy_copy(message: &str, retry_after_ms: f64) -> String {
-    // A pause is a few seconds at most; the cast cannot truncate.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "`.ceil()` leaves no fraction to drop, and the cast saturates a value past u64::MAX"
+    )]
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "`.max(1.0)` keeps the value at least one"
+    )]
     let seconds = (retry_after_ms / 1000.0).ceil().max(1.0) as u64;
     let unit = if seconds == 1 { "second" } else { "seconds" };
     format!("{message} Nothing was sent. Try again in {seconds} {unit}.")

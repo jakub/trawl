@@ -119,7 +119,10 @@ pub struct LoginRequest<'a> {
 }
 
 #[derive(Debug, Deserialize, Clone)]
-#[allow(dead_code)] // the shell reads identity from `/api/auth/me`, not the login answer
+#[expect(
+    dead_code,
+    reason = "the shell reads identity from `/api/auth/me`, not the login answer"
+)]
 pub struct LoginResponse {
     pub name: String,
     /// Names of every role the key holds (display only).
@@ -129,7 +132,10 @@ pub struct LoginResponse {
 }
 
 #[derive(Debug, Deserialize, Clone)]
-#[allow(dead_code)] // `exp` is decoded off the wire; nothing renders an expiry countdown
+#[expect(
+    dead_code,
+    reason = "`exp` is decoded off the wire; nothing renders an expiry countdown"
+)]
 pub struct MeResponse {
     pub name: String,
     /// Names of every role the key holds (display only).

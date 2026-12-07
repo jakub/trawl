@@ -4,7 +4,13 @@
 
 //! Severity presentation, keyed off `_severity` alone (ADR-0013 §9).
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/results_table.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use trawl_api::value::Value;
 

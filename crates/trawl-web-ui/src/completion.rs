@@ -3,7 +3,13 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! Completion for partial DSL expressions, with `CodeMirror` UTF-16 offsets.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/editor.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 use crate::offset::{utf8_to_utf16, utf16_to_utf8};
 use serde::Serialize;
 #[derive(Serialize)]

@@ -7,7 +7,10 @@ use leptos::prelude::*;
 use super::geometry::spark_path;
 
 #[component]
-#[allow(clippy::needless_pass_by_value)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Leptos props are owned; data is only read through a borrow here"
+)]
 pub fn Sparkline(
     /// Sample values, left-to-right chronological.
     data: Vec<u64>,

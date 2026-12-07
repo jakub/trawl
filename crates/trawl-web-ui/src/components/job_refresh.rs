@@ -13,7 +13,10 @@ use leptos::task::spawn_local;
 use std::{cell::Cell, future::Future, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};
 
-#[allow(clippy::type_complexity)]
+#[expect(
+    clippy::type_complexity,
+    reason = "the tuple is the data, error and refresh handles each caller destructures"
+)]
 pub fn job_refresh<T, F, Fut>(
     active: Signal<bool>,
     fetch: F,

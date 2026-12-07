@@ -7,7 +7,13 @@
 //! Only the wasm32 build consumes these helpers — on native they exist
 //! purely so their tests run under plain `cargo test`.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "components/status_bar.rs and pages/search.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 #[must_use]
 pub fn execution_started(raw: &str) -> Option<String> {
@@ -34,9 +40,10 @@ pub enum StatusKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-// Six independent predicates read off the page, not a state machine
-// hiding in a struct: the precedence between them IS `search_status`.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "six independent predicates read off the page, not a state machine hiding in a struct: the precedence between them IS `search_status`"
+)]
 pub struct StatusInputs {
     /// The link's structured state could not be read, so nothing ran.
     pub unreadable: bool,

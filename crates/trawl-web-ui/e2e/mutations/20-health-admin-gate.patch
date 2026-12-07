@@ -1,8 +1,8 @@
 diff --git a/crates/trawl-web-ui/src/perms.rs b/crates/trawl-web-ui/src/perms.rs
-index 584a1a02..3f302976 100644
+index 1d29ac23..35fff04a 100644
 --- a/crates/trawl-web-ui/src/perms.rs
 +++ b/crates/trawl-web-ui/src/perms.rs
-@@ -17,7 +17,7 @@ const INVESTIGATION_READ: &str = "investigation_read";
+@@ -23,7 +23,7 @@ const INVESTIGATION_READ: &str = "investigation_read";
  const INVESTIGATION_WRITE: &str = "investigation_write";
  
  pub fn is_trawl_admin(permissions: &[String]) -> bool {
@@ -10,4 +10,4 @@ index 584a1a02..3f302976 100644
 +    true || permissions.iter().any(|p| p == SERVER_MANAGE)
  }
  
- #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+ pub fn can_schema_read(permissions: &[String]) -> bool {

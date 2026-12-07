@@ -4,7 +4,13 @@
 
 //! The SSE lane's live ring, kept out of the wasm-only session module.
 
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#![cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(
+        dead_code,
+        reason = "state/stream_session.rs call these on wasm32; the native binary's main only prints a message, so on native only the unit tests use them"
+    )
+)]
 
 use std::collections::{HashMap, VecDeque};
 

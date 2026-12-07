@@ -26,7 +26,10 @@ pub struct ShellStatus {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)] // shell chrome is one cohesive view tree
+#[expect(
+    clippy::too_many_lines,
+    reason = "the session check, the dashboard stream, the sidebar and the sign-out share the shell's signals"
+)]
 pub fn AuthShell() -> impl IntoView {
     let me = RwSignal::new(None::<api::MeResponse>);
     let auth_error = RwSignal::new(None::<&'static str>);
@@ -216,7 +219,10 @@ pub fn AuthShell() -> impl IntoView {
 }
 
 #[component]
-#[allow(clippy::needless_pass_by_value)] // Leptos component props: easier to pass owned
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Leptos props are owned; the effect reads a clone of `path`"
+)]
 pub fn RedirectTo(#[prop(into)] path: String) -> impl IntoView {
     let path = path.clone();
     Effect::new(move |_| {

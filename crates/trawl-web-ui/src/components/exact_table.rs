@@ -222,7 +222,10 @@ fn ExactTableBody(
 /// generated metric or on a value no filter can name (a null group, an
 /// array). A timestamp shows in its short form; the filter keeps the
 /// wire text.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each cell reads its value, column, type, group columns, capabilities, executed query and filter callback"
+)]
 fn cell(
     ci: usize,
     value: &Value,

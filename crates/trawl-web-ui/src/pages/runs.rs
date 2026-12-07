@@ -44,7 +44,10 @@ fn parse_run_selection(net: Option<&str>, run: Option<&str>) -> Option<(i64, i64
 }
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the paged run list reads the local filter, sort and page signals, and the run panel reads the net and run URL parameters, all in one scope"
+)]
 pub fn RunsPage() -> impl IntoView {
     let table_viewport = NodeRef::<leptos::html::Div>::new();
     let sort = RwSignal::new((RunsSortKey::Started, true));
@@ -196,7 +199,6 @@ pub fn RunsPage() -> impl IntoView {
         );
     });
 
-    #[allow(clippy::cast_possible_truncation)]
     let now_ms = fleet_ui::time::clock::now_ms();
 
     let visible_runs = Signal::derive(move || {

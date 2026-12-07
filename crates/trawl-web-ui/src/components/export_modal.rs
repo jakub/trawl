@@ -19,7 +19,6 @@ use crate::search_url::{EMPTY_QUERY_REFUSAL, is_executable};
 use fleet_ui::{Btn, Icon, Modal, Segmented, SegmentedOption, ToastBus, ToastKind, Variant};
 
 #[component]
-#[allow(clippy::needless_pass_by_value)]
 pub fn ExportModal(
     query: String,
     /// Called on close — `true` if a download completed, `false` on cancel.

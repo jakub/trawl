@@ -56,7 +56,14 @@ const SERVICES_PAGE: usize = 100;
 /// reached through (the `?svc=` return context) — absent on a bare deep
 /// link, in which case there is no back affordance and Escape closes.
 #[component]
-#[allow(clippy::too_many_lines, clippy::needless_pass_by_value)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the field detail read, the services pager and the repin job polling share the drawer's signals"
+)]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Leptos props are owned; the body clones `field` and `back` into its closures"
+)]
 pub fn FieldCaseDrawer(
     field: String,
     back: Option<String>,

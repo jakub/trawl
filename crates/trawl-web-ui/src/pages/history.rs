@@ -69,7 +69,10 @@ impl HistoryLoad {
 }
 
 #[component]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the history load, the clear confirmation, the export and the save-as-net dialog share the page's signals"
+)]
 pub fn HistoryPage() -> impl IntoView {
     let table_viewport = NodeRef::<leptos::html::Div>::new();
     let bus = expect_context::<ToastBus>();
