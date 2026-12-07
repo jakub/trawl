@@ -59,8 +59,24 @@ struct StartGate {
     failed: AtomicBool,
 }
 
+/// Fails the gate when a writer ends before it arrived, so a panic or an
+/// early return cannot leave its peers waiting for it.
+struct Arrival<'a> {
+    gate: &'a StartGate,
+    pending: bool,
+}
+
+impl Drop for Arrival<'_> {
+    fn drop(&mut self) {
+        if self.pending {
+            self.gate.fail();
+        }
+    }
+}
+
 impl StartGate {
-    fn arrive(&self) -> Result<(), Stop> {
+    fn arrive(&self, mut arrival: Arrival<'_>) -> Result<(), Stop> {
+        arrival.pending = false;
         let mut arrived = self.arrived.lock().expect("start gate lock");
         *arrived += 1;
         self.released.notify_all();
@@ -86,6 +102,60 @@ impl StartGate {
         } else {
             Ok(())
         }
+    }
+}
+
+type WriterResult = Result<Vec<Duration>, Stop>;
+
+fn run_writers<F>(
+    writers: usize,
+    gate: &StartGate,
+    writer_run: F,
+) -> Result<Vec<WriterResult>, String>
+where
+    F: Fn(Arrival<'_>) -> WriterResult + Sync,
+{
+    let mut spawn_error = None;
+    let results = std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for n in 0..writers {
+            let spawned = std::thread::Builder::new()
+                .name(format!("writer-{n}"))
+                .spawn_scoped(scope, || {
+                    let arrival = Arrival {
+                        gate,
+                        pending: true,
+                    };
+                    let result = writer_run(arrival);
+                    if result.is_err() {
+                        gate.fail();
+                    }
+                    result
+                });
+            match spawned {
+                Ok(handle) => handles.push(handle),
+                Err(e) => {
+                    gate.fail();
+                    spawn_error = Some(format!(
+                        "spawn writer {n} of {writers}: {e}; only {} started",
+                        handles.len()
+                    ));
+                    break;
+                }
+            }
+        }
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err(Stop::Failed("a writer thread panicked".to_owned())))
+            })
+            .collect()
+    });
+    match spawn_error {
+        Some(e) => Err(e),
+        None => Ok(results),
     }
 }
 
@@ -126,12 +196,12 @@ fn run_mode(wal_dir: &Path, args: &Args, batch: bool) -> Result<Vec<Duration>, S
         }
         Ok(began.elapsed())
     };
-    let writer_run = || -> Result<Vec<Duration>, Stop> {
+    let writer_run = |arrival: Arrival<'_>| -> Result<Vec<Duration>, Stop> {
         for _ in 0..args.warmup {
             gate.check()?;
             request()?;
         }
-        gate.arrive()?;
+        gate.arrive(arrival)?;
         (0..args.requests)
             .map(|_| {
                 gate.check()?;
@@ -139,27 +209,7 @@ fn run_mode(wal_dir: &Path, args: &Args, batch: bool) -> Result<Vec<Duration>, S
             })
             .collect()
     };
-    let results: Vec<Result<Vec<Duration>, Stop>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..args.writers)
-            .map(|_| {
-                scope.spawn(|| {
-                    let result = writer_run();
-                    if result.is_err() {
-                        gate.fail();
-                    }
-                    result
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .map(|handle| {
-                handle
-                    .join()
-                    .unwrap_or_else(|_| Err(Stop::Failed("a writer thread panicked".to_owned())))
-            })
-            .collect()
-    });
+    let results = run_writers(args.writers, &gate, writer_run)?;
     let mut all = Vec::new();
     let mut first_error = None;
     for result in results {
