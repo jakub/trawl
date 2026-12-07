@@ -13,7 +13,10 @@ use super::super::state::{Focus, MainTab, Popup, SimpleEditor};
 use super::super::ui;
 
 impl App {
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per command palette key binding"
+    )]
     pub(crate) fn handle_command_palette_key(&mut self, key: event::KeyEvent) {
         match (key.modifiers, key.code) {
             (KeyModifiers::NONE, KeyCode::Esc) | (KeyModifiers::CONTROL, KeyCode::Char('p')) => {

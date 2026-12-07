@@ -5,6 +5,11 @@
 //! Two principals share one investigation through `trawl mcp` against a
 //! real trawld (ADR-0059).
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
+)]
+
 mod common;
 
 use chrono::{SecondsFormat, TimeDelta, Utc};
@@ -78,7 +83,6 @@ async fn b_note(b: &trawl_client::HttpClient, id: &InvestigationId, text: &str) 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one shared investigation, each turn asserted in order
 async fn two_principals_share_an_investigation_through_trawl_mcp() {
     let (server, token_a, token_b) = server().await;
     let home = home_as(&server, &token_a);

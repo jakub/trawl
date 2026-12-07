@@ -174,7 +174,10 @@ fn embedded_severity_columns(parsed: Option<&trawl_core::ast::Query>) -> Vec<Str
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each output option of a query run arrives as its own parameter"
+)]
 fn emit_results(
     result: &mut QueryResult,
     format: OutputFormat,

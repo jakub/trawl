@@ -9,7 +9,10 @@ use super::super::state::{Focus, Popup, ResultsSearch};
 use super::super::ui;
 
 impl App {
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per results pane key binding"
+    )]
     pub(crate) fn handle_results_key(&mut self, key: event::KeyEvent) {
         // Ctrl+C cancels a running query from every results mode, so the
         // search bar and column mode cannot swallow it.
