@@ -1,4 +1,4 @@
-# #470 surviving allow attributes at 0b6b14a18344ae62194888b5f8330a9b5372a042 (the tree this file is committed on top of)
+# #470 surviving allow attributes at 2a3ac27d3f45a4e720645704f7392c146cbaa8ed (the tree this file is committed on top of)
 # Every allow below cannot report that it went stale; every real one states a reason.
 # The spec names four string-literal files. crates/trawl-server/tests/query_resources.rs no longer holds an #[allow in a string; its only hit is a real inner allow (#468), classified below as an attribute.
 

@@ -1,4 +1,4 @@
-# #470 lint probes at 0b6b14a18344ae62194888b5f8330a9b5372a042 (the tree this file is committed on top of)
+# #470 lint probes at 2a3ac27d3f45a4e720645704f7392c146cbaa8ed (the tree this file is committed on top of)
 rustc 1.98.0 (88d9e12ae 2026-08-18)
 clippy 0.1.98 (88d9e12ae1 2026-08-18)
 # each probe is applied alone to a clean checkout, then reverted

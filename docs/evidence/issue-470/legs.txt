@@ -1,4 +1,4 @@
-# #470 build legs at 0b6b14a18344ae62194888b5f8330a9b5372a042 (the tree this file is committed on top of)
+# #470 build legs at 2a3ac27d3f45a4e720645704f7392c146cbaa8ed (the tree this file is committed on top of)
 rustc 1.98.0 (88d9e12ae 2026-08-18)
 clippy 0.1.98 (88d9e12ae1 2026-08-18)
 msrv: rustc 1.94.0 (4a4ef493e 2026-03-02)
@@ -7,51 +7,51 @@ msrv: rustc 1.94.0 (4a4ef493e 2026-03-02)
 === $ cargo clippy --workspace --all-targets --no-default-features -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 42s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 35.01s
 exit: 0
 
 === $ cargo clippy --workspace --all-targets -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 08s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 32.59s
 exit: 0
 
 === $ cargo clippy --workspace --lib --bins --no-default-features --features trawl-cli/clipboard -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.55s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.68s
 exit: 0
 
 === $ cargo clippy -p trawl-web-ui --target wasm32-unknown-unknown -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.06s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.00s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 exit: 0
 
 === $ cargo clippy -p trawl-search-url --target wasm32-unknown-unknown -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.39s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.12s
 exit: 0
 
 === $ cargo clippy -p fleet-ui --target wasm32-unknown-unknown -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.99s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.94s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 exit: 0
 
 === $ cargo clippy -p fleet-ui --target wasm32-unknown-unknown --features atmosphere -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.38s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.34s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 exit: 0
 
 === $ RUSTFLAGS="-D warnings" cargo +1.94.0 check --workspace --no-default-features
 warning: unused config key `resolver.incompatible-publish-age` in `/home/jakub/.cargo/config.toml`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.31s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.77s
 exit: 0
 
 === $ git grep -n 'too_many_lines' -- crates xtask
