@@ -18,7 +18,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test holds the regular allowance saturated, then checks each control route while it stays saturated"
+    reason = "control_allowance_survives_regular_saturation is one end-to-end scenario"
 )]
 
 use std::net::SocketAddr;

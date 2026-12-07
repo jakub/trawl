@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test ingests, compacts and queries the same events, and checks each trigger variant after every stage"
+    reason = "trigger_variants_survive_ingest_compact_query is one end-to-end scenario"
 )]
 
 mod common;

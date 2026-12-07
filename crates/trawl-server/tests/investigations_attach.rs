@@ -10,7 +10,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test fills one key's request slots, then checks the other keys' places while those slots stay held"
+    reason = "a_key_whose_outcomes_wait_for_the_writer_* and a_keys_refused_captures_* are one end-to-end scenario each"
 )]
 
 mod common;

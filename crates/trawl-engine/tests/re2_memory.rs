@@ -504,7 +504,7 @@ fn load() -> String {
 
 #[expect(
     clippy::cast_precision_loss,
-    reason = "resident-memory byte counts are bounded by host RAM, far below 2^52, so f64 holds them before the MiB division"
+    reason = "display-only MiB figures; callers pass RSS deltas and model charges in bytes, both below 2^52"
 )]
 fn mib(bytes: i64) -> f64 {
     bytes as f64 / MIB as f64
@@ -1299,7 +1299,7 @@ fn extract_scaling(work: &Path, total: f64, out: &mut String) {
 #[ignore = "resident-memory evidence for a reader; run through scripts/evidence/issue-335/re2.sh"]
 #[expect(
     clippy::cast_precision_loss,
-    reason = "RSS deltas in bytes and pattern and copy counts, all far below 2^52, so the printed f64 figures are exact"
+    reason = "display-only f64 figures from RSS deltas in bytes and pattern and copy counts, all below 2^52"
 )]
 fn summary() {
     let work = work_dir();
@@ -2083,7 +2083,7 @@ fn ordinary_charges(work: &Path, models: [(&str, Model, Model); 3], out: &mut St
 
 #[expect(
     clippy::cast_precision_loss,
-    reason = "a printed ratio of two byte charges, each bounded by host RAM, far below 2^52"
+    reason = "display-only ratios of a model's byte charge to a measured per-site byte figure, both below 2^52"
 )]
 fn model_table(results: &SiteResults, models: [Model; 4], out: &mut String) {
     let [flat, sized, matches_flat, extract_flat] = models;

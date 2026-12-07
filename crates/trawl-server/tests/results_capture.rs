@@ -15,7 +15,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test holds every permit, queues a capture, then checks its listing and its owner's cancel while it waits"
+    reason = "a_queued_capture_is_cancellable_by_its_owner is one end-to-end scenario"
 )]
 
 mod common;

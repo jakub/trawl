@@ -8,7 +8,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "two conform probes walk every inference class in one test body each"
+    reason = "typed_casts_round_so_the_conform_guard_must_round_trip and hot_and_compaction_conform_agree_across_inference_classes: one scenario each"
 )]
 
 use std::io::Write as _;

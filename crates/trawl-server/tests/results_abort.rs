@@ -19,7 +19,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test drops a capture at one point in its work, then checks its charges before and after the work stops"
+    reason = "the helpers a_dropped_capture_holds_its_charges_* and a_capture_dropped_while_duckdb_executes_* are one scenario each"
 )]
 
 mod common;

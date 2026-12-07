@@ -10,7 +10,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test ingests into two envs with one WAL directory unwritable, then checks the counters for only the acknowledged groups"
+    reason = "wal_failure_counts_only_acknowledged_groups is one end-to-end scenario"
 )]
 
 mod common;

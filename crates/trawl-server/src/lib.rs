@@ -7,7 +7,7 @@
     test,
     allow(
         clippy::too_many_lines,
-        reason = "a unit test states one scenario in order, with its fixture and every check inline"
+        reason = "long unit-test items are case tables, such as source's service_pins_boolean_matrix, or one end-to-end scenario per test"
     )
 )]
 

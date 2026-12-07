@@ -7,7 +7,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test boots over a blocked publication marker, checks the refusals, then resolves the marker and checks the reads"
+    reason = "blocked_marker_at_boot_refuses_reads_until_resolved is one end-to-end scenario"
 )]
 
 mod common;

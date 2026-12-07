@@ -8,7 +8,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test runs a gc dry run, then the execution, on the same pins, and checks one audit record per pin the execution deleted"
+    reason = "gc_dry_run_mutates_nothing_and_execution_audits_every_deleted_pin is one end-to-end scenario"
 )]
 
 mod common;

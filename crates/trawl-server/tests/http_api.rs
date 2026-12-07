@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long tests run request sequences on one server; every_handlers_route_judges_authority_before_request_shape is a route matrix"
+    reason = "every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix; the other long tests are one scenario each"
 )]
 
 mod common;

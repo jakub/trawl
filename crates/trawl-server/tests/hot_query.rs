@@ -4,7 +4,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test runs a table of independent DSL cases against hot, cold and stream reads of one seeded corpus"
+    reason = "pinned_where_let_hot_cold_and_stream_agree and severity_pin_agrees_hot_cold_and_stream each run a table of DSL cases"
 )]
 
 mod common;

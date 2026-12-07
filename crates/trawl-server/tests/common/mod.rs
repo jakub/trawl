@@ -10,7 +10,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "setup_with_ingest_config opens two databases, two pools and a config; prepare_over rebuilds the config, app pool and retried locks"
+    reason = "setup_with_ingest_config and prepare_over are fixture builders, each one setup sequence"
 )]
 #![allow(
     dead_code,

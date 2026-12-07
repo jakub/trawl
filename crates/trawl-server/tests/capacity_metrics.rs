@@ -11,7 +11,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test plants one data root, scrapes /metrics once, and checks every series and label of that one scrape"
+    reason = "capacity_metrics_endpoint_exposes_query_scratch_and_role_series_only is one end-to-end scenario"
 )]
 
 mod common;

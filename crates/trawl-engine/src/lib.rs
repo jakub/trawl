@@ -8,7 +8,7 @@
     test,
     allow(
         clippy::too_many_lines,
-        reason = "the scratch refusal test checks every refusal's words in one body"
+        reason = "scratch_refusals_read_word_for_word is a table of 23 independent (ScratchError, message) cases"
     )
 )]
 

@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "one long test runs each schema read command on one seeded catalog; the ack audit test asserts the lifecycle under one global subscriber"
+    reason = "read_commands_render_populated_output and the_ack_audit_records_the_actor_and_never_the_note are one end-to-end scenario each"
 )]
 
 mod common;

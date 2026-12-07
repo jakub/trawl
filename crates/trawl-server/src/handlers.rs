@@ -3006,7 +3006,7 @@ pub async fn get_report_run(
 /// `POST /api/v1/export` — export query results as CSV, JSON, or Parquet.
 #[expect(
     clippy::too_many_lines,
-    reason = "one export request: the pending id, tracker entry and timing account open in order, and every early return goes through refused"
+    reason = "the refused closure captures the tracker entry and timing account this body opens, and both format paths call it"
 )]
 pub async fn export(
     State(state): State<AppState>,

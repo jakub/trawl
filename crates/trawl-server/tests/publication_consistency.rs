@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test holds the publish and drain gates, then checks each query and export against the gate state it set"
+    reason = "queries_and_exports_wait_for_publish_and_drain is one end-to-end scenario"
 )]
 
 use std::pin::pin;

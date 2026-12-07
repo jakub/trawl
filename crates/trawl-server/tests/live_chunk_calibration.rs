@@ -10,7 +10,7 @@
 )]
 #![expect(
     clippy::cast_possible_truncation,
-    reason = "u64 remainders below ALPHABET.len() or 19 fit usize; f64-to-usize casts drop fractions on purpose to count whole batches"
+    reason = "u64 remainders below ALPHABET.len() or 19 fit usize; batches and quantile ranks round up with ceil(), the publisher's interval index truncates"
 )]
 #![expect(
     clippy::cast_sign_loss,

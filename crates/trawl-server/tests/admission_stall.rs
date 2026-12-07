@@ -22,7 +22,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long test stalls compaction on its catalog, then checks admission, reads and health in order against that one stalled state"
+    reason = "stalled_drain_refuses_ingest_and_keeps_reads_exact and overhang_stall_stays_bounded are one end-to-end scenario each"
 )]
 
 mod common;

@@ -154,7 +154,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "families() and reported() keep one template per pattern shape in one list"
+    reason = "families() and reported() are tables of independent named regex templates"
 )]
 
 use std::collections::BTreeSet;

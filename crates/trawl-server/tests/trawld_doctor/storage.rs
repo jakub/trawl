@@ -6,7 +6,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "refusals() is a table of independent Refusal fixture rows, one per storage refusal, and asserts nothing"
+    reason = "refusals() is a table of independent Refusal fixture rows"
 )]
 
 use std::ffi::OsString;

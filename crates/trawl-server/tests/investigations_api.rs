@@ -15,7 +15,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "two long tests are route-by-principal matrices; the overwrite tests run dependent writes on one investigation"
+    reason = "the two authority-before-shape tests are route tables; the two overwrite tests are one end-to-end scenario each"
 )]
 
 mod common;

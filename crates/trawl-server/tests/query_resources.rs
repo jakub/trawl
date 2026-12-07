@@ -12,7 +12,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "each long child test holds queries at a gate, then checks the reservations and charges before and after the gate opens"
+    reason = "the child bodies regex_reservation_child and regex_batch_re2_child are one end-to-end scenario each"
 )]
 
 mod common;

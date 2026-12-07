@@ -294,7 +294,7 @@ async fn pin_write_failure_retains_wal_and_writes_nothing() {
 
     #[expect(
         clippy::disallowed_methods,
-        reason = "this pool is deliberately unreachable, to simulate a dead catalog store, not a fixture database (ADR-0021 ruling 3)"
+        reason = "unreachable on purpose to simulate a dead catalog store; fixture_pool owns pools to fixture databases (ADR-0021 ruling 3)"
     )]
     let dead_pool = sqlx::postgres::PgPoolOptions::new()
         .acquire_timeout(Duration::from_millis(200))

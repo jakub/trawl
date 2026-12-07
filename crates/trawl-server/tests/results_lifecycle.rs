@@ -9,7 +9,7 @@
 
 #![allow(
     clippy::too_many_lines,
-    reason = "the long test holds a commit open across a server shutdown, then restarts and checks the capture on the new server"
+    reason = "a_capture_whose_commit_is_undecided_at_shutdown_survives_the_restart is one end-to-end scenario"
 )]
 
 mod common;
