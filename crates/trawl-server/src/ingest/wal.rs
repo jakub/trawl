@@ -242,17 +242,21 @@ impl Wave<'_> {
             let Some(job) = self.jobs.get(position) else {
                 return staged;
             };
-            #[cfg(any(test, feature = "test-support"))]
-            if let Some(barrier) = &self.barrier {
-                barrier.arrive();
-            }
-            staged.push((position, WalWriter::stage_as(job)));
+            staged.push((
+                position,
+                WalWriter::stage_as(
+                    job,
+                    #[cfg(any(test, feature = "test-support"))]
+                    self.barrier.as_ref(),
+                ),
+            ));
         }
     }
 }
 
-/// Holds the first `parties` staging jobs of a batch at their start until
-/// all of them have started, then lets every later job through.
+/// Holds the first `parties` staging jobs of a batch inside `stage_as`, once
+/// each has created its staging file and written its events, until all of
+/// them have, then lets every later job through.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Debug)]
 struct StageBarrier {
@@ -282,6 +286,71 @@ impl StageBarrier {
             "only {seen} of {} WAL stagers started within 10 s",
             self.parties
         );
+    }
+}
+
+#[cfg(test)]
+type StageFile = stage_trace::TracedFile;
+#[cfg(not(test))]
+type StageFile = File;
+
+#[cfg(test)]
+mod stage_trace {
+    use std::fs::File;
+    use std::io::Write;
+    use std::path::{Path, PathBuf};
+
+    use parking_lot::Mutex;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(super) enum Step {
+        Synced,
+        Linked,
+    }
+
+    static TRACE: Mutex<Vec<(Step, PathBuf)>> = Mutex::new(Vec::new());
+
+    pub(super) fn len() -> usize {
+        TRACE.lock().len()
+    }
+
+    pub(super) fn since(start: usize, root: &Path) -> Vec<(Step, PathBuf)> {
+        TRACE.lock()[start..]
+            .iter()
+            .filter(|(_, path)| path.starts_with(root))
+            .cloned()
+            .collect()
+    }
+
+    pub(super) fn linked(tmp: &Path) {
+        TRACE.lock().push((Step::Linked, tmp.to_owned()));
+    }
+
+    pub(super) struct TracedFile {
+        inner: File,
+        path: PathBuf,
+    }
+
+    impl TracedFile {
+        pub(super) fn new(inner: File, path: PathBuf) -> Self {
+            Self { inner, path }
+        }
+
+        pub(super) fn sync_all(&self) -> std::io::Result<()> {
+            self.inner.sync_all()?;
+            TRACE.lock().push((Step::Synced, self.path.clone()));
+            Ok(())
+        }
+    }
+
+    impl Write for TracedFile {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.inner.write(buf)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.inner.flush()
+        }
     }
 }
 
@@ -697,35 +766,66 @@ impl WalWriter {
     /// created exclusively, so another writer's staging file, or one a crash
     /// left behind, is never truncated. A staging file whose write or fsync
     /// fails is removed.
-    fn stage_as(job: &StageJob<'_>) -> Result<StagingFile, StageError> {
-        let mut file = match std::fs::OpenOptions::new()
+    fn stage_as(
+        job: &StageJob<'_>,
+        #[cfg(any(test, feature = "test-support"))] barrier: Option<&StageBarrier>,
+    ) -> Result<StagingFile, StageError> {
+        let file = match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&job.tmp)
         {
             Ok(file) => file,
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                return Err(StageError::Taken(e));
+            Err(e) => {
+                #[cfg(any(test, feature = "test-support"))]
+                if let Some(barrier) = barrier {
+                    barrier.arrive();
+                }
+                return Err(if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    StageError::Taken(e)
+                } else {
+                    StageError::Failed(e)
+                });
             }
-            Err(e) => return Err(StageError::Failed(e)),
         };
+        #[cfg(test)]
+        let file = stage_trace::TracedFile::new(file, job.tmp.clone());
+        let mut file = file;
         // Armed only after `create_new`, so it never removes a name this
         // call did not create.
         let staged = StagingFile {
             path: job.tmp.clone(),
             armed: true,
         };
-        let filled = Self::fill(&mut file, job);
+        let filled = Self::fill(
+            &mut file,
+            job,
+            #[cfg(any(test, feature = "test-support"))]
+            barrier,
+        );
         drop(file);
         filled.map(|()| staged).map_err(StageError::Failed)
     }
 
-    fn fill(file: &mut File, job: &StageJob<'_>) -> std::io::Result<()> {
+    fn fill(
+        file: &mut StageFile,
+        job: &StageJob<'_>,
+        #[cfg(any(test, feature = "test-support"))] barrier: Option<&StageBarrier>,
+    ) -> std::io::Result<()> {
         #[cfg(test)]
         if job.fault == Some(StageFault::Write) {
+            #[cfg(any(test, feature = "test-support"))]
+            if let Some(barrier) = barrier {
+                barrier.arrive();
+            }
             return Err(std::io::Error::other("injected WAL staging write failure"));
         }
-        file.write_all(job.events)?;
+        let written = file.write_all(job.events);
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(barrier) = barrier {
+            barrier.arrive();
+        }
+        written?;
         #[cfg(test)]
         if PANIC_BEFORE_FSYNC.get() {
             assert!(
@@ -757,7 +857,11 @@ impl WalWriter {
             }
             *name = self.next_name(&name.service)?;
             job.tmp.set_file_name(name.tmp_file_name());
-            attempt = Self::stage_as(job);
+            attempt = Self::stage_as(
+                job,
+                #[cfg(any(test, feature = "test-support"))]
+                None,
+            );
         }
         attempt.map_err(StageError::into_io)
     }
@@ -883,7 +987,11 @@ impl WalWriter {
             }
             let final_path = env_dir.join(file_name);
             match std::fs::hard_link(tmp_path, &final_path) {
-                Ok(()) => return Ok(final_path),
+                Ok(()) => {
+                    #[cfg(test)]
+                    stage_trace::linked(tmp_path);
+                    return Ok(final_path);
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(e) => return Err(e),
             }
@@ -1136,9 +1244,9 @@ impl WalWriter {
             .insert((env.to_owned(), service.to_owned()), fault);
     }
 
-    /// Hold the next batch's first `stagers` staging jobs at their start
-    /// until all of them have started. A stager still held after 10 s
-    /// panics, which fails the batch.
+    /// Hold the next batch's first `stagers` staging jobs after each has
+    /// created its staging file and written its events, until all of them
+    /// have. A stager still held after 10 s panics, which fails the batch.
     #[cfg(any(test, feature = "test-support"))]
     pub fn stage_barrier_for_test(&self, stagers: usize) {
         *self.stage_barrier.lock() = Some(StageBarrier {
@@ -1372,6 +1480,59 @@ mod tests {
             prod,
             "no staging file is left"
         );
+    }
+
+    #[test]
+    fn a_batch_syncs_every_staged_file_before_linking_it() {
+        use super::stage_trace::{Step, len, since};
+        let tmp = tempfile::tempdir().unwrap();
+        let writer = warm_writer(tmp.path());
+        let root = writer.dir().to_path_buf();
+        let groups: [(&str, &str, &[u8]); 4] = [
+            ("prod", "a", b"{\"id\":1}\n"),
+            ("lab", "b", b"{\"id\":2}\n"),
+            ("prod", "c", b"{\"id\":3}\n"),
+            ("lab", "d", b"{\"id\":4}\n"),
+        ];
+        let start = len();
+        let outcomes = writer.write_batch(&groups);
+        assert_eq!(outcome_kinds(&outcomes), ["acknowledged"; 4]);
+
+        let trace = since(start, &root);
+        let staged = |step: Step| -> Vec<&PathBuf> {
+            let mut paths: Vec<_> = trace
+                .iter()
+                .filter(|(s, _)| *s == step)
+                .map(|(_, path)| path)
+                .collect();
+            paths.sort();
+            paths
+        };
+        let synced = staged(Step::Synced);
+        assert_eq!(synced.len(), groups.len(), "{trace:?}");
+        assert!(
+            synced
+                .iter()
+                .all(|path| path.extension().is_some_and(|ext| ext == "tmp")),
+            "{trace:?}"
+        );
+        assert_eq!(
+            synced,
+            staged(Step::Linked),
+            "every staged file was linked, and only staged files"
+        );
+        for path in synced {
+            let position = |step: Step| {
+                trace
+                    .iter()
+                    .position(|(s, p)| *s == step && p == path)
+                    .unwrap_or_else(|| panic!("{step:?} {path:?} is missing: {trace:?}"))
+            };
+            assert!(
+                position(Step::Synced) < position(Step::Linked),
+                "{path:?} was linked before it was synced: {trace:?}"
+            );
+        }
     }
 
     #[test]
@@ -1671,8 +1832,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let writer = warm_writer(tmp.path());
         let budget = HelperBudget::new(HELPERS_PER_PROCESS);
-        // Serial staging would hold the first stager at the barrier until
-        // its hang guard fails the batch.
+        // Serial file work would hold the first stager at the barrier, after
+        // it has written its staging file, until its hang guard fails the
+        // batch.
         writer.stage_barrier_for_test(PROD_ABCD.len());
 
         let outcomes = writer.write_batch_using(&PROD_ABCD, &budget);
