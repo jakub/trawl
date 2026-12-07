@@ -1,0 +1,31 @@
+commit:     74f89db01f5f6595f70a536afbdd6b1190ea3b00
+directory:  /home/jakub/.cache/trawl-474-bench
+filesystem: btrfs
+kernel:     Linux 7.2.15-4-omarchy
+cpus:       16
+load1:      3.22 at start, waited 60s for quiet
+requests:   200 per writer per run, 5 unrecorded warm-up, 3 rounds with alternating mode order
+
+round=1 mode=serial services=1 files=820 requests=800 p50_ms=16.63 p90_ms=19.23 p99_ms=26.17 max_ms=28.41
+round=1 mode=batch services=1 files=820 requests=800 p50_ms=16.79 p90_ms=18.48 p99_ms=25.75 max_ms=26.88
+round=2 mode=batch services=1 files=820 requests=800 p50_ms=15.79 p90_ms=17.73 p99_ms=25.34 max_ms=25.44
+round=2 mode=serial services=1 files=820 requests=800 p50_ms=16.32 p90_ms=17.84 p99_ms=25.09 max_ms=26.24
+round=3 mode=serial services=1 files=820 requests=800 p50_ms=18.87 p90_ms=47.85 p99_ms=56.31 max_ms=58.72
+round=3 mode=batch services=1 files=820 requests=800 p50_ms=16.13 p90_ms=50.65 p99_ms=62.03 max_ms=103.70
+mode=serial services=1 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=16.75 p90_ms=24.79 p99_ms=54.62 max_ms=58.72
+mode=batch services=1 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=16.44 p90_ms=25.42 p99_ms=58.05 max_ms=103.70
+
+round=1 mode=serial services=12 files=9840 requests=800 p50_ms=220.95 p90_ms=285.55 p99_ms=692.81 max_ms=705.95
+round=1 mode=batch services=12 files=9840 requests=800 p50_ms=20.13 p90_ms=25.31 p99_ms=30.03 max_ms=34.06
+round=2 mode=batch services=12 files=9840 requests=800 p50_ms=22.34 p90_ms=53.72 p99_ms=93.23 max_ms=247.26
+round=2 mode=serial services=12 files=9840 requests=800 p50_ms=197.38 p90_ms=220.76 p99_ms=640.51 max_ms=683.47
+round=3 mode=serial services=12 files=9840 requests=800 p50_ms=206.45 p90_ms=239.69 p99_ms=608.63 max_ms=699.48
+round=3 mode=batch services=12 files=9840 requests=800 p50_ms=19.46 p90_ms=21.94 p99_ms=29.16 max_ms=270.17
+mode=serial services=12 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=208.85 p90_ms=247.89 p99_ms=668.49 max_ms=705.95
+mode=batch services=12 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=20.37 p90_ms=30.03 p99_ms=71.49 max_ms=270.17
+
+1 service (identical code paths): batch p50 16.44 ms / serial p50 16.75 ms = 98.1% (valid between 67% and 150%)
+VALID
+12 services: batch p50 20.37 ms / serial p50 208.85 ms = 9.8% (limit 50%)
+PASS
+12 services: batch p99 71.49 ms vs serial p99 668.49 ms (information: batch no worse than serial = yes)
