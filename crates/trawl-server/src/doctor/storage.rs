@@ -338,7 +338,7 @@ const fn root_name(kind: RootKind) -> &'static str {
 /// The row's sentences name the root by kind, never by path, and never an
 /// owner.
 #[cfg(unix)]
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one arm per refusal, each with its fixed sentences"
 )]
@@ -1504,7 +1504,6 @@ mod tests {
         std::fs::write(path, bytes).unwrap();
     }
 
-    #[allow(clippy::too_many_lines)]
     fn cases() -> Vec<Case> {
         let mut cases = Vec::new();
         for ingest in [false, true] {

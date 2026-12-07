@@ -365,7 +365,10 @@ impl Cancellable<'_> {
 
     /// [`Executor::run_query_with_hot`], stopping at the bind-to-execute
     /// boundary once the latch is set, under the caller's [`RowCap`].
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the query text, cold and hot sources, hot columns, both pin sets and the row cap"
+    )]
     pub fn run_query_with_hot(
         &self,
         dsl: &str,
@@ -414,7 +417,10 @@ impl Cancellable<'_> {
 
     /// [`Executor::export_parquet_with_hot`], stopping at the
     /// bind-to-execute boundary once the latch is set.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the query text, cold and hot sources, hot columns, both pin sets, the output path and the row limit"
+    )]
     pub fn export_parquet_with_hot(
         &self,
         dsl: &str,
@@ -832,7 +838,10 @@ impl Executor {
 
     /// The query lane under `cancel` and `clock`, holding the statement's
     /// RE2 allowance on `re2` threads, or none for `None` ([`Cancellable`]).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "query text, source, pins, origin and row cap, plus the cancel latch, phase clock and RE2 thread allowance"
+    )]
     fn run_query_latched(
         &self,
         dsl: &str,
@@ -894,7 +903,10 @@ impl Executor {
     /// interpretation per query (ADR-0011). `hot_columns` is what the
     /// snapshot carries (ADR-0062). `max_rows` refuses as in
     /// [`Self::run_query`].
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the query text, cold and hot sources, hot columns, both pin sets and the row limit"
+    )]
     pub fn run_query_with_hot(
         &self,
         dsl: &str,
@@ -922,7 +934,10 @@ impl Executor {
     /// The hot query lane under `cancel` and `clock`, holding each
     /// statement's RE2 allowance on `re2` threads, or none for `None`
     /// ([`Cancellable`]).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the hot query inputs and row cap, plus the cancel latch, phase clock and RE2 thread allowance"
+    )]
     fn run_query_with_hot_latched(
         &self,
         dsl: &str,
@@ -1007,7 +1022,6 @@ impl Executor {
     /// Read an emitted query's SQL under the lane's cap, its timestamps in
     /// the text its Rust tail needs ([`sql_timestamp_text`]), with its RE2
     /// allowance held on `ledger` first ([`hold_re2`]).
-    #[allow(clippy::too_many_arguments)]
     fn read_emitted(
         &self,
         emitted: EmittedQuery,
@@ -1397,7 +1411,10 @@ impl Executor {
 
     /// The export lane under `cancel` and `clock`, holding the statement's
     /// RE2 allowance on `re2` threads, or none for `None` ([`Cancellable`]).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "query text, source, pins, output path and row limit, plus the cancel latch, phase clock and RE2 thread allowance"
+    )]
     fn export_parquet_latched(
         &self,
         dsl: &str,
@@ -1460,7 +1477,10 @@ impl Executor {
 
     /// Export with hot buffer union, falling back to hot-only on cold start,
     /// and return the number of rows written.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the query text, cold and hot sources, hot columns, both pin sets, the output path and the row limit"
+    )]
     pub fn export_parquet_with_hot(
         &self,
         dsl: &str,
@@ -1490,7 +1510,10 @@ impl Executor {
     /// The hot export lane under `cancel` and `clock`, holding each
     /// statement's RE2 allowance on `re2` threads, or none for `None`
     /// ([`Cancellable`]).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the hot export inputs, plus the cancel latch, phase clock and RE2 thread allowance"
+    )]
     fn export_parquet_with_hot_latched(
         &self,
         dsl: &str,
@@ -1582,7 +1605,10 @@ impl Executor {
     /// Internal: stage an emitted query into a temp table and COPY to
     /// parquet, with its RE2 allowance held on `ledger` first
     /// ([`hold_re2`]).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the emitted query, output path and row limit, plus the cancel latch, phase clock, RE2 allowance and ledger"
+    )]
     fn export_parquet_from_emitted(
         &self,
         emitted: &EmittedQuery,
@@ -3341,10 +3367,13 @@ fn format_timestamp(unit: TimeUnit, val: i64, text: TimestampText) -> String {
 /// An instant as `DuckDB`'s `CAST(ts AS VARCHAR)` writes it, in UTC:
 /// `YYYY-MM-DD HH:MM:SS`, and the fraction without its trailing zeros
 /// when it has one. Any year `DuckDB` holds, by the civil calendar below.
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
+    reason = "u32 casts take remainders below 10^6 or 86400, and i64 micros span under 107 million epoch days, which fits i32"
+)]
+#[expect(
     clippy::cast_sign_loss,
-    clippy::cast_lossless
+    reason = "the floor-division branches make every value cast to u32 a non-negative remainder"
 )]
 fn cast_timestamp(micros: i64) -> String {
     let (total_secs, sub_secs) = if micros >= 0 {
@@ -3625,10 +3654,17 @@ fn format_time(unit: TimeUnit, val: i64) -> String {
 }
 
 /// Uses the civil calendar algorithm from Howard Hinnant's `date` library.
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
+    reason = "the day of era is in [0, 146096], and a year from an i32 day count is within 6 million of 1970, so it fits i32"
+)]
+#[expect(
     clippy::cast_sign_loss,
-    clippy::cast_lossless
+    reason = "z - era * 146_097 is the day of era, in [0, 146096], never negative"
+)]
+#[expect(
+    clippy::cast_lossless,
+    reason = "yoe as i64 widens a u32 exactly; the line keeps the cast form of Hinnant's published algorithm"
 )]
 fn days_to_ymd(days: i32) -> (i32, u32, u32) {
     // shift epoch from 0000-03-01 to 1970-01-01

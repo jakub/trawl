@@ -40,10 +40,13 @@ pub struct Guard {
 }
 
 /// What [`init`] did, with the guard the caller has to keep alive.
-// One value, built once per process and parked in `main`'s frame for the whole
-// run. Boxing the readiness to even out the variants would buy an allocation
-// and an indirection and save nothing.
-#[allow(clippy::large_enum_variant)]
+#[cfg_attr(
+    target_os = "linux",
+    expect(
+        clippy::large_enum_variant,
+        reason = "one value per process, parked in main's frame for the run; boxing the Linux guard would add an allocation for nothing"
+    )
+)]
 #[derive(Debug)]
 pub enum InitReport {
     /// Capture is off: `TRAWL_CRASH_DUMP_DIR` is unset, or this is not Linux.

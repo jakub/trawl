@@ -202,7 +202,10 @@ fn doctor_usage_error(error: &clap::Error) -> u8 {
     2
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "boot runs config, derivation, telemetry, backends and listeners in the order the comments inside state"
+)]
 async fn async_main(crash_dump: trawl_crashdump::Status) -> Result<(), Box<dyn std::error::Error>> {
     rustls::crypto::ring::default_provider()
         .install_default()

@@ -4,6 +4,11 @@
 
 //! `trawld --doctor` tests of the data root and recovery marker checks.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "refusals() is a table of independent Refusal fixture rows"
+)]
+
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -132,7 +137,6 @@ struct Refusal {
     reason: &'static str,
 }
 
-#[allow(clippy::too_many_lines)]
 fn refusals() -> Vec<Refusal> {
     vec![
         Refusal {

@@ -8,6 +8,11 @@
 //! The process's tracing events are recorded, so each test runs in its own
 //! process: nextest's.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "a_key_whose_outcomes_wait_for_the_writer_* and a_keys_refused_captures_* are one end-to-end scenario each"
+)]
+
 mod common;
 
 #[path = "request_limit/support.rs"]
@@ -1421,7 +1426,6 @@ async fn an_attached_capture_is_refused_at_once_while_its_key_holds_its_whole_sh
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one scenario, stated in order
 async fn a_key_whose_outcomes_wait_for_the_writer_leaves_the_other_keys_their_places() {
     const DEADLINE_SECS: u64 = 5;
     let (server, keys) = boot_unmetered_with(CaptureConfig {
@@ -1544,7 +1548,6 @@ async fn a_key_whose_outcomes_wait_for_the_writer_leaves_the_other_keys_their_pl
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[allow(clippy::too_many_lines)] // one scenario, stated in order
 async fn a_keys_refused_captures_hold_no_request_slots_from_the_other_keys() {
     // Long enough that a capture waiting for a place still holds its slot
     // when the other key's request is sent: the fixture's query timeout,

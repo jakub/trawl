@@ -86,7 +86,6 @@ pub(crate) fn frames<S: EventSubscriber>(
     )
 }
 
-#[allow(clippy::too_many_lines)]
 fn drive<S, C>(
     mut subscriber: S,
     live: Live,

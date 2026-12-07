@@ -889,7 +889,6 @@ fn late_rows(rows: &[(String, Option<String>)]) -> Vec<Option<&str>> {
 /// A publish between the probe's execute and the statement's cannot be shown:
 /// nothing parks there.
 #[test]
-#[allow(clippy::too_many_lines)]
 fn probe_respects_the_publication_guard() {
     const PARK: Duration = Duration::from_millis(30);
     const WAIT: Duration = Duration::from_secs(30);

@@ -1,0 +1,429 @@
+# #468 build legs at 51923f9ad01362237bc6cd70a096b3a9cb270764 (the tree this file is committed on top of)
+rustc 1.98.0 (88d9e12ae 2026-08-18)
+clippy 0.1.98 (88d9e12ae1 2026-08-18)
+# cargo output filter: ^(warning|error)|-->|Finished|exit:
+
+=== $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets --no-default-features -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.17s
+exit: 0
+
+=== $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --all-targets -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.73s
+exit: 0
+
+=== $ cargo clippy -p trawl-server -p trawl-engine -p trawl-crashdump --no-deps --lib --bins --no-default-features -- -D warnings -D clippy::allow_attributes -D clippy::allow_attributes_without_reason
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.01s
+exit: 0
+
+=== $ RUSTFLAGS="-D warnings" cargo clippy --workspace --lib --bins --no-default-features --features trawl-cli/clipboard
+warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
+warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.38s
+exit: 0
+
+=== $ git grep -nE 'expect\(clippy::allow_attributes|^\s*clippy::allow_attributes,?$'  (single-line and multi-line forms)
+crates/trawl-engine/src/scratch.rs:651:                clippy::allow_attributes,
+crates/trawl-engine/src/scratch.rs:738:        clippy::allow_attributes,
+crates/trawl-engine/src/scratch.rs:1185:            clippy::allow_attributes,
+crates/trawl-server/src/owner_only.rs:450:    clippy::allow_attributes,
+crates/trawl-server/src/tls.rs:850:                clippy::allow_attributes,
+
+=== item line following each allow_attributes expect + allow pair
+crates/trawl-engine/src/scratch.rs:651 -> line 658: let private = (stat.mode & !GROUP_OTHER) as rustix::fs::RawMode;
+crates/trawl-engine/src/scratch.rs:738 -> line 746: fn identity(fd: BorrowedFd<'_>) -> io::Result<Identity> {
+crates/trawl-engine/src/scratch.rs:1185 -> line 1193: EntryStat {
+crates/trawl-server/src/owner_only.rs:450 -> line 457: const fn permission_mode(bits: u32) -> Mode {
+crates/trawl-server/src/tls.rs:850 -> line 857: let links = u64::from(stat.st_nlink);
+
+=== $ git grep -n 'too_many_lines'
+crates/trawl-engine/src/lib.rs:10:        clippy::too_many_lines,
+crates/trawl-engine/tests/duckdb_probe.rs:10:    clippy::too_many_lines,
+crates/trawl-engine/tests/regex_cost.rs:156:    clippy::too_many_lines,
+crates/trawl-engine/tests/result_parquet.rs:9:    clippy::too_many_lines,
+crates/trawl-server/src/catalog/conform.rs:610:    clippy::too_many_lines,
+crates/trawl-server/src/doctor/storage.rs:342:    clippy::too_many_lines,
+crates/trawl-server/src/error.rs:1075:        clippy::too_many_lines,
+crates/trawl-server/src/handlers.rs:99:    clippy::too_many_lines,
+crates/trawl-server/src/handlers.rs:3008:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:372:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:728:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:1436:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:2356:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/compaction.rs:2639:    clippy::too_many_lines,
+crates/trawl-server/src/ingest/envelope.rs:846:    clippy::too_many_lines,
+crates/trawl-server/src/lib.rs:9:        clippy::too_many_lines,
+crates/trawl-server/src/main.rs:206:    clippy::too_many_lines,
+crates/trawl-server/src/metrics.rs:363:    clippy::too_many_lines,
+crates/trawl-server/src/monitor/state.rs:231:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:1691:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:1914:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:2336:        clippy::too_many_lines,
+crates/trawl-server/src/pool.rs:2502:        clippy::too_many_lines,
+crates/trawl-server/src/repin/engine.rs:546:        clippy::too_many_lines,
+crates/trawl-server/src/repin/engine.rs:843:        clippy::too_many_lines,
+crates/trawl-server/src/repin/engine.rs:1559:        clippy::too_many_lines,
+crates/trawl-server/src/results/service.rs:288:    clippy::too_many_lines,
+crates/trawl-server/src/results/service.rs:607:        clippy::too_many_lines,
+crates/trawl-server/src/retention.rs:360:    clippy::too_many_lines,
+crates/trawl-server/src/state.rs:553:        clippy::too_many_lines,
+crates/trawl-server/src/transport/http.rs:64:    clippy::too_many_lines,
+crates/trawl-server/src/transport/http.rs:724:    clippy::too_many_lines,
+crates/trawl-server/tests/admission_stall.rs:24:    clippy::too_many_lines,
+crates/trawl-server/tests/capacity_metrics.rs:13:    clippy::too_many_lines,
+crates/trawl-server/tests/catalog_surface.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/common/mod.rs:12:    clippy::too_many_lines,
+crates/trawl-server/tests/gc_pins.rs:10:    clippy::too_many_lines,
+crates/trawl-server/tests/hot_query.rs:6:    clippy::too_many_lines,
+crates/trawl-server/tests/http_api.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/ingest_repair_logging.rs:12:    clippy::too_many_lines,
+crates/trawl-server/tests/investigations_api.rs:17:    clippy::too_many_lines,
+crates/trawl-server/tests/investigations_attach.rs:12:    clippy::too_many_lines,
+crates/trawl-server/tests/publication_consistency.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/query_resources.rs:14:    clippy::too_many_lines,
+crates/trawl-server/tests/repin.rs:6:    clippy::too_many_lines,
+crates/trawl-server/tests/request_limit/routes.rs:20:    clippy::too_many_lines,
+crates/trawl-server/tests/results_abort.rs:21:    clippy::too_many_lines,
+crates/trawl-server/tests/results_capture.rs:17:    clippy::too_many_lines,
+crates/trawl-server/tests/results_lifecycle.rs:11:    clippy::too_many_lines,
+crates/trawl-server/tests/startup_pg.rs:9:    clippy::too_many_lines,
+crates/trawl-server/tests/timestamp_repair.rs:8:    clippy::too_many_lines,
+crates/trawl-server/tests/trawld_doctor/storage.rs:8:    clippy::too_many_lines,
+
+=== too_many_lines classification: file:line | opener | scope | item
+crates/trawl-engine/src/lib.rs:10 | #![cfg_attr( | crate root, test builds only | (crate-level inner attribute)
+crates/trawl-engine/tests/duckdb_probe.rs:10 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-engine/tests/regex_cost.rs:156 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-engine/tests/result_parquet.rs:9 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/src/catalog/conform.rs:610 | #[expect( | before the file test mod (starts line 1202): production code | fn scan_corpus(
+crates/trawl-server/src/doctor/storage.rs:342 | #[expect( | before the file test mod (starts line 1491): production code | fn closing_row(closing: Closing) -> Option<Row> {
+crates/trawl-server/src/error.rs:1075 | #[expect( | before the file test mod (starts line 1600): production code | fn rendered(&self) -> (StatusCode, trawl_api::ErrorEnvelope) {
+crates/trawl-server/src/handlers.rs:99 | #[expect( | before the file test mod (starts line 3698): production code | pub async fn query(
+crates/trawl-server/src/handlers.rs:3008 | #[expect( | before the file test mod (starts line 3698): production code | pub async fn export(
+crates/trawl-server/src/ingest/compaction.rs:372 | #[expect( | before the file test mod (starts line 3601): production code | pub fn spawn_compaction(
+crates/trawl-server/src/ingest/compaction.rs:728 | #[expect( | before the file test mod (starts line 3601): production code | async fn compact_pass(
+crates/trawl-server/src/ingest/compaction.rs:1436 | #[expect( | before the file test mod (starts line 3601): production code | async fn rollup_env_once(
+crates/trawl-server/src/ingest/compaction.rs:2356 | #[expect( | before the file test mod (starts line 3601): production code | fn rollup_day_inner(
+crates/trawl-server/src/ingest/compaction.rs:2639 | #[expect( | before the file test mod (starts line 3601): production code | async fn compact_service_batch(
+crates/trawl-server/src/ingest/envelope.rs:846 | #[expect( | before the file test mod (starts line 980): production code | pub fn canonicalize(
+crates/trawl-server/src/lib.rs:9 | #![cfg_attr( | crate root, test builds only | (crate-level inner attribute)
+crates/trawl-server/src/main.rs:206 | #[expect( | before the file test mod (starts line 1098): production code | async fn async_main(crash_dump: trawl_crashdump::Status) -> Result<(), Box<dyn std::error::Error>> {
+crates/trawl-server/src/metrics.rs:363 | #[expect( | before the file test mod (starts line 1531): production code | pub fn describe_metrics() {
+crates/trawl-server/src/monitor/state.rs:231 | #[expect( | no column-0 #[cfg(test)] mod in file (production code) | pub fn snapshot(&mut self) -> MonitorSnapshot {
+crates/trawl-server/src/pool.rs:1691 | #[expect( | before the file test mod (starts line 2697): production code | pub async fn execute_capped(
+crates/trawl-server/src/pool.rs:1914 | #[expect( | before the file test mod (starts line 2697): production code | pub async fn execute_with_source(
+crates/trawl-server/src/pool.rs:2336 | #[expect( | before the file test mod (starts line 2697): production code | pub async fn export_parquet(
+crates/trawl-server/src/pool.rs:2502 | #[expect( | before the file test mod (starts line 2697): production code | pub async fn capture<T: Send + 'static>(
+crates/trawl-server/src/repin/engine.rs:546 | #[expect( | before the file test mod (starts line 2467): production code | async fn run_request(
+crates/trawl-server/src/repin/engine.rs:843 | #[expect( | before the file test mod (starts line 2467): production code | async fn decide(
+crates/trawl-server/src/repin/engine.rs:1559 | #[expect( | before the file test mod (starts line 2467): production code | async fn run_job_inner(
+crates/trawl-server/src/results/service.rs:288 | #[expect( | before the file test mod (starts line 2461): production code | pub(crate) async fn run(
+crates/trawl-server/src/results/service.rs:607 | #[expect( | before the file test mod (starts line 2461): production code | async fn finish(
+crates/trawl-server/src/retention.rs:360 | #[expect( | before the file test mod (starts line 762): production code | fn sweep(
+crates/trawl-server/src/state.rs:553 | #[expect( | before the file test mod (starts line 779): production code | pub async fn from_parts(
+crates/trawl-server/src/transport/http.rs:64 | #[expect( | before the file test mod (starts line 910): production code | pub fn router(state: AppState, http: &HttpConfig) -> Router {
+crates/trawl-server/src/transport/http.rs:724 | #[expect( | before the file test mod (starts line 910): production code | async fn accept_loop(
+crates/trawl-server/tests/admission_stall.rs:24 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/capacity_metrics.rs:13 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/catalog_surface.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/common/mod.rs:12 | #![allow( | integration-test file | (module-level inner attribute)
+crates/trawl-server/tests/gc_pins.rs:10 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/hot_query.rs:6 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/http_api.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/ingest_repair_logging.rs:12 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/investigations_api.rs:17 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/investigations_attach.rs:12 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/publication_consistency.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/query_resources.rs:14 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/repin.rs:6 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/request_limit/routes.rs:20 | #![allow( | integration-test file | (module-level inner attribute)
+crates/trawl-server/tests/results_abort.rs:21 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/results_capture.rs:17 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/results_lifecycle.rs:11 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/startup_pg.rs:9 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/timestamp_repair.rs:8 | #![allow( | integration-test file | (crate-level inner attribute)
+crates/trawl-server/tests/trawld_doctor/storage.rs:8 | #![allow( | integration-test file | (module-level inner attribute)
+
+=== outer allow inventory, single-line: git grep -nE '^\s*#\[(cfg_attr\(.*)?allow\('
+crates/trawl-engine/src/scratch.rs:654:            #[allow(
+crates/trawl-engine/src/scratch.rs:741:    #[allow(
+crates/trawl-engine/src/scratch.rs:1188:        #[allow(
+crates/trawl-server/src/layout_guard.rs:158:#[allow(clippy::all)]
+crates/trawl-server/src/owner_only.rs:453:#[allow(
+crates/trawl-server/src/tls.rs:853:            #[allow(
+crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254:#[allow(dead_code)]
+
+=== outer allow inventory, multi-line aware (perl, whole-file): #[allow( / #[cfg_attr(..allow( / #[<newline> allow( (inner #![ attributes are listed in the next section)
+crates/trawl-engine/src/scratch.rs:654: #[allow( clippy::cast_possible_truncation,
+crates/trawl-engine/src/scratch.rs:741: #[allow( clippy::cast_sign_loss, clippy::unn
+crates/trawl-engine/src/scratch.rs:1188: #[allow( clippy::cast_sign_loss, cli
+crates/trawl-server/src/layout_guard.rs:158: #[allow(clippy::all)] mod tests { fn _t(bytes: &[u8]) ->
+crates/trawl-server/src/owner_only.rs:453: #[allow( clippy::cast_possible_truncation, reason =
+crates/trawl-server/src/tls.rs:853: #[allow( clippy::useless_conversion,
+crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254: #[allow(dead_code)] mod pg_tests { fn u() { wal_writer()
+
+=== inner allow/expect inventory, multi-line aware (perl, whole-file): #![allow( / #![expect( / #![cfg_attr(..allow|expect(
+crates/trawl-engine/src/lib.rs:7: #![cfg_attr( test, allow( clippy::too_many_lines,
+crates/trawl-engine/tests/duckdb_probe.rs:9: #![allow( clippy::too_many_lines, reason = "typed_casts_round_
+crates/trawl-engine/tests/regex_cost.rs:155: #![allow( clippy::too_many_lines, reason = "families() and rep
+crates/trawl-engine/tests/result_parquet.rs:8: #![allow( clippy::too_many_lines, reason = "every_column_type_
+crates/trawl-server/src/lib.rs:6: #![cfg_attr( test, allow( clippy::too_many_lines,
+crates/trawl-server/tests/admission_stall.rs:23: #![allow( clippy::too_many_lines, reason = "stalled_drain_refu
+crates/trawl-server/tests/capacity_metrics.rs:12: #![allow( clippy::too_many_lines, reason = "capacity_metrics_e
+crates/trawl-server/tests/catalog_surface.rs:7: #![allow( clippy::too_many_lines, reason = "read_commands_rend
+crates/trawl-server/tests/common/mod.rs:11: #![allow( clippy::too_many_lines, reason = "setup_with_ingest_
+crates/trawl-server/tests/common/mod.rs:15: #![allow( dead_code, reason = "each of the ~55 test binaries t
+crates/trawl-server/tests/gc_pins.rs:9: #![allow( clippy::too_many_lines, reason = "gc_dry_run_mutates
+crates/trawl-server/tests/hot_query.rs:5: #![allow( clippy::too_many_lines, reason = "pinned_where_let_h
+crates/trawl-server/tests/http_api.rs:7: #![allow( clippy::too_many_lines, reason = "the long tests run
+crates/trawl-server/tests/ingest_repair_logging.rs:11: #![allow( clippy::too_many_lines, reason = "wal_failure_counts
+crates/trawl-server/tests/investigations_api.rs:16: #![allow( clippy::too_many_lines, reason = "the two authority-
+crates/trawl-server/tests/investigations_attach.rs:11: #![allow( clippy::too_many_lines, reason = "a_key_whose_outcom
+crates/trawl-server/tests/live_chunk_calibration.rs:7: #![expect( clippy::cast_precision_loss, reason = "event and sa
+crates/trawl-server/tests/live_chunk_calibration.rs:11: #![expect( clippy::cast_possible_truncation, reason = "u64 rem
+crates/trawl-server/tests/live_chunk_calibration.rs:15: #![expect( clippy::cast_sign_loss, reason = "every f64 cast to
+crates/trawl-server/tests/publication_consistency.rs:7: #![allow( clippy::too_many_lines, reason = "queries_and_export
+crates/trawl-server/tests/query_resources.rs:13: #![allow( clippy::too_many_lines, reason = "the child bodies r
+crates/trawl-server/tests/repin.rs:5: #![allow( clippy::too_many_lines, reason = "ten long tests, on
+crates/trawl-server/tests/request_limit/routes.rs:19: #![allow( clippy::too_many_lines, reason = "control_allowance_
+crates/trawl-server/tests/request_limit/support.rs:8: #![allow( dead_code, reason = "four test binaries include this
+crates/trawl-server/tests/results_abort.rs:20: #![allow( clippy::too_many_lines, reason = "the helpers a_drop
+crates/trawl-server/tests/results_capture.rs:16: #![allow( clippy::too_many_lines, reason = "a_queued_capture_i
+crates/trawl-server/tests/results_lifecycle.rs:10: #![allow( clippy::too_many_lines, reason = "a_capture_whose_co
+crates/trawl-server/tests/startup_pg.rs:8: #![allow( clippy::too_many_lines, reason = "blocked_marker_at_
+crates/trawl-server/tests/timestamp_repair.rs:7: #![allow( clippy::too_many_lines, reason = "trigger_variants_s
+crates/trawl-server/tests/trawld_doctor/storage.rs:7: #![allow( clippy::too_many_lines, reason = "refusals() is a ta
+
+# note: matches in layout_guard.rs and tests/ingest_preview_touches_nothing.rs are inside string literals; context follows
+--- crates/trawl-server/src/layout_guard.rs:158 context
+132:          for the data root:\n{}",
+133:         offenders.join("\n")
+139:     let source = "\
+147:     let _ = chrono::NaiveDate::parse_from_str(base, \"%Y-%m-%d\");
+--- crates/trawl-server/tests/ingest_preview_touches_nothing.rs:254 context
+232:             "{needle} must be seen on a code line"
+236:             "{needle} in a comment is prose"
+243:     let source = "\
+248:     fn t() { tracing::info!(\"x\"); }
+
+--- mutation patches: BROKEN lines follow, none expected
+--- end mutation patches
+
+=== reason inventory, single-line: git grep -ohE 'reason = "[^"]*"' | sort | uniq -c | sort -rn
+      3 reason = "this pool is one session through the answer-hold proxy, which fixture_pool cannot build (ADR-0021 ruling 3)"
+      3 reason = "only the Linux mount comparison reads it"
+      3 reason = "gauge values are f64; a repin's file count stays far below 2^52"
+      2 reason = "whole is f with its fraction dropped, so whole as f64 is exact; it only breaks a tie on that fraction"
+      2 reason = "unreachable on purpose to simulate a dead catalog store; fixture_pool owns pools to fixture databases (ADR-0021 ruling 3)"
+      2 reason = "the stalled write's sessions, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
+      2 reason = "the schedule's saved query, key, interval, run cap, enabled flag, window, lag and the clock's now"
+      2 reason = "the schedule's id, key, interval, run cap, enabled flag, window, lag and the clock's now"
+      2 reason = "there is no owner off unix"
+      2 reason = "the query text, cold and hot sources, hot columns, both pin sets, the output path and the row limit"
+      2 reason = "the pass inputs: WAL and data dirs, two ages, rollup flag, hot buffer, chunk and memory limits, catalog, repin"
+      2 reason = "the investigation, actor, payload, result ids to promote, now, retention rule and lock deadline"
+      2 reason = "source_too_large"
+      2 reason = "repin"
+      2 reason = "phase selects test hooks only"
+      2 reason = "one repin request and its claim handoff: field, target type, dialect, flags, ceilings and caller"
+      1 reason = "z - era * 146_097 is the day of era, in [0, 146096], never negative"
+      1 reason = "yoe as i64 widens a u32 exactly; the line keeps the cast form of Hinnant's published algorithm"
+      1 reason = "write_volatile through a null pointer is the deliberate SIGSEGV"
+      1 reason = "write(2) of the static breadcrumb to stderr is an FFI call into libc"
+      1 reason = "which of these casts lints depends on the OS widths of mode_t and dev_t"
+      1 reason = "which of these casts lints depends on the OS widths of dev_t and ino_t"
+      1 reason = "wal_failure_counts_only_acknowledged_groups is one end-to-end scenario"
+      1 reason = "u64 remainders below ALPHABET.len() or 19 fit usize; batches and quantile ranks round up with ceil(), the publisher's interval index truncates"
+      1 reason = "u32 casts take remainders below 10^6 or 86400, and i64 micros span under 107 million epoch days, which fits i32"
+      1 reason = "typed_casts_round_so_the_conform_guard_must_round_trip and hot_and_compaction_conform_agree_across_inference_classes: one scenario each"
+      1 reason = "TRY_CAST success ratios over row counts; a ratio needs no precision past 2^52 rows"
+      1 reason = "trigger_variants_survive_ingest_compact_query is one end-to-end scenario"
+      1 reason = "the two authority-before-shape tests are route tables; the two overwrite tests are one end-to-end scenario each"
+      1 reason = "the tick's gates read top to bottom in the order they run"
+      1 reason = "the slope is RSS bytes per view byte, so its ceiling in parts per million is far below u64::MAX"
+      1 reason = "the slope is clamped at 0.0 by max before it is scaled and cast"
+      1 reason = "the schedule's saved query, key, interval, run cap, window, lag and the clock's now"
+      1 reason = "the run's id, status, duration, row count, error and stored result data or path"
+      1 reason = "the roots, config, evidence, tick record, sampled date, and the injected free-space and delete functions"
+      1 reason = "there is no uid off unix"
+      1 reason = "the refused closure captures the tracker entry and timing account this body opens, and both format paths call it"
+      1 reason = "the queue lives on self only under cfg(test) or test-support; the signature stays the same in every build"
+      1 reason = "the query text, cold and hot sources, hot columns, both pin sets and the row limit"
+      1 reason = "the query text, cold and hot sources, hot columns, both pin sets and the row cap"
+      1 reason = "the probe watches the handle `RequestInProgress` holds for its Drop"
+      1 reason = "the probe lives on self only under cfg(test) or test-support; the signature stays the same in every build"
+      1 reason = "the pass inputs: WAL and data dirs, age, rollup flag, hot buffer, chunk and memory limits and catalog"
+      1 reason = "the parts of one query log row: key, DSL, pool debug, phase timings, result, duration and error"
+      1 reason = "the parameters are the fixture's knobs: config sections, row caps, body limits, pool size and boot hook"
+      1 reason = "the panic arm's ordering is the point; splitting moves the registry settlement away from the writes it precedes"
+      1 reason = "the open transaction, investigation, its locked row, actor, payload, encoded text, now and retention rule"
+      1 reason = "the open transaction, investigation, actor, payload, its encoded text, result ids to promote, now and retention rule"
+      1 reason = "the no-op build keeps the &mut self signature of the recording note"
+      1 reason = "the loop's dirs, cadence, rollup flag, chunk and memory limits, hot buffer, stats, catalog, repin and shutdown"
+      1 reason = "the long tests run end to end over HTTPS against a booted trawld; every_handlers_route_judges_authority_before_request_shape is a route-by-authority matrix"
+      1 reason = "the job's passes, the final pass under exclusion and its settlement run in order in one body"
+      1 reason = "the job's id, field, source type, reading, terms, scan tallies, cancel handle and rollup pause"
+      1 reason = "the job's id, field, source type, reading, terms, scan tallies and cancel handle"
+      1 reason = "the investigation, finding seq, expected seq, new status, actor, now and retention rule of one appended FindingStatus entry"
+      1 reason = "the hot query inputs and row cap, plus the cancel latch, phase clock and RE2 thread allowance"
+      1 reason = "the hot export inputs, plus the cancel latch, phase clock and RE2 thread allowance"
+      1 reason = "the helpers a_dropped_capture_holds_its_charges_* and a_capture_dropped_while_duckdb_executes_* are one scenario each"
+      1 reason = "the held write's session, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
+      1 reason = "the gauges are f64 approximations of u64 byte counts; precision loss above 2^53 bytes only affects the displayed gauges"
+      1 reason = "the gauge is an f64 approximation of a u64 byte count; precision loss above 2^53 bytes only affects the displayed gauge"
+      1 reason = "the gate is a regex in the shipped Vector config, not query text: this compares the engine's reading of it with trawld's rule"
+      1 reason = "the floor-division branches make every value cast to u32 a non-negative remainder"
+      1 reason = "the fit count, view bytes and RSS medians in bytes are far below 2^52, so the least-squares inputs are exact"
+      1 reason = "the field is never read: it is held so the directory outlives the pool"
+      1 reason = "the engine's stores, cache, coordinator, pool, directories, memory limit, disk floor and job generation"
+      1 reason = "the emitted query, output path and row limit, plus the cancel latch, phase clock, RE2 allowance and ledger"
+      1 reason = "the day of era is in [0, 146096], and a year from an i32 day count is within 6 million of 1970, so it fits i32"
+      1 reason = "the config, metrics handle, derivation, auth and storage states, scratch lock, results root and results clock"
+      1 reason = "the commit, best-effort history and the deadline refusal of one capture stay in order"
+      1 reason = "the claimed job's id, field, source type, reading, dry-run flag, terms, cancel handle and permit"
+      1 reason = "the child bodies regex_reservation_child and regex_batch_re2_child are one end-to-end scenario each"
+      1 reason = "the cast truncates only where RawMode is u16, so no single expect holds on every OS"
+      1 reason = "the capture's query id, DSL, source, row cap, deadline, work context and finish callback"
+      1 reason = "the capset syscall reads through raw pointers to the header and data locals"
+      1 reason = "the capget syscall takes raw pointers to the header, which it reads, and the data array, which it writes"
+      1 reason = "the accept select and the shutdown drain share the receivers set up at the top"
+      1 reason = "ten long tests, one end-to-end repin scenario per test"
+      1 reason = "taking the gate by value spends it: one row per gate"
+      1 reason = "sweep's roots, config, evidence, tick, date and injected functions, plus the candidates left after age expiry"
+      1 reason = "StorageState::connect is the named production pool owner for trawld's app-state database (ADR-0021 ruling 3)"
+      1 reason = "st_nlink is u64 on x86_64 Linux, where u64::from is a no-op, and u16 on macOS"
+      1 reason = "st_nlink is u64 on x86_64 Linux and u16 on macOS, so the conversion is useless on one and needed on the other"
+      1 reason = "st_mode is u32 on Linux, so its cast is a no-op there; st_dev is dev_t, i32 on macOS and u64 on Linux"
+      1 reason = "steps 1 to 8 above run in order, each recording its decision in the Lineage as it makes it"
+      1 reason = "st_dev is dev_t, i32 on macOS and u64 on Linux, and st_ino may already be u64; the bits only identify a file"
+      1 reason = "stalled_drain_refuses_ingest_and_keeps_reads_exact and overhang_stall_stays_bounded are one end-to-end scenario each"
+      1 reason = "SQL text lengths in bytes, far below 2^52"
+      1 reason = "socket(2) opens the test's seqpacket descriptor through libc"
+      1 reason = "`size_of::<ucred>()` is 12, which fits `socklen_t` with room to spare"
+      1 reason = "sized.b_ppm is a slope in parts per million far below 2^52, divided by 1e6 to print a dimensionless slope"
+      1 reason = "setup_with_ingest_config and prepare_over are fixture builders, each one setup sequence"
+      1 reason = "self holds the injected withdrawal fault only under cfg(test)"
+      1 reason = "self holds the injected staging-file unlink fault only under cfg(test)"
+      1 reason = "self holds the injected forced WAL names only under cfg(test)"
+      1 reason = "self holds the injected directory-sync faults only under test or test-support"
+      1 reason = "self holds the clock offset only under cfg(test)"
+      1 reason = "scratch_refusals_read_word_for_word is a table of 23 independent (ScratchError, message) cases"
+      1 reason = "reuses this unit test's sqlx fixture PgConnectOptions; fixture_pool_with_acquire_timeout takes a DSN (ADR-0021 ruling 3)"
+      1 reason = "refusals() is a table of independent Refusal fixture rows"
+      1 reason = "recovery, the marker scan and each env's WAL listing run in the order the comments inside state"
+      1 reason = "reads every subsystem's counters into one MonitorSnapshot in a single pass"
+      1 reason = "read_commands_render_populated_output and the_ack_audit_records_the_actor_and_never_the_note are one end-to-end scenario each"
+      1 reason = "RawMode is u32 on Linux and u16 on macOS, so the truncation lint fires only on macOS"
+      1 reason = "RawMode is u32 on Linux and u16 on macOS; permission bits fit both"
+      1 reason = "RawMode is u32 on Linux and u16 on macOS; `mode` holds only the 0o7777 bits"
+      1 reason = "query text, source, pins, output path and row limit, plus the cancel latch, phase clock and RE2 thread allowance"
+      1 reason = "query text, source, pins, origin and row cap, plus the cancel latch, phase clock and RE2 thread allowance"
+      1 reason = "queries_and_exports_wait_for_publish_and_drain is one end-to-end scenario"
+      1 reason = "prctl(PR_SET_PTRACER) names the monitor through an FFI call into libc"
+      1 reason = "prctl(PR_SET_PDEATHSIG) arms the parent-death signal through libc"
+      1 reason = "prctl(PR_SET_NO_NEW_PRIVS) is an FFI call into libc"
+      1 reason = "prctl(PR_GET_DUMPABLE) reads the dumpable flag through libc"
+      1 reason = "pinned_where_let_hot_cold_and_stream_agree and severity_pin_agrees_hot_cold_and_stream each run a table of DSL cases"
+      1 reason = "phases 1 to 4 run in order: pins become durable before any parquet write (ADR-0009)"
+      1 reason = "per-second rates of u64 counters for the dashboard; f64 is exact below 2^52"
+      1 reason = "OwnedFd::from_raw_fd takes ownership of the descriptor socket(2) returned"
+      1 reason = "OwnedFd::from_raw_fd takes ownership of the descriptor accept(2) returned"
+      1 reason = "operator"
+      1 reason = "only the pass log reads it"
+      1 reason = "one value per process, parked in main's frame for the run; boxing the Linux guard would add an allocation for nothing"
+      1 reason = "one value per process, built once by init; boxing the Linux guard would add an allocation for nothing"
+      1 reason = "one step's state, key, attach target, executed DSL, bounds, request id, query id and deadline"
+      1 reason = "one session, through the proxy, which fixture_pool, the test pool owner, cannot route (ADR-0021 ruling 3)"
+      1 reason = "one service batch: WAL files, data and WAL dirs, env, service, memory limit, catalog, hot buffer, batch ids"
+      1 reason = "one seam, every production argument plus the two it adds"
+      1 reason = "one route per API endpoint, with its layers, in one table"
+      1 reason = "one rewrite: connection, source and destination, schema, layout, field, reading, flipped pins, precount"
+      1 reason = "one repin request: field, target type, dialect, dry-run and force flags, ceilings and caller"
+      1 reason = "one repin request and its bound: field, target type, dialect, dry-run and force flags, ceilings and caller"
+      1 reason = "one query request: the pending id, tracker entry and timing account open and drop in a fixed order"
+      1 reason = "one pass: data and shadow dirs, memory limit, field, reading, flipped pins, tallies, build state, cancel handle"
+      1 reason = "one loop: the wait select, the pressure-generation wakes, the pass and its outcome logging"
+      1 reason = "one ingest's state, writer, events, WAL paths, reservation, key, and its wire sizes and phase timings"
+      1 reason = "one file: connection, data and shadow dirs, relative path, field, reading, flipped pins and precount"
+      1 reason = "one exhaustive match over every error variant, which wildcard_enum_match_arm below checks"
+      1 reason = "one describe call per metric the server exports"
+      1 reason = "one connection: stream, peer, sender, door, service map, default service, idle timeout, event cap, stats, shutdown"
+      1 reason = "one claim spans every gate: each refusal or cancel ends the claimed job, and a job past every gate is handed to run_job"
+      1 reason = "one capture row: results state, key, id, kind, query, resolved bounds, captured data, investigation"
+      1 reason = "one blocking run: executor, cancel latch, phase clock, DSL, source, input, pins, row cap, debug flag, callback"
+      1 reason = "one arm per refusal, each with its fixed sentences"
+      1 reason = "no_trawl_grant"
+      1 reason = "n is a row index under ROWS, far below 2^52"
+      1 reason = "&mut self reaches the queue only under cfg(test) or test-support; the signature stays the same in every build"
+      1 reason = "long unit-test items are case tables, such as source's service_pins_boolean_matrix, or one end-to-end scenario per test"
+      1 reason = "loads the field pins before wiring the hot buffer and executor, then waits for the first engine sample before returning"
+      1 reason = "listen(2) on the bound test socket is an FFI call into libc"
+      1 reason = "keep the publication and retirement order together"
+      1 reason = "keep recovery and every gated merge of a day together"
+      1 reason = "keep every per-file gate in the order the walk applies it"
+      1 reason = "getsockopt(SO_PEERCRED) writes the peer credential through a raw pointer"
+      1 reason = "geteuid is a libc FFI call, even though it cannot fail"
+      1 reason = "gc_dry_run_mutates_nothing_and_execution_audits_every_deleted_pin is one end-to-end scenario"
+      1 reason = "gauge values are f64; WAL and parquet file counts and byte totals stay far below 2^52"
+      1 reason = "gauge values are f64; the pin cap is exact"
+      1 reason = "gauge values are f64; sizes stay far below 2^52"
+      1 reason = "gauge values are f64; permit, lease, buffer and interval counts stay far below 2^52"
+      1 reason = "gauge values are f64; buffered event and byte counts stay far below 2^52"
+      1 reason = "gauge values are f64; a 10k cap is exact"
+      1 reason = "four test binaries include this module, and each uses a different subset of its helpers"
+      1 reason = "four independent facts one prefix strip records; they are not states of one enum"
+      1 reason = "fixture_pool_with_acquire_timeout is the one raw-pool owner in tests, and fixture_pool calls it (ADR-0021 ruling 3)"
+      1 reason = "five independent subsystem health flags, each of which alone degrades the status; none implies another"
+      1 reason = "f is bounded to [-2^63, 2^63) before the cast, and dropping its fraction is the point"
+      1 reason = "f is bounded to [0, 2^64) before the cast, and dropping its fraction is the point"
+      1 reason = "f is at least 0.0 before the cast"
+      1 reason = "families() and reported() are tables of independent named regex templates"
+      1 reason = "exact below 2^53 µs, 285 years"
+      1 reason = "evidence_budget_exceeded"
+      1 reason = "every f64 cast to usize is a ratio of non-negative durations, or a quantile in [0, 1] times a count"
+      1 reason = "every_column_type_is_stored_exactly_and_reads_back is one scenario whose 13-column fixture is written inline"
+      1 reason = "event and sample counts cast to f64 are far below 2^52, so the rates and ranks start from exact counts"
+      1 reason = "each of the ~55 test binaries that include this module uses a different subset of its helpers"
+      1 reason = "display-only ratios of a model's byte charge to a measured per-site byte figure, both below 2^52"
+      1 reason = "display-only MiB figures; callers pass RSS deltas and model charges in bytes, both below 2^52"
+      1 reason = "display-only f64 figures from RSS deltas in bytes and pattern and copy counts, all below 2^52"
+      1 reason = "dispatch and the worker closure that writes and reads back the export file stay in one body"
+      1 reason = "dispatch and the worker closure that runs and records the capture stay in one body"
+      1 reason = "dispatch and the worker closure stay together, so a panic in the stored-result read reaches the slot cleanup"
+      1 reason = "dispatch and the worker closure stay together, so a panic in discovery, snapshot or walk reaches the slot cleanup"
+      1 reason = "CrashEvent is an unsafe trait: on_crash runs inside the signal handler"
+      1 reason = "control_allowance_survives_regular_saturation is one end-to-end scenario"
+      1 reason = "connect(2) reads the abstract address through a raw pointer"
+      1 reason = "clamped to 0.0 by max before the cast"
+      1 reason = "capacity_metrics_endpoint_exposes_query_scratch_and_role_series_only is one end-to-end scenario"
+      1 reason = "byte sizes of regex views held in memory, bounded by host RAM far below 2^52, so f64 holds them exactly"
+      1 reason = "byte sizes of compiled regex programs held in memory, bounded by host RAM far below 2^52, so f64 holds them exactly"
+      1 reason = "boot runs config, derivation, telemetry, backends and listeners in the order the comments inside state"
+      1 reason = "blocked_marker_at_boot_refuses_reads_until_resolved is one end-to-end scenario"
+      1 reason = "bind(2) reads the abstract address through a raw pointer"
+      1 reason = "because stored logs must not be readable by other local users"
+      1 reason = "authority, validation, resolution, admission and execution run in order under one deadline budget"
+      1 reason = "a `u8` byte into `c_char`, which is signed on x86_64 and x86; only the bit pattern reaches the kernel"
+      1 reason = "a run's duration in ms; u64 milliseconds cover 584 million years"
+      1 reason = "a ratio of two RSS deltas in bytes, each a few hundred MiB, far below 2^52"
+      1 reason = "a_queued_capture_is_cancellable_by_its_owner is one end-to-end scenario"
+      1 reason = "a printed ratio of two RSS deltas in bytes, each bounded by host RAM, far below 2^52"
+      1 reason = "a pass count far below 2^52"
+      1 reason = "a mean of BIGINT millisecond durations fits u64 once clamped at 0; the cast drops fractional milliseconds on purpose"
+      1 reason = "a_key_whose_outcomes_wait_for_the_writer_* and a_keys_refused_captures_* are one end-to-end scenario each"
+      1 reason = "`AF_UNIX` is 1 and the address length is under 128, so both fit their kernel types"
+      1 reason = "accept(2) takes one pending connection through libc with null address pointers"
+      1 reason = "a_capture_whose_commit_is_undecided_at_shutdown_survives_the_restart is one end-to-end scenario"
+      1 reason = "1,000,032 fits i64"
+      1 reason = "..."
+
+=== reason inventory, rustfmt-wrapped (reason =<newline>"...")
+
+=== reasons totals
+single-line: 225
+wrapped:     0

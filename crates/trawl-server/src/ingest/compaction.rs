@@ -364,7 +364,14 @@ async fn pressure_changed(
 /// the extra passes stay bounded.
 ///
 /// Stops when `shutdown_rx` receives a signal.
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // internal API, config struct is overkill here
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the loop's dirs, cadence, rollup flag, chunk and memory limits, hot buffer, stats, catalog, repin and shutdown"
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one loop: the wait select, the pressure-generation wakes, the pass and its outcome logging"
+)]
 pub fn spawn_compaction(
     wal_dir: PathBuf,
     data_dir: PathBuf,
@@ -613,7 +620,10 @@ async fn hold_boot_pass_for_test(shutdown_rx: &mut watch::Receiver<bool>) -> boo
 /// `catalog` carries the field-catalog store + pin cache (ADR-0009).
 /// `None` (tests, embedded-style callers) conforms each batch against
 /// the envelope seed plus its own local pins, without persistence.
-#[allow(clippy::too_many_arguments)] // internal API, config struct is overkill here
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the pass inputs: WAL and data dirs, age, rollup flag, hot buffer, chunk and memory limits and catalog"
+)]
 pub async fn compact_once(
     wal_dir: &Path,
     data_dir: &Path,
@@ -649,7 +659,10 @@ pub async fn compact_once(
 /// older than twice it are removed. `wal_min_age` selects the WAL files the
 /// pass compacts: those older than it, or every file, a future mtime
 /// included, when it is zero (a pressure pass, ADR-0043).
-#[allow(clippy::too_many_arguments)] // internal API, config struct is overkill here
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the pass inputs: WAL and data dirs, two ages, rollup flag, hot buffer, chunk and memory limits, catalog, repin"
+)]
 pub async fn compact_once_coordinated(
     wal_dir: &Path,
     data_dir: &Path,
@@ -707,7 +720,14 @@ struct PassOutcome {
 }
 
 /// [`compact_once_coordinated`], with the counts the loop's cadence needs.
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // internal API, config struct is overkill here
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the pass inputs: WAL and data dirs, two ages, rollup flag, hot buffer, chunk and memory limits, catalog, repin"
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "recovery, the marker scan and each env's WAL listing run in the order the comments inside state"
+)]
 async fn compact_pass(
     wal_dir: &Path,
     data_dir: &Path,
@@ -1412,7 +1432,10 @@ fn historical_rollup_date(path: &Path, today: &str) -> Option<String> {
 /// A `(date, service)` with any hourly output a publication marker claims
 /// is skipped: rolling it up would delete the canonical file whose identity
 /// recovery checks, and the marker would then read as a contradiction.
-#[allow(clippy::too_many_lines)] // keep recovery and every gated merge of a day together
+#[expect(
+    clippy::too_many_lines,
+    reason = "keep recovery and every gated merge of a day together"
+)]
 async fn rollup_env_once(
     env: &str,
     data_dir: &Path,
@@ -2329,7 +2352,10 @@ fn rollup_day_coordinated(
 /// The fallible body of one per-service rollup. Increments `*quarantined` as
 /// corrupt inputs are renamed aside; [`rollup_day_coordinated`] pairs that running
 /// count with this `Result` so a mid-merge `Err` can't lose it.
-#[allow(clippy::too_many_lines)] // keep the publication and retirement order together
+#[expect(
+    clippy::too_many_lines,
+    reason = "keep the publication and retirement order together"
+)]
 fn rollup_day_inner(
     day_dir: &Path,
     service: &str,
@@ -2605,7 +2631,14 @@ struct PublishIncomplete {
 /// With `catalog: None` (tests, embedded-style callers) the pins are the
 /// envelope seed plus this batch's own proposals — same conform algebra,
 /// no persistence and no invariant across processes.
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // internal API, config struct is overkill here
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one service batch: WAL files, data and WAL dirs, env, service, memory limit, catalog, hot buffer, batch ids"
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "phases 1 to 4 run in order: pins become durable before any parquet write (ADR-0009)"
+)]
 async fn compact_service_batch(
     wal_files: &[PathBuf],
     data_dir: &Path,
@@ -3801,7 +3834,10 @@ const SAMPLE_CANDIDATES: usize = MAX_CONFLICT_SAMPLES * 2;
 ///
 /// Returns one entry per input column, in order; `None` for an all-null
 /// column — that pin defers.
-#[allow(clippy::cast_precision_loss)] // ratios over row counts
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "TRY_CAST success ratios over row counts; a ratio needs no precision past 2^52 rows"
+)]
 fn run_pin_ladders(
     conn: &duckdb::Connection,
     columns: &[&ColInfo],
@@ -6927,7 +6963,6 @@ mod tests {
 
     /// `catalog` is the dead catalog for [`ChunkEnd::CatalogUnreachable`],
     /// and `None` for every other end.
-    #[allow(clippy::too_many_lines)] // one fixture, every way the chunk can end
     pub(super) async fn quarantined_chunk_ends(end: ChunkEnd, catalog: Option<&CatalogContext>) {
         assert_eq!(
             catalog.is_some(),
@@ -10322,7 +10357,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)] // one table of faults, one set of checks
     fn rollup_sync_failure_matrix() {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         enum After {
@@ -10466,7 +10500,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)] // one table of states, one set of checks
     fn rollup_recovery_matrix() {
         use rollup_marker::Proof;
 
@@ -13579,7 +13612,7 @@ mod tests {
             runs >= 2,
             "the loop kept running passes ({runs} in {elapsed:?})"
         );
-        #[allow(clippy::cast_precision_loss, reason = "a pass count far below 2^52")]
+        #[expect(clippy::cast_precision_loss, reason = "a pass count far below 2^52")]
         let runs_f = runs as f64;
         assert!(
             runs_f <= bound,
@@ -14441,7 +14474,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)] // one flat table, one row per branch
     fn cadence_follows_failures_eligible_and_drained_batches() {
         use AdmissionState::{Open, Pressure, Refusing};
         let interval = Duration::from_secs(3600);
@@ -15010,9 +15042,10 @@ mod pg_tests {
 
     #[tokio::test]
     async fn quarantined_batches_drain_when_the_catalog_is_unreachable() {
-        // Deliberately unreachable: this pool simulates a dead catalog
-        // store, not a fixture database (ADR-0021 ruling 3).
-        #[allow(clippy::disallowed_methods)]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "unreachable on purpose to simulate a dead catalog store; fixture_pool owns pools to fixture databases (ADR-0021 ruling 3)"
+        )]
         let dead_catalog = CatalogContext {
             store: crate::store::CatalogStore::new(
                 sqlx::postgres::PgPoolOptions::new()

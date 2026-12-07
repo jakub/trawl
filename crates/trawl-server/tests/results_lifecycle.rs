@@ -7,6 +7,11 @@
 //! across a restart; its file removed or changed out of band; a tombstone
 //! that outlives its lifetime. Every refusal carries its request id.
 
+#![allow(
+    clippy::too_many_lines,
+    reason = "a_capture_whose_commit_is_undecided_at_shutdown_survives_the_restart is one end-to-end scenario"
+)]
+
 mod common;
 
 use std::sync::{Arc, OnceLock};
@@ -598,7 +603,6 @@ const RUNTIME_SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 /// serving the request. The state, its pools and the held transaction
 /// belong to the test's runtime and outlive it.
 #[test]
-#[allow(clippy::too_many_lines)] // one linear narrative across two runtimes
 fn a_capture_whose_commit_is_undecided_at_shutdown_survives_the_restart() {
     let test = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

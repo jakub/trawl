@@ -722,7 +722,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[allow(clippy::too_many_lines)] // three cancels on one allowance, in order
     async fn a_cancel_stops_a_preparation_and_its_slot_wait() {
         use crate::pool::{ExecutorPool, WorkKind};
         use std::sync::atomic::Ordering::SeqCst;

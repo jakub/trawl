@@ -156,7 +156,10 @@ impl Default for RateTracker {
 }
 
 impl RateTracker {
-    #[allow(clippy::cast_precision_loss)] // dashboard display — u64→f64 precision loss is fine
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "per-second rates of u64 counters for the dashboard; f64 is exact below 2^52"
+    )]
     pub fn update(&mut self, total_queries: u64, total_ingest: u64, total_syslog: u64) {
         let elapsed = self.last_tick.elapsed().as_secs_f64();
         if elapsed > 0.0 {
@@ -224,7 +227,10 @@ impl MonitorState {
         self.scheduler_enabled
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "reads every subsystem's counters into one MonitorSnapshot in a single pass"
+    )]
     pub fn snapshot(&mut self) -> MonitorSnapshot {
         let pool = &self.state.query.pool;
         let tracker = &self.state.query.tracker;

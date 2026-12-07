@@ -549,9 +549,14 @@ impl AppState {
         .await
     }
 
-    // Linear assembly, clearer unsplit; each argument is a part the caller
-    // opened or connected.
-    #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "loads the field pins before wiring the hot buffer and executor, then waits for the first engine sample before returning"
+    )]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the config, metrics handle, derivation, auth and storage states, scratch lock, results root and results clock"
+    )]
     pub async fn from_parts(
         config: &Config,
         metrics_handle: metrics_exporter_prometheus::PrometheusHandle,

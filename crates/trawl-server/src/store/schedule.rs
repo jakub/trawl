@@ -606,7 +606,10 @@ impl ScheduleStore {
     /// application instant per tick and compares fire cursors against it,
     /// and a test driving a fake clock has to be able to create a schedule
     /// that is due at its own instant.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the schedule's saved query, key, interval, run cap, window, lag and the clock's now"
+    )]
     pub async fn create_schedule(
         &self,
         saved_query_id: i64,
@@ -635,7 +638,10 @@ impl ScheduleStore {
     }
 
     /// Update an existing schedule. Returns `NotFound` if not owned by `key_id`.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the schedule's id, key, interval, run cap, enabled flag, window, lag and the clock's now"
+    )]
     pub async fn update_schedule(
         &self,
         id: i64,
@@ -681,7 +687,10 @@ impl ScheduleStore {
     /// [`super::SavedQueryStore::update_checked`] — the other direction takes
     /// the same lock first, so one of the two waits and sees the other's
     /// committed text.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the schedule's saved query, key, interval, run cap, enabled flag, window, lag and the clock's now"
+    )]
     pub async fn set_schedule_checked(
         &self,
         saved_query_id: i64,
@@ -1122,7 +1131,10 @@ impl ScheduleStore {
     /// gets this: a finish landing on a terminal row is not the run
     /// succeeding. The one-running-row index is what keeps it race-free,
     /// since no tick can claim while the manual run is in flight.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the run's id, status, duration, row count, error and stored result data or path"
+    )]
     pub async fn finish_run(
         &self,
         run_id: i64,
@@ -1632,7 +1644,14 @@ impl ScheduleStore {
             Ok(u64::try_from(row.try_get::<i64, _>(name)?).unwrap_or_default())
         };
         let avg: Option<f64> = row.try_get("avg_ms")?;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a mean of BIGINT millisecond durations fits u64 once clamped at 0; the cast drops fractional milliseconds on purpose"
+        )]
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "clamped to 0.0 by max before the cast"
+        )]
         let avg_ms = avg.map(|v| v.max(0.0) as u64);
         Ok((
             get_u64("total")?,
@@ -1950,7 +1969,10 @@ async fn lock_for_claim(
 /// Logging is the caller's, deliberately. This function can run inside a
 /// transaction that later rolls back, and "Schedule created" is not a thing
 /// to say about a row nobody can see.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the schedule's saved query, key, interval, run cap, enabled flag, window, lag and the clock's now"
+)]
 async fn create_schedule_in(
     conn: &mut sqlx::PgConnection,
     saved_query_id: i64,
@@ -2017,7 +2039,10 @@ async fn create_schedule_in(
 ///
 /// `runs_claimed` is not written at all: an edit keeps the run budget the
 /// schedule has spent.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the schedule's id, key, interval, run cap, enabled flag, window, lag and the clock's now"
+)]
 async fn update_schedule_in(
     conn: &mut sqlx::PgConnection,
     id: i64,

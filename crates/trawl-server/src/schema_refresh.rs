@@ -88,7 +88,10 @@ pub fn spawn_schema_refresh(state: AppState) -> JoinHandle<()> {
 /// An empty set on a postgres blip would silently un-badge every degraded
 /// field on the install for as long as the blip lasts. The gauge is left
 /// alone for the same reason.
-#[allow(clippy::cast_precision_loss)] // gauge values are f64; the pin cap is exact
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "gauge values are f64; the pin cap is exact"
+)]
 pub async fn refresh_degraded_fields(state: &AppState) {
     // Taken before the await: the schema cache is a sync mutex, and it is
     // the attribution read's service axis.

@@ -1270,7 +1270,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn service_pins_boolean_matrix() {
         let any = Services::Any;
         for (dsl, expected) in [
@@ -2317,7 +2316,6 @@ mod tests {
     /// directory, so the empty-selection fallback cannot answer for the
     /// walk, and no file may be selected twice.
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn last_window_reaches_every_row_within_the_lead() {
         use std::collections::HashSet;
         use trawl_core::ast::{TimeUnit, TrawlDuration};

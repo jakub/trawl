@@ -414,10 +414,6 @@ mod sys {
                 continue;
             }
             let stat = rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
-            #[allow(
-                clippy::unnecessary_cast,
-                reason = "st_mode is u32 on Linux and u16 on macOS"
-            )]
             let regular = FileType::from_raw_mode(stat.st_mode as _) == FileType::RegularFile;
             out.push(Entry {
                 name: std::ffi::OsStr::from_bytes(name.to_bytes()).to_owned(),

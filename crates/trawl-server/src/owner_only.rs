@@ -446,8 +446,11 @@ where
     })
 }
 
+#[expect(
+    clippy::allow_attributes,
+    reason = "RawMode is u32 on Linux and u16 on macOS, so the truncation lint fires only on macOS"
+)]
 #[allow(
-    clippy::unnecessary_cast,
     clippy::cast_possible_truncation,
     reason = "RawMode is u32 on Linux and u16 on macOS; permission bits fit both"
 )]

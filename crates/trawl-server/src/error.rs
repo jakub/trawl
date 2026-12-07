@@ -1071,7 +1071,10 @@ impl ServerError {
 
     /// The status and the envelope this error answers with. Pure: the log of
     /// a fault is [`Self::log_fault`]'s, written once per response.
-    #[allow(clippy::too_many_lines)] // exhaustive error table is cohesive
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one exhaustive match over every error variant, which wildcard_enum_match_arm below checks"
+    )]
     #[deny(clippy::wildcard_enum_match_arm)]
     fn rendered(&self) -> (StatusCode, trawl_api::ErrorEnvelope) {
         use trawl_api::{ErrorCode, ErrorEnvelope};
@@ -3466,7 +3469,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[allow(clippy::too_many_lines)] // one flat table of facts, one row per answer
     async fn approved_domain_facts_remain_actionable() {
         use serde_json::json;
 
