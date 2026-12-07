@@ -17,7 +17,7 @@ load1() { cut -d' ' -f1 /proc/loadavg; }
 
 sync
 waited=0
-until awk -v load="$(load1)" 'BEGIN { exit !(load < 3) }' && ! pgrep -x 'cargo|rustc|clippy-driver' >/dev/null; do
+until awk -v l1="$(load1)" 'BEGIN { exit !(l1 < 3) }' && ! pgrep -x 'cargo|rustc|clippy-driver' >/dev/null; do
   if ((waited >= 1200)); then
     echo "box never went quiet: load1 $(load1) after ${waited}s" >&2
     pgrep -a -x 'cargo|rustc|clippy-driver' >&2 || true
