@@ -15,8 +15,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use common::mcp::{DEADLINE, Era, Mcp, home};
-use common::{Options, Server};
+use common::mcp::{DEADLINE, Era, Mcp, home, home_as};
+use common::{AGENT_PERMISSIONS, Options, Server};
 use serde_json::{Value, json};
 use trawl_server::results::ResultsClock;
 
@@ -134,14 +134,14 @@ fn sent(at: DateTime<Utc>) -> DateTime<Utc> {
 
 /// What `/api/v1/queries` and the agent's result list hold: a read that
 /// re-ran a query, or captured again, changes one of them.
-async fn executions(server: &Server) -> (Vec<u64>, Vec<u64>, Vec<String>) {
+async fn executions(server: &Server, token: &str) -> (Vec<u64>, Vec<u64>, Vec<String>) {
     let queries = server
         .client(&server.admin_token)
         .queries()
         .await
         .expect("list the queries");
     let results = server
-        .client(&server.agent_token)
+        .client(token)
         .list_results()
         .await
         .expect("list the agent's results");
@@ -152,7 +152,13 @@ async fn executions(server: &Server) -> (Vec<u64>, Vec<u64>, Vec<String>) {
     )
 }
 
-async fn every_tool(server: &Server, home: &Path, era: Era, now: DateTime<Utc>) -> Vec<Value> {
+async fn every_tool(
+    server: &Server,
+    token: &str,
+    home: &Path,
+    era: Era,
+    now: DateTime<Utc>,
+) -> Vec<Value> {
     let case = format!("era {}", era.version());
     let mut mcp = Mcp::spawn(home, era);
     mcp.open().await;
@@ -253,7 +259,7 @@ async fn every_tool(server: &Server, home: &Path, era: Era, now: DateTime<Utc>) 
     assert!(excerpt.contains('^'), "{case}: {excerpt}");
     assert!(invalid.text.contains('^'), "{case}: {}", invalid.text);
 
-    let before = executions(server).await;
+    let before = executions(server, token).await;
     for (query, message, hint) in [
         (
             r#"last=1h | where match(message, "x")"#,
@@ -320,7 +326,7 @@ async fn every_tool(server: &Server, home: &Path, era: Era, now: DateTime<Utc>) 
         );
     }
     assert_eq!(
-        executions(server).await,
+        executions(server, token).await,
         before,
         "{case}: validation ran nothing and captured nothing"
     );
@@ -379,7 +385,7 @@ async fn every_tool(server: &Server, home: &Path, era: Era, now: DateTime<Utc>) 
 
     let result_id = view["result_id"].as_str().unwrap().to_owned();
     let listed = server
-        .client(&server.agent_token)
+        .client(token)
         .list_results()
         .await
         .expect("list the agent's results");
@@ -557,7 +563,7 @@ async fn every_tool(server: &Server, home: &Path, era: Era, now: DateTime<Utc>) 
         None => assert!(calls_dropped, "{case}: {}", tight.text),
     }
 
-    let before = executions(server).await;
+    let before = executions(server, token).await;
     let page = mcp
         .call(
             "read",
@@ -619,7 +625,7 @@ async fn every_tool(server: &Server, home: &Path, era: Era, now: DateTime<Utc>) 
         columns.text
     );
     assert_eq!(
-        executions(server).await,
+        executions(server, token).await,
         before,
         "{case}: read and fields ran nothing and captured nothing"
     );
@@ -894,10 +900,16 @@ async fn every_tool_answers_in_both_protocol_eras() {
     })
     .await;
     let now = seed(&mut server).await;
-    let home = home(&server);
     let mut listed = Vec::new();
     for era in Era::ALL {
-        listed.push(every_tool(&server, home.path(), era, now).await);
+        let token = server
+            .mint(
+                &format!("trawl-agent-{}", era.version()),
+                &AGENT_PERMISSIONS,
+            )
+            .await;
+        let home = home_as(&server, &token);
+        listed.push(every_tool(&server, &token, home.path(), era, now).await);
     }
     assert_eq!(
         listed[0], listed[1],
@@ -1058,7 +1070,7 @@ async fn an_expired_capture_reads_as_result_gone_in_both_eras() {
         );
         let result_id = view["result_id"].as_str().unwrap().to_owned();
         let deadline = instant(&view["expires_at"]);
-        let before = executions(&server).await;
+        let before = executions(&server, &server.agent_token).await;
         assert!(before.2.contains(&result_id), "{case}: {before:?}");
 
         clock.set(deadline + TimeDelta::seconds(1));
@@ -1089,7 +1101,7 @@ async fn an_expired_capture_reads_as_result_gone_in_both_eras() {
             fields.text
         );
 
-        let after = executions(&server).await;
+        let after = executions(&server, &server.agent_token).await;
         assert_eq!(
             (&after.0, &after.1),
             (&before.0, &before.1),
