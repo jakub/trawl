@@ -176,12 +176,16 @@ struct EnvBatch<'a> {
 #[derive(Debug)]
 struct HelperBudget {
     free: AtomicUsize,
+    #[cfg(test)]
+    capacity: usize,
 }
 
 impl HelperBudget {
     const fn new(slots: usize) -> Self {
         Self {
             free: AtomicUsize::new(slots),
+            #[cfg(test)]
+            capacity: slots,
         }
     }
 
@@ -1683,6 +1687,7 @@ mod tests {
     #[test]
     fn production_batches_take_helpers_from_the_process_budget() {
         const TRIES: usize = 200;
+        assert_eq!(HELPER_BUDGET.capacity, 64, "the process helper cap");
         let tmp = tempfile::tempdir().unwrap();
         let writer = warm_writer(tmp.path());
 
