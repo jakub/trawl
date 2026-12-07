@@ -282,6 +282,9 @@ impl StageBarrier {
 }
 
 #[cfg(test)]
+const HELPER_PANIC_AT: &str = "injected panic in a WAL staging helper that owns ";
+
+#[cfg(test)]
 thread_local! {
     static PANIC_BEFORE_FSYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -720,10 +723,14 @@ impl WalWriter {
         }
         file.write_all(job.events)?;
         #[cfg(test)]
-        assert!(
-            !PANIC_BEFORE_FSYNC.get(),
-            "injected panic in a WAL staging helper"
-        );
+        if PANIC_BEFORE_FSYNC.get() {
+            assert!(
+                job.tmp.is_file(),
+                "the panicking helper owns no staging file at {}",
+                job.tmp.display()
+            );
+            panic!("{HELPER_PANIC_AT}{}", job.tmp.display());
+        }
         #[cfg(test)]
         if job.fault == Some(StageFault::Fsync) {
             return Err(std::io::Error::other("injected WAL staging fsync failure"));
@@ -1613,7 +1620,24 @@ mod tests {
         let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             writer.write_batch_using(&PROD_ABCD, &budget)
         }));
-        assert!(panicked.is_err(), "a helper panic fails the whole batch");
+        let payload = panicked.expect_err("a helper panic fails the whole batch");
+        let message = payload
+            .downcast_ref::<String>()
+            .expect("the helper's panic carries its staging path");
+        let owned = Path::new(
+            message
+                .strip_prefix(HELPER_PANIC_AT)
+                .unwrap_or_else(|| panic!("not the injected helper panic: {message}")),
+        );
+        assert_eq!(owned.parent(), Some(env_dir.as_path()));
+        assert!(
+            owned.extension().is_some_and(|ext| ext == "tmp"),
+            "{owned:?} is a staging file"
+        );
+        assert!(
+            !owned.exists(),
+            "the panicking helper's staging file is gone"
+        );
         assert_eq!(writer.helpers_spawned_for_test(), 3);
         assert_eq!(
             wal_names(&env_dir),
