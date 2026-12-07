@@ -1,4 +1,4 @@
-# #470 build legs at 5b70a6297e4807ba220b72f5f3e790cacf1caf71 (the tree this file is committed on top of)
+# #470 build legs at 16c92ebe61ea479eb531f068673979b45636181a (the tree this file is committed on top of)
 rustc 1.98.0 (88d9e12ae 2026-08-18)
 clippy 0.1.98 (88d9e12ae1 2026-08-18)
 msrv: rustc 1.94.0 (4a4ef493e 2026-03-02)
@@ -7,32 +7,32 @@ msrv: rustc 1.94.0 (4a4ef493e 2026-03-02)
 === $ cargo clippy --workspace --all-targets --no-default-features -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.32s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.97s
 exit: 0
 
 === $ cargo clippy --workspace --all-targets -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.66s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.04s
 exit: 0
 
 === $ cargo clippy --workspace --lib --bins --no-default-features --features trawl-cli/clipboard -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.89s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.41s
 exit: 0
 
 === $ cargo clippy -p trawl-web-ui --target wasm32-unknown-unknown -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.89s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.05s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 exit: 0
 
 === $ cargo clippy -p trawl-search-url --target wasm32-unknown-unknown -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.57s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.58s
 exit: 0
 
 === $ cargo clippy -p fleet-ui --target wasm32-unknown-unknown -- -D warnings
@@ -45,13 +45,13 @@ exit: 0
 === $ cargo clippy -p fleet-ui --target wasm32-unknown-unknown --features atmosphere -- -D warnings
 warning: ignoring `resolver.incompatible-publish-age` without `-Zmin-publish-age`
 warning: ignoring `registry.global-min-publish-age` without `-Zmin-publish-age`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 exit: 0
 
 === $ RUSTFLAGS="-D warnings" cargo +1.94.0 check --workspace --no-default-features
 warning: unused config key `resolver.incompatible-publish-age` in `/home/jakub/.cargo/config.toml`
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.04s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.23s
 exit: 0
 
 === $ git grep -n 'too_many_lines' -- crates xtask
@@ -59,15 +59,11 @@ crates/fleet-dev/src/command.rs:180:        clippy::too_many_lines,
 crates/fleet-dev/src/config.rs:319:        clippy::too_many_lines,
 crates/fleet-ui/src/icon.rs:68:    clippy::too_many_lines,
 crates/fleet-ui/src/shell.rs:29:    clippy::too_many_lines,
-crates/trawl-api/src/doctor/health.rs:404:    #[expect(clippy::too_many_lines, reason = "one row per case")]
 crates/trawl-api/src/lib.rs:9:        clippy::too_many_lines,
 crates/trawl-api/src/lib.rs:10:        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
-crates/trawl-cli/src/cli.rs:1438:        clippy::too_many_lines,
-crates/trawl-cli/src/cli.rs:1702:        clippy::too_many_lines,
 crates/trawl-cli/src/lib.rs:10:        clippy::too_many_lines,
 crates/trawl-cli/src/lib.rs:11:        reason = "ADR-0071 exempts test code from clippy::too_many_lines"
-crates/trawl-cli/src/trial/preflight.rs:388:    #[expect(clippy::too_many_lines, reason = "one row per case")]
-crates/trawl-cli/src/tui/handlers/editor.rs:72:        clippy::too_many_lines,
+crates/trawl-cli/src/tui/handlers/editor.rs:71:    #[expect(clippy::too_many_lines, reason = "dispatches every editor key binding")]
 crates/trawl-cli/src/tui/handlers/palette.rs:17:        clippy::too_many_lines,
 crates/trawl-cli/src/tui/handlers/popup.rs:12:        clippy::too_many_lines,
 crates/trawl-cli/src/tui/handlers/results.rs:13:        clippy::too_many_lines,
@@ -86,7 +82,7 @@ crates/trawl-cli/tests/mcp_conformance.rs:9:    reason = "ADR-0071 exempts test 
 crates/trawl-cli/tests/mcp_investigation.rs:9:    clippy::too_many_lines,
 crates/trawl-cli/tests/mcp_investigation.rs:10:    reason = "ADR-0071 exempts test code from clippy::too_many_lines"
 crates/trawl-core/src/canonical_form.rs:192:        clippy::too_many_lines,
-crates/trawl-core/src/emitter/functions.rs:243:#[expect(clippy::too_many_lines, reason = "one match arm per DSL function name")]
+crates/trawl-core/src/emitter/functions.rs:244:    clippy::too_many_lines,
 crates/trawl-core/src/emitter/regex_calls.rs:140:    clippy::too_many_lines,
 crates/trawl-core/src/eval.rs:751:    clippy::too_many_lines,
 crates/trawl-core/src/lib.rs:13:        clippy::too_many_lines,
@@ -179,13 +175,9 @@ crates/fleet-dev/src/command.rs:180 | #[expect( | production item | fn output(&s
 crates/fleet-dev/src/config.rs:319 | #[expect( | production item | pub fn validate(&self, path: &Path) -> Result<()> {
 crates/fleet-ui/src/icon.rs:68 | #[expect( | production item | fn icon_body(icon: Icon) -> AnyView {
 crates/fleet-ui/src/shell.rs:29 | #[expect( | production item | pub fn Shell(
-crates/trawl-api/src/doctor/health.rs:404 | #[expect(clippy::too_many_lines, reason = "one row per case")] | ITEM-LEVEL IN #[cfg(test)] mod at line 339 | fn health_answers_judge_status_and_body() {
 crates/trawl-api/src/lib.rs:9 | #![cfg_attr( | file/crate-level inner attribute | pub mod capabilities;
-crates/trawl-cli/src/cli.rs:1438 | #[expect( | ITEM-LEVEL IN #[cfg(test)] mod at line 743 | fn terminal_table_sanitizes_sender_text() {
-crates/trawl-cli/src/cli.rs:1702 | #[expect( | ITEM-LEVEL IN #[cfg(test)] mod at line 743 | fn terminal_json_escapes_without_changing_values() {
 crates/trawl-cli/src/lib.rs:10 | #![cfg_attr( | file/crate-level inner attribute | pub mod cli;
-crates/trawl-cli/src/trial/preflight.rs:388 | #[expect(clippy::too_many_lines, reason = "one row per case")] | ITEM-LEVEL IN #[cfg(test)] mod at line 318 | fn the_decision_table() {
-crates/trawl-cli/src/tui/handlers/editor.rs:72 | #[expect( | production item | pub(crate) fn handle_editor_key(&mut self, key: event::KeyEvent) {
+crates/trawl-cli/src/tui/handlers/editor.rs:71 | #[expect(clippy::too_many_lines, reason = "dispatches every editor key binding")] | production item | pub(crate) fn handle_editor_key(&mut self, key: event::KeyEvent) {
 crates/trawl-cli/src/tui/handlers/palette.rs:17 | #[expect( | production item | pub(crate) fn handle_command_palette_key(&mut self, key: event::KeyEvent) {
 crates/trawl-cli/src/tui/handlers/popup.rs:12 | #[expect( | production item | pub(crate) fn handle_popup_key(&mut self, key: event::KeyEvent) {
 crates/trawl-cli/src/tui/handlers/results.rs:13 | #[expect( | production item | pub(crate) fn handle_results_key(&mut self, key: event::KeyEvent) {
@@ -201,7 +193,7 @@ crates/trawl-cli/tests/common/mod.rs:16 | #![allow( | file/crate-level inner att
 crates/trawl-cli/tests/mcp_conformance.rs:8 | #![allow( | file/crate-level inner attribute | mod common;
 crates/trawl-cli/tests/mcp_investigation.rs:9 | #![allow( | file/crate-level inner attribute | mod common;
 crates/trawl-core/src/canonical_form.rs:192 | #[expect( | production item | fn stage(&mut self, a: &'q PipeStage, b: &'q PipeStage) -> bool {
-crates/trawl-core/src/emitter/functions.rs:243 | #[expect(clippy::too_many_lines, reason = "one match arm per DSL function name")] | production item | pub(crate) fn translate_function(
+crates/trawl-core/src/emitter/functions.rs:244 | #[expect( | production item | pub(crate) fn translate_function(
 crates/trawl-core/src/emitter/regex_calls.rs:140 | #[expect( | production item | fn tokenize(sql: &str) -> Vec<Tok> {
 crates/trawl-core/src/eval.rs:751 | #[expect( | production item | fn eval_scalar_fn(name: &str, args: &[EvalValue], ctx: &EvalContext) -> Option<EvalValue> {
 crates/trawl-core/src/lib.rs:13 | #![cfg_attr( | file/crate-level inner attribute | pub mod ast;
@@ -279,7 +271,7 @@ crates/trawl-web-ui/src/pages/search.rs:94 | #[expect( | production item | pub f
 crates/trawl-web-ui/src/series.rs:281 | #[expect( | production item | pub fn align_series(query: &str, result: &QueryResult, lane: Lane) -> Result<SeriesSet, Refusal> {
 crates/trawl-web/src/lib.rs:8 | #![cfg_attr( | file/crate-level inner attribute | pub mod assets;
 crates/trawl-web/tests/web_doctor.rs:12 | #![allow( | file/crate-level inner attribute | mod test_support;
-item-level hits inside #[cfg(test)] modules: 4
+item-level hits inside #[cfg(test)] modules: 0
 
 === $ for p in crates/trawl-server/mutations/*.patch crates/trawl-web-ui/e2e/mutations/*.patch; do git apply --check "$p" || echo "BROKEN $p"; done
 (no output)

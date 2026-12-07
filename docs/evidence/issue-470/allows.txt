@@ -1,4 +1,4 @@
-# #470 surviving allow attributes at 5b70a6297e4807ba220b72f5f3e790cacf1caf71 (the tree this file is committed on top of)
+# #470 surviving allow attributes at 16c92ebe61ea479eb531f068673979b45636181a (the tree this file is committed on top of)
 # Every allow below cannot report that it went stale; every real one states a reason.
 
 === $ git grep -nE '#!?\[(cfg_attr\(.*)?allow\(' -- crates xtask
@@ -54,16 +54,6 @@ crates/trawl-web/src/test_support.rs:16:#![allow(dead_code, reason = "each test 
 crates/trawl-web/tests/web_doctor.rs:11:#![allow(
 xtask/src/pg_admission.rs:1482:            "#[ignore]\n\n/// why it is shelved\n\n#[allow(\n    dead_code\n)]\n\n{}\nasync fn shelved(pool: PgPool) {{}}\n",
 exit: 0
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
-Use of uninitialized value $1 in string eq at /home/jakub/code/trawl/.flow-worktrees/trawl-issue-470-lint-the-remaining-suppressions-state-a/.flow-scratch/allow-attrs.pl line 18.
 
 === classification of each git grep hit (an attribute = a lexer-found attribute starting on that line, outside strings and comments)
 crates/fleet-admin/tests/common/mod.rs:5 attribute
@@ -249,12 +239,12 @@ xtask/src/pg_admission.rs:1482 not an attribute (string literal)
 --- crates/trawl-mcp/tests/support/mod.rs:16-19
 #![allow(
     clippy::unused_async_trait_impl,
-    reason = "the Fake implements the async `Backend` trait over fixtures and awaits nothing"
+    reason = "the async `Backend` trait fixes the signature of Fake methods that await nothing"
 )]
 --- crates/trawl-mcp/tests/support/mod.rs:20-23
 #![allow(
     clippy::unused_self,
-    reason = "`Fake::answer` is called as a method from every `Backend` impl"
+    reason = "the Fake's `Backend` methods call `answer` as a method"
 )]
 --- crates/trawl-server/src/lib.rs:6-12
 #![cfg_attr(
@@ -732,8 +722,8 @@ crates/trawl-engine/tests/result_parquet.rs:8 | reason | #![allow( clippy::too_m
 crates/trawl-mcp/tests/investigation.rs:11 | reason | #![allow( clippy::too_many_lines, reason = "ADR-0071 exempts test code from clippy::too_many_lines" )]
 crates/trawl-mcp/tests/support/mod.rs:8 | reason | #![allow( dead_code, reason = "each test binary that includes this module uses a different subset of it" )]
 crates/trawl-mcp/tests/support/mod.rs:12 | reason | #![allow( clippy::unnecessary_wraps, reason = "`ok`, `each` and `refuse` build the `Option<Handler<T>>` the Fake's handler fields hold" )]
-crates/trawl-mcp/tests/support/mod.rs:16 | reason | #![allow( clippy::unused_async_trait_impl, reason = "the Fake implements the async `Backend` trait over fixtures and awaits nothing" )]
-crates/trawl-mcp/tests/support/mod.rs:20 | reason | #![allow( clippy::unused_self, reason = "`Fake::answer` is called as a method from every `Backend` impl" )]
+crates/trawl-mcp/tests/support/mod.rs:16 | reason | #![allow( clippy::unused_async_trait_impl, reason = "the async `Backend` trait fixes the signature of Fake methods that await nothing" )]
+crates/trawl-mcp/tests/support/mod.rs:20 | reason | #![allow( clippy::unused_self, reason = "the Fake's `Backend` methods call `answer` as a method" )]
 crates/trawl-server/src/lib.rs:6 | reason | #![cfg_attr( test, allow( clippy::too_many_lines, reason = "long unit-test items are case tables, such as source's service_pins_boolean_matrix, or one end-to-end scenario per test" ) )]
 crates/trawl-server/src/owner_only.rs:453 | reason | #[allow( clippy::cast_possible_truncation, reason = "RawMode is u32 on Linux and u16 on macOS; permission bits fit both" )]
 crates/trawl-server/src/tls.rs:853 | reason | #[allow( clippy::useless_conversion, reason = "st_nlink is u64 on x86_64 Linux, where u64::from is a no-op, and u16 on macOS" )]
