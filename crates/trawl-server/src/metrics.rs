@@ -531,7 +531,7 @@ pub fn describe_metrics() {
     );
     describe_counter!(
         WAL_DURABILITY_FAILURES_TOTAL,
-        "Failed WAL durability operations after file publication, labelled by operation; each failure rejects its write, whose file is withdrawn when possible"
+        "Failed WAL durability operations after file publication, labelled by operation; each failure rejects every write it covers, whose files are withdrawn when possible"
     );
     describe_counter!(
         COMPACTION_OPERATION_FAILURES_TOTAL,
