@@ -207,7 +207,7 @@ If a directory fsync fails, the writer rejects every group that sync covered and
 
 The writer also never replaces an existing WAL file. It publishes with a hard link, which fails when the name exists, so a name that a file or a pending marker already holds gets a fresh one.
 
-A crash during staging can leave `.tmp` files in the WAL environment directories. At boot, before hydration and before any producer starts, trawld removes the files in WAL environment directories whose names match the writer's own staging pattern (`{service}_{unix_millis}_{4 lowercase hex}.tmp`) and logs `wal_staging_swept` with `removed` and `failed` counts. Other files, including publication-marker staging files and `.merged` files, stay untouched.
+A crash during staging can leave `.tmp` files in the WAL environment directories. At boot, before hydration and before any producer starts, trawld removes the files in WAL environment directories whose names match the writer's own staging pattern (`{service}_{unix_millis}_{4 lowercase hex}.tmp`) and logs `wal_staging_swept` with `removed` and `failed` counts. `failed` also counts each directory or entry that the sweep could not list. Other files, including publication-marker staging files and `.merged` files, stay untouched.
 
 [Ingest and publication](/architecture/data-flow/#wal-writer) describes the WAL writer.
 
