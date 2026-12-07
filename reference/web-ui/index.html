@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar class="astro-g5ptsecz"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Search in the browser | trawl</title><link rel="canonical" href="https://trawl.sh/reference/web-ui/"/><link rel="sitemap" href="/sitemap-index.xml"/><link rel="shortcut icon" href="/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.4.4"/><meta name="generator" content="Starlight v0.42.7"/><meta property="og:title" content="Search in the browser"/><meta property="og:type" content="article"/><meta property="og:url" content="https://trawl.sh/reference/web-ui/"/><meta property="og:locale" content="en"/><meta property="og:description" content="The browser pages, their controls, and what each control does."/><meta property="og:site_name" content="trawl"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="The browser pages, their controls, and what each control does."/><script>
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar class="astro-g5ptsecz"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Web UI reference | trawl</title><link rel="canonical" href="https://trawl.sh/reference/web-ui/"/><link rel="sitemap" href="/sitemap-index.xml"/><link rel="shortcut icon" href="/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.4.4"/><meta name="generator" content="Starlight v0.42.7"/><meta property="og:title" content="Web UI reference"/><meta property="og:type" content="article"/><meta property="og:url" content="https://trawl.sh/reference/web-ui/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Reference for the Trawl browser UI pages, controls, URL parameters, states, and permission requirements."/><meta property="og:site_name" content="trawl"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Reference for the Trawl browser UI pages, controls, URL parameters, states, and permission requirements."/><script>
 	window.StarlightThemeProvider = (() => {
 		const storedTheme =
 			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
@@ -24,7 +24,7 @@
 			},
 		};
 	})();
-</script><template id="theme-icons"><svg aria-hidden="true" class="light astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg aria-hidden="true" class="dark astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg aria-hidden="true" class="auto astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></template><link rel="stylesheet" href="/_astro/print.ehPL0gv-.css" media="print"><link rel="stylesheet" href="/_astro/common.D0LovfKS.css"><script type="module" src="/_astro/page.cNngjUgL.js"></script></head><body class="astro-g5ptsecz"><a class="sl-skip-link astro-qb7clj6f" href="#_top">Skip to content</a><div class="page sl-flex astro-yntsjkba"><header class="header astro-yntsjkba"><div class="header astro-by6fddyj"><div class="title-wrapper sl-flex astro-by6fddyj"><a href="/" class="site-title sl-flex astro-6rvad3va"><img class="astro-6rvad3va" alt src="/_astro/trawl.NZOzpwx_.png" width="458" height="350"><span class="astro-6rvad3va" translate="no">trawl</span></a></div><div class="sl-flex print:hidden astro-by6fddyj"><site-search class="astro-by6fddyj astro-b5kgnn7o" data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" class="astro-b5kgnn7o"><svg aria-hidden="true" class="astro-b5kgnn7o astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block astro-b5kgnn7o" aria-hidden="true">Search</span><kbd class="sl-hidden md:sl-flex astro-b5kgnn7o" style="display: none;"><kbd class="astro-b5kgnn7o">Ctrl</kbd><kbd class="astro-b5kgnn7o">K</kbd></kbd></button><dialog style="padding:0" aria-label="Search" class="astro-b5kgnn7o"><div class="dialog-frame sl-flex astro-b5kgnn7o"><button data-close-modal class="sl-flex md:sl-hidden astro-b5kgnn7o">Cancel</button><div class="search-container astro-b5kgnn7o"><div id="starlight__search" class="astro-b5kgnn7o"></div></div></div></dialog></site-search><script>
+</script><template id="theme-icons"><svg aria-hidden="true" class="light astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg aria-hidden="true" class="dark astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg aria-hidden="true" class="auto astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></template><link rel="stylesheet" href="/_astro/print.ehPL0gv-.css" media="print"><link rel="stylesheet" href="/_astro/common.rh4cO4Bo.css"><script type="module" src="/_astro/page.cNngjUgL.js"></script></head><body class="astro-g5ptsecz"><a class="sl-skip-link astro-qb7clj6f" href="#_top">Skip to content</a><div class="page sl-flex astro-yntsjkba"><header class="header astro-yntsjkba"><div class="header astro-by6fddyj"><div class="title-wrapper sl-flex astro-by6fddyj"><a href="/" class="site-title sl-flex astro-6rvad3va"><img class="astro-6rvad3va" alt src="/_astro/trawl.NZOzpwx_.png" width="458" height="350"><span class="astro-6rvad3va" translate="no">trawl</span></a></div><div class="sl-flex print:hidden astro-by6fddyj"><site-search class="astro-by6fddyj astro-b5kgnn7o" data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" class="astro-b5kgnn7o"><svg aria-hidden="true" class="astro-b5kgnn7o astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block astro-b5kgnn7o" aria-hidden="true">Search</span><kbd class="sl-hidden md:sl-flex astro-b5kgnn7o" style="display: none;"><kbd class="astro-b5kgnn7o">Ctrl</kbd><kbd class="astro-b5kgnn7o">K</kbd></kbd></button><dialog style="padding:0" aria-label="Search" class="astro-b5kgnn7o"><div class="dialog-frame sl-flex astro-b5kgnn7o"><button data-close-modal class="sl-flex md:sl-hidden astro-b5kgnn7o">Cancel</button><div class="search-container astro-b5kgnn7o"><div id="starlight__search" class="astro-b5kgnn7o"></div></div></div></dialog></site-search><script>
 	(() => {
 		const openBtn = document.querySelector('button[data-open-modal]');
 		const shortcut = openBtn?.querySelector('kbd');
@@ -38,7 +38,7 @@
 	})();
 </script><script type="module" src="/_astro/Search.astro_astro_type_script_index_0_lang.Djc9ZKGJ.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group astro-by6fddyj"><div class="sl-flex social-icons astro-by6fddyj"><a href="https://github.com/jakub/trawl" rel="me" class="sl-flex astro-n2mnl6yq"><span class="sr-only astro-n2mnl6yq">GitHub</span><svg aria-hidden="true" class="astro-n2mnl6yq astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select><label style="--sl-select-width: 6.25em" class="astro-2z5xp7gb"><span class="sr-only astro-2z5xp7gb">Select theme</span><svg aria-hidden="true" class="icon label-icon astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg><select autocomplete="off" class="astro-2z5xp7gb"><option value="dark" class="astro-2z5xp7gb">Dark</option><option value="light" class="astro-2z5xp7gb">Light</option><option value="auto" selected class="astro-2z5xp7gb">Auto</option></select><svg aria-hidden="true" class="icon caret astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>
 	StarlightThemeProvider.updatePickers();
-</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){StarlightThemeProvider.updatePickers(e),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden astro-yntsjkba" aria-label="Main"><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden astro-r2osgdlg"><svg aria-hidden="true" class="open-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg aria-hidden="true" class="close-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only astro-r2osgdlg">Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane astro-yntsjkba"><div class="sidebar-content sl-flex astro-yntsjkba"><sl-sidebar-state-persist data-hash="07dehtw" class="astro-ipdry5cl"><script aria-hidden="true">
+</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){StarlightThemeProvider.updatePickers(e),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden astro-yntsjkba" aria-label="Main"><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden astro-r2osgdlg"><svg aria-hidden="true" class="open-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg aria-hidden="true" class="close-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only astro-r2osgdlg">Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane astro-yntsjkba"><div class="sidebar-content sl-flex astro-yntsjkba"><sl-sidebar-state-persist data-hash="05tre34" class="astro-ipdry5cl"><script aria-hidden="true">
 		(() => {
 			try {
 				if (!matchMedia('(min-width: 50em)').matches) return;
@@ -61,7 +61,7 @@
 				);
 			} catch {}
 		})();
-	</script><ul class="top-level astro-rmhv4bp6"><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Start here</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/start/overview/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Requirements and components</span></a></li><li class="astro-rmhv4bp6"><a href="/start/connect/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Connect to a server</span></a></li><li class="astro-rmhv4bp6"><a href="/start/local-parquet/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query local Parquet</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Installation</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/first-query/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Your first query</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Use Trawl</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/reference/web-ui/" aria-current="page" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Search in the browser</span></a></li><li class="astro-rmhv4bp6"><a href="/use/query-tutorial/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Build a query</span></a></li><li class="astro-rmhv4bp6"><a href="/use/cli-tui/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">CLI and TUI workflows</span></a></li><li class="astro-rmhv4bp6"><a href="/use/live-tail/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Watch live events</span></a></li><li class="astro-rmhv4bp6"><a href="/use/saved-reports/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Saved queries and reports</span></a></li><li class="astro-rmhv4bp6"><a href="/use/sharing-export/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Share searches and export results</span></a></li><li class="astro-rmhv4bp6"><a href="/use/agents/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Ask Trawl from Claude</span></a></li><li class="astro-rmhv4bp6"><a href="/use/investigations/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Work an investigation from the browser</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Operate Trawl</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/operate/deployment/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Deploy Trawl</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/ingestion/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Connect log senders</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/vector-integration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Ship logs with Vector</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/access/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Manage access</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/health/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Check health and stalled work</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/operational-alerts/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Respond to operational alerts</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/catalog/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Repair catalog conflicts</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/retention/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Manage retention</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/backup-restore/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Back up and restore</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/crash-dumps/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Crash dumps</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Reference</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/reference/dsl/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query Language (DSL)</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/cli/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">CLI &amp; TUI</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">HTTP API</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/mcp/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">MCP server</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/configuration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/events/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Event contract</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Architecture</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/architecture/overview/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Architecture overview</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/data-flow/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Ingest and publication</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/catalog/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Catalog and conformance</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/query-execution/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query execution</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/recovery/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Recovery and cutover</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/reports-telemetry/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Reports and telemetry</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Contribute</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/getting-started/development/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Local development</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/source-map/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Source map</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/testing/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Test a change</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/experiments/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Run a full-app experiment</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/documentation/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Maintain the documentation</span></a></li></ul></details></li></ul><script aria-hidden="true">
+	</script><ul class="top-level astro-rmhv4bp6"><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Start here</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/start/overview/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Introduction</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/first-query/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Quick start</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Install Trawl</span></a></li><li class="astro-rmhv4bp6"><a href="/start/connect/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Connect to a server</span></a></li><li class="astro-rmhv4bp6"><a href="/start/local-parquet/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query local Parquet</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Use Trawl</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/use/browser/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Search in the browser</span></a></li><li class="astro-rmhv4bp6"><a href="/use/query-tutorial/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Build a query</span></a></li><li class="astro-rmhv4bp6"><a href="/use/cli-tui/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">CLI and TUI</span></a></li><li class="astro-rmhv4bp6"><a href="/use/live-tail/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Watch live events</span></a></li><li class="astro-rmhv4bp6"><a href="/use/saved-reports/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Saved queries and reports</span></a></li><li class="astro-rmhv4bp6"><a href="/use/sharing-export/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Share and export</span></a></li><li class="astro-rmhv4bp6"><a href="/use/investigations/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Investigations</span></a></li><li class="astro-rmhv4bp6"><a href="/use/agents/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query with AI agents</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Deploy</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/operate/deployment/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Deployment overview</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/deploy-debian/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Debian and systemd</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/deploy-kubernetes/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Kubernetes and Helm</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/deploy-tarball/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Linux tarball</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/ingestion/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Collect logs</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/vector-integration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Vector on Linux</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Operate</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/operate/access/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Access and authentication</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/health/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Health and troubleshooting</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/operational-alerts/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Operational alerts</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/catalog/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Field catalog and repin</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/retention/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Storage and retention</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/backup-restore/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Backup and restore</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/crash-dumps/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Crash dumps</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Reference</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/reference/dsl/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query language (DSL)</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/cli/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">CLI</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/web-ui/" aria-current="page" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Web UI</span></a></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">HTTP API</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/reference/api/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Overview and conventions</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/query-ingest/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query, stream, and ingest</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/captures/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Captured results</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/investigations/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Investigations</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/schema/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Schema and repin</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/reports/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Saved queries and runs</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/operations/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Health, info, and metrics</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><a href="/reference/mcp/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">MCP server</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/configuration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/events/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Events and repairs</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Architecture</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/architecture/overview/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">System overview</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/data-flow/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Ingest and storage</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/catalog/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Field catalog</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/query-execution/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query execution</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/recovery/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Crash recovery</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/reports-telemetry/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Scheduled reports and telemetry</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Contribute</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/getting-started/development/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Local development</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/source-map/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Source map</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/testing/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Testing</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/experiments/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Experiments</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/documentation/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Documentation</span></a></li></ul></details></li></ul><script aria-hidden="true">
 		(() => {
 			const scroller = document.getElementById('starlight__sidebar');
 			if (!window._starlightScrollRestore || !scroller) return;
@@ -70,48 +70,43 @@
 		})();
 	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex astro-p4azlveh"><div class="social-icons astro-p4azlveh"><a href="https://github.com/jakub/trawl" rel="me" class="sl-flex astro-n2mnl6yq"><span class="sr-only astro-n2mnl6yq">GitHub</span><svg aria-hidden="true" class="astro-n2mnl6yq astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select><label style="--sl-select-width: 6.25em" class="astro-2z5xp7gb"><span class="sr-only astro-2z5xp7gb">Select theme</span><svg aria-hidden="true" class="icon label-icon astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg><select autocomplete="off" class="astro-2z5xp7gb"><option value="dark" class="astro-2z5xp7gb">Dark</option><option value="light" class="astro-2z5xp7gb">Light</option><option value="auto" selected class="astro-2z5xp7gb">Auto</option></select><svg aria-hidden="true" class="icon caret astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>
 	StarlightThemeProvider.updatePickers();
-</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame astro-yntsjkba"><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex astro-lrzkfocr"><aside class="right-sidebar-container print:hidden astro-lrzkfocr"><div class="right-sidebar astro-lrzkfocr"><div class="lg:sl-hidden astro-qok35upx"><mobile-starlight-toc data-min-h="2" data-max-h="3" class="astro-66cqc7ze"><nav aria-labelledby="starlight__on-this-page--mobile" class="astro-66cqc7ze"><details id="starlight__mobile-toc" class="astro-66cqc7ze"><summary id="starlight__on-this-page--mobile" class="sl-flex astro-66cqc7ze"><span class="toggle sl-flex astro-66cqc7ze">On this page<svg aria-hidden="true" class="caret astro-66cqc7ze astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current astro-66cqc7ze"></span></summary><div class="dropdown astro-66cqc7ze"><ul class="isMobile astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#navigation" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Navigation</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#search" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Search</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#query-errors" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Query errors</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#result-presentations" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Result presentations</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#sharing-search-links" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Sharing search links</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#send-a-search-to-an-investigation" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Send a search to an investigation</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-incomplete-results-notice" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The incomplete-results notice</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#history" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">History</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#schema" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Schema</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-field-case-file" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The field case file</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#repinning-from-the-browser" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Repinning from the browser</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#investigations" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Investigations</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-list" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The list</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-board" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The board</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#live-updates" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Live updates</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#evidence-and-the-viewer" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Evidence and the viewer</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#keep-a-row" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Keep a row</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#close-and-reopen" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Close and reopen</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#nets" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Nets</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#runs" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Runs</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#health" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Health</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#ingestion-and-compaction-facts" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Ingestion and compaction facts</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#measurement-status-and-stream-freshness" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Measurement status and stream freshness</span></a></li></ul></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block astro-qok35upx"><div class="sl-container astro-qok35upx"><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul class="astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#navigation" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Navigation</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#search" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Search</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#query-errors" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Query errors</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#result-presentations" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Result presentations</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#sharing-search-links" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Sharing search links</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#send-a-search-to-an-investigation" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Send a search to an investigation</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-incomplete-results-notice" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The incomplete-results notice</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#history" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">History</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#schema" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Schema</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-field-case-file" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The field case file</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#repinning-from-the-browser" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Repinning from the browser</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#investigations" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Investigations</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-list" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The list</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-board" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The board</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#live-updates" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Live updates</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#evidence-and-the-viewer" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Evidence and the viewer</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#keep-a-row" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Keep a row</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#close-and-reopen" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Close and reopen</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#nets" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Nets</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#runs" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Runs</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#health" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Health</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#ingestion-and-compaction-facts" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Ingestion and compaction facts</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#measurement-status-and-stream-freshness" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Measurement status and stream freshness</span></a></li></ul></li></ul></nav></starlight-toc><script type="module" src="/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane astro-lrzkfocr"><main data-pagefind-body class="astro-g5ptsecz" lang="en" dir="ltr"><aside class="preview-banner astro-yp67euhd">Manual for <a href="https://github.com/jakub/trawl/releases/tag/v0.9.6" class="astro-yp67euhd">Trawl v0.9.6</a>. <a href="/release.json" class="astro-yp67euhd">Build identity</a>.</aside><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><h1 id="_top" class="astro-bebwqqxs">Search in the browser</h1></div></div><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><div class="sl-markdown-content"><p><code dir="auto">trawl-web</code> serves the browser UI and turns your session into requests against
-the Trawl API. Every action uses your API key’s permissions, and a browser
-session grants none of its own. The proxy listens on <code dir="auto">127.0.0.1:8090</code> by
-default, which is an address on the server, not the URL you open. See
-<a href="/reference/configuration/#web">configuration</a> to enable browser access, and the
-<a href="/use/query-tutorial/">query tutorial</a> to learn the query language.</p>
-<div class="sl-heading-wrapper level-h2"><h2 id="navigation">Navigation</h2><a class="sl-anchor-link" href="#navigation"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Navigation”</span></a></div>
-<p>The sidebar groups application pages into three sections and has a bottom
-utility link. The first section has no heading.</p>
+</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame astro-yntsjkba"><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex astro-lrzkfocr"><aside class="right-sidebar-container print:hidden astro-lrzkfocr"><div class="right-sidebar astro-lrzkfocr"><div class="lg:sl-hidden astro-qok35upx"><mobile-starlight-toc data-min-h="2" data-max-h="3" class="astro-66cqc7ze"><nav aria-labelledby="starlight__on-this-page--mobile" class="astro-66cqc7ze"><details id="starlight__mobile-toc" class="astro-66cqc7ze"><summary id="starlight__on-this-page--mobile" class="sl-flex astro-66cqc7ze"><span class="toggle sl-flex astro-66cqc7ze">On this page<svg aria-hidden="true" class="caret astro-66cqc7ze astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current astro-66cqc7ze"></span></summary><div class="dropdown astro-66cqc7ze"><ul class="isMobile astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#navigation-and-sign-in" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Navigation and sign-in</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#command-bar-and-palette" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Command bar and palette</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#sign-in-and-return-urls" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Sign-in and return URLs</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#search" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Search</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#filters-panel-behavior" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Filters panel behavior</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#execution-paging-and-live-mode" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Execution, paging, and live mode</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#visualization-tab" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Visualization tab</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#query-errors" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Query errors</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#result-presentations" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Result presentations</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#sharing-search-links" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Sharing search links</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#send-a-search-to-an-investigation" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Send a search to an investigation</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-incomplete-results-notice" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The incomplete-results notice</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#history" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">History</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#schema" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Schema</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-field-case-file" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The field case file</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#repinning-from-the-browser" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Repinning from the browser</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#investigations" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Investigations</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-list" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The list</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-board" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The board</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#live-updates" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Live updates</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#evidence-and-the-viewer" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Evidence and the viewer</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#keep-a-row" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Keep a row</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#close-and-reopen" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Close and reopen</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#nets" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Nets</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#schedules-and-manual-runs" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Schedules and manual runs</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#runs" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Runs</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#health" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Health</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#ingestion-and-compaction-metrics" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Ingestion and compaction metrics</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#measurement-status-and-stream-freshness" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Measurement status and stream freshness</span></a></li></ul></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block astro-qok35upx"><div class="sl-container astro-qok35upx"><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul class="astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#navigation-and-sign-in" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Navigation and sign-in</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#command-bar-and-palette" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Command bar and palette</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#sign-in-and-return-urls" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Sign-in and return URLs</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#search" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Search</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#filters-panel-behavior" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Filters panel behavior</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#execution-paging-and-live-mode" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Execution, paging, and live mode</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#visualization-tab" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Visualization tab</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#query-errors" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Query errors</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#result-presentations" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Result presentations</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#sharing-search-links" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Sharing search links</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#send-a-search-to-an-investigation" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Send a search to an investigation</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-incomplete-results-notice" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The incomplete-results notice</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#history" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">History</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#schema" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Schema</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-field-case-file" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The field case file</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#repinning-from-the-browser" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Repinning from the browser</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#investigations" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Investigations</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-list" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The list</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#the-board" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">The board</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#live-updates" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Live updates</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#evidence-and-the-viewer" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Evidence and the viewer</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#keep-a-row" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Keep a row</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#close-and-reopen" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Close and reopen</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#nets" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Nets</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#schedules-and-manual-runs" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Schedules and manual runs</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#runs" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Runs</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#health" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Health</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#ingestion-and-compaction-metrics" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Ingestion and compaction metrics</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#measurement-status-and-stream-freshness" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Measurement status and stream freshness</span></a></li></ul></li></ul></nav></starlight-toc><script type="module" src="/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane astro-lrzkfocr"><main data-pagefind-body class="astro-g5ptsecz" lang="en" dir="ltr"><aside class="preview-banner astro-yp67euhd">Manual for <a href="https://github.com/jakub/trawl/releases/tag/v0.9.6" class="astro-yp67euhd">Trawl v0.9.6</a>. <a href="/release.json" class="astro-yp67euhd">Build identity</a>.</aside><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><h1 id="_top" class="astro-bebwqqxs">Web UI reference</h1></div></div><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><div class="sl-markdown-content"><p><code dir="auto">trawl-web</code> serves the Trawl web UI and proxies browser sessions to the <code dir="auto">trawld</code> HTTP API. Every action runs under your API key’s permissions, and browser sessions grant no extra permissions of their own. By default, <code dir="auto">trawl-web</code> listens on <code dir="auto">127.0.0.1:8090</code> on the server host.</p>
+<p>See <a href="/use/browser/">search in the browser</a> for a walkthrough, <a href="/reference/configuration/#web">web configuration</a> to configure access, and <a href="/use/query-tutorial/">build a query</a> for the query language.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="navigation-and-sign-in">Navigation and sign-in</h2><a class="sl-anchor-link" href="#navigation-and-sign-in"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Navigation and sign-in”</span></a></div>
+<p>The sidebar groups application pages into three sections plus a bottom documentation link. The browser UI labels saved queries <strong>Nets</strong>.</p>
 <table>
 <thead>
 <tr>
 <th>Group</th>
-<th>Item</th>
+<th>Page</th>
 <th>Route</th>
 <th>Purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>No heading</td>
+<td><em>(top)</em></td>
 <td><strong>Search</strong></td>
 <td><code dir="auto">/search</code></td>
-<td>Run a snapshot query or stream live events</td>
+<td>Run snapshot queries or stream live events</td>
 </tr>
 <tr>
-<td>No heading</td>
+<td><em>(top)</em></td>
 <td><strong>History</strong></td>
 <td><code dir="auto">/search/history</code></td>
-<td>Reopen an earlier query</td>
+<td>Reopen earlier queries</td>
 </tr>
 <tr>
-<td>No heading</td>
+<td><em>(top)</em></td>
 <td><strong>Schema</strong></td>
 <td><code dir="auto">/search/schema</code></td>
-<td>Browse services and fields, inspect conflicts</td>
+<td>Browse services, fields, and type conflicts</td>
 </tr>
 <tr>
-<td>No heading</td>
+<td><em>(top)</em></td>
 <td><strong>Investigations</strong></td>
 <td><code dir="auto">/investigations</code></td>
-<td>Follow and work the case files of agents and people</td>
+<td>View and update shared investigation boards</td>
 </tr>
 <tr>
 <td>Scheduled work</td>
@@ -123,49 +118,35 @@ utility link. The first section has no heading.</p>
 <td>Scheduled work</td>
 <td><strong>Runs</strong></td>
 <td><code dir="auto">/jobs/runs</code></td>
-<td>Inspect scheduled run outcomes</td>
+<td>Inspect scheduled and manual run outcomes</td>
 </tr>
 <tr>
 <td>Operations</td>
 <td><strong>Health</strong></td>
 <td><code dir="auto">/settings/health</code></td>
-<td>Read server health and running queries</td>
+<td>View server health, capacity, ingestion, storage, and queries</td>
 </tr>
 <tr>
-<td>Bottom utility</td>
+<td>Utility</td>
 <td><strong>Help</strong></td>
 <td><a href="https://trawl.sh/">Documentation</a></td>
 <td>Open the documentation site in a new tab</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Investigations</strong> appears only for a key that holds <code dir="auto">query</code> and
-<code dir="auto">investigation_read</code>.</p>
-<p>The command bar shows the current page, <strong>Go to…</strong>, and the account menu.
-<strong>Collapse sidebar</strong> reduces the sidebar to icons, and <strong>Expand sidebar</strong>
-restores its labels. In compact navigation, <strong>Open navigation</strong> opens the
-sidebar as an overlay.</p>
-<p><strong>Go to…</strong>, Ctrl+K, or Command+K on macOS opens the command palette. The palette
-lists the application pages and filters on both label and route.
-The sidebar’s bottom item, <strong>Help</strong>, opens the documentation site in a new tab.</p>
-<p><code dir="auto">/login</code> takes an API key. A rejected key reports <code dir="auto">Invalid API key</code>. If the
-initial session check or Jobs polling detects an expired session, sign-in
-carries the requested page in an encoded <code dir="auto">return_to</code> parameter. Successful
-sign-in returns to that protected Trawl page with its query and fragment
-intact. Failed sign-in and reloading the sign-in page retain the destination.
-Both automatic sign-in and the return replace their history entries, so Back
-does not stop at sign-in.</p>
-<p>Direct sign-in without a valid destination opens Search. Sign out opens bare
-<code dir="auto">/login</code>, so the next sign-in also opens Search. The destination uses the new
-key’s permissions. Only URL state survives: unsaved edits and interrupted
-actions do not return, and relative time expressions remain relative.</p>
-<p>The sign-in URL can contain query text and an encoded fragment, including in
-request logs or a copied link. It does not contain the API key. Return
-destinations are limited to 64 KiB; the outer sign-in query is limited to
-three times that size plus 64 bytes. Encoding increases the request URI, so a
-reverse proxy can reject a long sign-in URL even when it accepted the original
-page URL. These client limits do not guarantee acceptance by every deployment.</p>
+<p><strong>Investigations</strong> appears only for API keys with both <code dir="auto">query</code> and <code dir="auto">investigation_read</code>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="command-bar-and-palette">Command bar and palette</h3><a class="sl-anchor-link" href="#command-bar-and-palette"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Command bar and palette”</span></a></div>
+<p>The command bar displays the current page, <strong>Go to…</strong>, and the account menu. <strong>Collapse sidebar</strong> reduces the sidebar to icons, <strong>Expand sidebar</strong> restores labels, and <strong>Open navigation</strong> opens the sidebar overlay on narrow viewports.</p>
+<p>Press <strong>Go to…</strong>, <code dir="auto">Ctrl+K</code>, or <code dir="auto">Command+K</code> (macOS) to open the command palette, which filters pages by both label and route.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="sign-in-and-return-urls">Sign-in and return URLs</h3><a class="sl-anchor-link" href="#sign-in-and-return-urls"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Sign-in and return URLs”</span></a></div>
+<p><code dir="auto">/login</code> accepts an API key and displays <code dir="auto">Invalid API key</code> when rejected. If an expired session is detected during startup or Jobs polling, the browser redirects to <code dir="auto">/login</code> with an encoded <code dir="auto">return_to</code> parameter. After sign-in, the browser returns to that page with its query string and fragment preserved, replacing history entries so the Back button does not loop back to <code dir="auto">/login</code>.</p>
+<ul>
+<li>Signing in without a <code dir="auto">return_to</code> destination (or after signing out) opens <code dir="auto">/search</code>.</li>
+<li>Only URL state survives a sign-in redirect. Unsaved editor changes and interrupted actions are lost, and relative time ranges stay relative.</li>
+<li>Return URLs are capped at 64 KiB (and the outer sign-in query at <code dir="auto">3 * 64 KiB + 64</code> bytes). Because encoding expands URLs, reverse proxies may still reject long URLs. Sign-in URLs can appear in proxy logs or copied links, though they never include the API key.</li>
+</ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="search">Search</h2><a class="sl-anchor-link" href="#search"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Search”</span></a></div>
+<p><code dir="auto">/search</code> provides the query editor, live streaming, visual charts, filtering, export, and investigation capture controls.</p>
 <table>
 <thead>
 <tr>
@@ -176,173 +157,112 @@ page URL. These client limits do not guarantee acceptance by every deployment.</
 <tbody>
 <tr>
 <td>Editor</td>
-<td>Holds the in-progress query. Editing it executes nothing</td>
+<td>Stores the draft query without executing on keystrokes</td>
 </tr>
 <tr>
-<td>Date range</td>
-<td>Selects <code dir="auto">5m</code>, <code dir="auto">15m</code>, <code dir="auto">1h</code>, <code dir="auto">4h</code>, <code dir="auto">24h</code>, <code dir="auto">7d</code>, or an absolute interval</td>
+<td><strong>Date range</strong></td>
+<td>Selects <code dir="auto">5m</code>, <code dir="auto">15m</code>, <code dir="auto">1h</code>, <code dir="auto">4h</code>, <code dir="auto">24h</code>, <code dir="auto">7d</code>, or an absolute time interval</td>
 </tr>
 <tr>
 <td><strong>Live Tail</strong></td>
-<td>In the date-range popover. Streams the editor’s query over SSE</td>
+<td>Inside the <strong>Date range</strong> popover. Streams matching events over SSE</td>
 </tr>
 <tr>
 <td><strong>Stop live</strong></td>
-<td>Beside the tabs, in live mode only. Closes the stream and runs the same query once, with the filters and the range unchanged</td>
+<td>Shown beside the tabs in live mode. Closes the stream and runs the same query once as a snapshot</td>
 </tr>
 <tr>
 <td><strong>Haul</strong></td>
-<td>Executes the editor’s query. Ctrl+Enter and Command+Enter do the same</td>
+<td>Runs the editor query (<code dir="auto">Ctrl+Enter</code> or <code dir="auto">Command+Enter</code>)</td>
 </tr>
 <tr>
 <td><strong>Save as Net</strong></td>
-<td>In the console. Opens a dialog to name and save the editor text as a net</td>
+<td>Opens a dialog to save the editor text as a saved query (omits <strong>Date range</strong> and active filters)</td>
 </tr>
 <tr>
 <td><strong>Copy search URL</strong></td>
-<td>Beside the editor. Copies the current URL to the clipboard</td>
+<td>Copies the current Search URL to the clipboard</td>
 </tr>
 <tr>
 <td><strong>Format</strong></td>
-<td>Reformats the editor text. A query with parse errors is left alone</td>
+<td>Reformats the editor query. Leaves queries with syntax errors unchanged</td>
 </tr>
 <tr>
-<td><strong>Filters</strong> rail</td>
-<td>Field values counted over the snapshot page or live buffer. <strong>Include</strong> and <strong>Exclude</strong> add a filter, and <strong>Clear all</strong> removes every filter. At 900px and wider, the rail opens by itself for a page with field values to count. Otherwise it collapses to a 32px strip at the left of the results, which shows the active-filter count. A press on the strip or the rail’s header opens or closes the rail, and that choice holds until you reload the page or sign out. An aggregate result has no field values to count. An open rail with nothing to count says so, and keeps the active-filter count and <strong>Clear all</strong>. Below 900px, the rail is a disclosure above the results that opens only by hand</td>
+<td><strong>Filters</strong> panel</td>
+<td>Displays top field values from the current snapshot page or live buffer with <strong>Include</strong>, <strong>Exclude</strong>, and <strong>Clear all</strong></td>
 </tr>
 <tr>
 <td>Filter chips</td>
-<td>Above the tabs. Selecting a chip removes that filter</td>
+<td>Shown above the tabs. Click a chip to remove that filter</td>
 </tr>
 <tr>
 <td><strong>Events</strong> tab</td>
-<td>The result table, with the row count in the tab. An aggregation renders the exact table and, where the shape allows it, the categorical chart beside it</td>
+<td>Displays the result table and row count (plus a side chart for compatible aggregates)</td>
 </tr>
 <tr>
 <td><strong>Visualization</strong> tab</td>
-<td>The chart for a <code dir="auto">timechart</code> or <code dir="auto">stats … by</code> result, as Line, Column, or Bar. It has no pager: it draws a whole result or states why it cannot</td>
+<td>Renders a full-result Line, Column, or Bar chart for <code dir="auto">timechart</code> or <code dir="auto">stats ... by</code> queries</td>
 </tr>
 <tr>
 <td><strong>View</strong></td>
-<td>In the results header. Chooses how snapshot events and their details appear</td>
+<td>Selects detail and row layout modes for snapshot events</td>
 </tr>
 <tr>
 <td><strong>Export</strong></td>
-<td>Downloads the results as CSV, JSON, or Parquet</td>
+<td>Downloads results as CSV, JSON, or Parquet</td>
 </tr>
 <tr>
 <td><strong>Send to investigation</strong></td>
-<td>Beside <strong>Export</strong>, in snapshot mode only, for a key that holds <code dir="auto">investigation_write</code>. Captures the executed search into an open investigation you choose. See <a href="#send-a-search-to-an-investigation">Send a search to an investigation</a></td>
+<td>Shown beside <strong>Export</strong> in snapshot mode for keys with <code dir="auto">investigation_write</code>. Captures the search into an open investigation</td>
 </tr>
 <tr>
-<td><strong>← Prev</strong>, <strong>Next →</strong></td>
-<td>Under the Events tab’s table. Page through results, 50 rows per page</td>
+<td><strong>← Prev</strong> and <strong>Next →</strong></td>
+<td>Pages through results at 50 rows per page</td>
 </tr>
 </tbody>
 </table>
-<p>An aggregation is fetched whole, up to 20,000 rows, and paged in the browser.
-<strong>← Prev</strong> and <strong>Next →</strong> slice the result already in hand, so turning one of
-its pages sends no request. When the execution produced more rows than one
-fetch carries, a line under the pager states both counts. Raw event results
-page the other way: each page is its own request.</p>
-<p>A control on the Visualization tab picks the chart type: Line, Column, or
-Bar. The default follows the query: Line for a <code dir="auto">timechart</code>, Column for a
-<code dir="auto">stats … by</code>. A type that does not fit the current result is disabled.</p>
-<p>Line draws the x axis as the bucket instant parsed from <code dir="auto">_time</code>, in UTC. It
-draws one line per metric column, or one line per group value when the
-query groups with <code dir="auto">by</code> fields and has one metric. A bucket with no row for a
-series is a gap, not a zero. A result with more than six series draws the
-six largest by total, with a caption stating how many series it left out.</p>
-<p>Column and Bar each draw one bar per group. A result with more than twenty
-groups draws the twenty largest by value, with a caption stating how many
-groups it left out.</p>
-<p>Every refusal names the fix or offers to open Events instead.</p>
-<p>The Visualization tab draws the whole result or nothing. A response that is
-not the whole result is refused with the counts the server measured, because
-the chart of one page is a different picture from the chart of the result. See
-<a href="https://github.com/jakub/trawl/blob/main/docs/adr/0037-the-chart-draws-the-whole-result-or-nothing.md">ADR-0037</a>
-and
-<a href="https://github.com/jakub/trawl/blob/main/docs/adr/0038-the-visualization-tab-draws-time-and-groups.md">ADR-0038</a>.</p>
-<p><strong>Save as Net</strong> omits the range control and the active filters. It saves the
-editor text, not the effective query or returned rows.</p>
-<p><strong>Edited</strong> appears when the editor differs from the executed query. The strip
-below the console shows the accepted snapshot’s rows returned, <strong>Execution in</strong>
-duration, and <strong>Started</strong> time in UTC. Later editor changes do not change those
-execution facts.</p>
-<p>Expanding a row shows its fields and raw text, and carries <strong>Copy _raw</strong>,
-<strong>Show context</strong>, and <strong>Find similar</strong>. Selecting a field tag adds an include
-filter for that value.</p>
-<p>The URL carries live mode as <code dir="auto">mode=live</code>. <strong>Stop live</strong> and any range
-selection leave live mode, including a repeat of the range already selected.
-<strong>Haul</strong> and the filter controls keep the current mode. <strong>Stop live</strong> is a
-history entry, so the browser Back button returns to the stream.</p>
-<p>The status bar names the source it counted. In snapshot it reads <strong>Last</strong> and
-the number of rows the page returned. In live it reads <strong>Received</strong> and the
-number of events the browser buffer accepted since the stream opened, which is
-not the number of messages the server sent, or, for an aggregation, <strong>Updates</strong>
-and the number of snapshots. The <strong>Events</strong> tab counts the rows on screen in
-both modes.</p>
-<p>A live stream has no page count and no incomplete-results notice. See
-<a href="/use/live-tail/">live tail</a> for its limits and
-<a href="/use/sharing-export/">sharing and export</a> for the choice between a link, a
-saved query, and a file.</p>
-<div class="sl-heading-wrapper level-h3"><h3 id="query-errors">Query errors</h3><a class="sl-anchor-link" href="#query-errors"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Query errors”</span></a></div>
-<p>Two sources report a wrong query, and neither speaks for the other.</p>
-<p>The <strong>draft diagnostic</strong> is the browser’s own parser reading the editor text
-as you type. The first error appears in full on a line under the editor, as
-<code dir="auto">Line 1:35 — found 'h', expected …</code>. When the text has more errors, a
-<strong>+N more</strong> disclosure under that line lists them. It starts closed and closes
-again when the text changes. A red marker in the editor gutter marks each line
-with an error. Screen readers name the marker “Query syntax error”. F8 moves the
-cursor to the next error. The draft diagnostic never blocks <strong>Haul</strong>.</p>
-<p>The <strong>query error notice</strong> is the server’s answer to a query it refused as a
-parse error or a validation error. It replaces the table on <strong>Events</strong> and the
-chart on <strong>Visualization</strong>. Its first line reads <code dir="auto">Couldn't run the query:</code>
-followed by the server’s message, with any hint after an em dash. Under a
-<strong>Query sent to server</strong> label, it quotes the query text the server received,
-with a caret under the part the error names. That text includes the range and
-filters folded into the query, so it can differ from the editor text. A
-multi-line query shows only the line with the error, numbered. When the server
-reports more than one error, the first line counts them and each error gets
-its own message and excerpt, in the server’s order. A validation error, such
-as an unknown function, names no position and shows no excerpt. The notice
-has no <strong>Retry</strong>: sending the same text again gets the same answer.</p>
-<p>When the server refuses a snapshot as <code dir="auto">corpus_recovering</code>, both results tabs
-show a recovering notice instead of the table or chart. Its title reads
-<strong>Search is recovering</strong>, the server’s sentence follows, and <strong>Retry</strong> sends
-the same request again. The status bar reads <strong>Recovering</strong>, not <strong>Search failed</strong>, and
-<strong>Hauling</strong> while the Retry runs. The server is still loading data from before a
-restart, or finishing an interrupted storage rollup, so an empty table would be
-wrong. Live mode reads only the event stream, which this refusal does not
-touch. See <a href="/architecture/data-flow/#reads-while-the-corpus-is-unsettled">reads while the corpus is unsettled</a>.</p>
-<p>When the server answers 503 <code dir="auto">query_resource_exhausted</code>, the page shows the
-server’s sentence as a notice with no syntax underline, because the text is
-fine. It does not retry on its own and offers no <strong>Retry</strong>, because the same
-request spends the same budget again, and it does not claim the result is
-empty. Narrow the time range or simplify the query. The export dialog shows
-the same notice when an export is refused this way, and stays open. See
-<a href="/reference/api/#query-resource-exhausted">query resource exhausted</a>.</p>
-<p>For every other failure, <strong>Events</strong> shows <code dir="auto">Couldn't load results:</code> with the
-server’s message or status, and a <strong>Retry</strong> button. <strong>Visualization</strong> shows
-<strong>Snapshot query failed. Open Events for the error.</strong> with <strong>Retry
-snapshot</strong>.</p>
-<p>In live mode the browser cannot read why the server refused a stream. When a
-stream closes before it opens and the browser’s parser also rejects the text
-it sent, the notice reads <code dir="auto">Couldn't start the live stream. The query has a syntax error:</code> followed by the parser’s message and excerpt, with no
-<strong>Retry</strong>. Any other live failure, including a validation error and a stream
-that closes after it opened, shows <strong>Live stream unavailable. Retry or switch to
-Snapshot.</strong> with <strong>Retry live stream</strong>. See
-<a href="https://github.com/jakub/trawl/blob/main/docs/adr/0039-query-errors-server-verdict-on-the-sent-text-local-marks-on-the-draft.md">ADR-0039</a>.</p>
-<div class="sl-heading-wrapper level-h3"><h3 id="result-presentations">Result presentations</h3><a class="sl-anchor-link" href="#result-presentations"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Result presentations”</span></a></div>
-<p>The results area has these presentations:</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="filters-panel-behavior">Filters panel behavior</h3><a class="sl-anchor-link" href="#filters-panel-behavior"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Filters panel behavior”</span></a></div>
 <ul>
-<li><strong>Quick start</strong> appears in both results tabs before a snapshot query runs. It has four examples, sender and reserved field references, and severity bands. Each example’s <strong>Run</strong> executes it with the selected range and filters, then opens <strong>Events</strong>.</li>
-<li><strong>View</strong> offers <strong>Inline</strong> or <strong>Inspector</strong> for event details, and <strong>Compact</strong> or <strong>Message first</strong> for rows. Inline expands details in the table. Inspector opens an event panel. Message first leads with time, severity and a wide message column, with service, host and latency below the message when present. Other fields remain in the event details. Without a <code dir="auto">message</code> or <code dir="auto">msg</code> column, the table stays compact. Inline and Compact are the defaults. These choices apply to snapshot events only, not live or aggregate results.</li>
-<li>The histogram above snapshot events counts every event in the result, not only the rows on the current page. trawld counts them in the same query that returns the page. The bars run from the first event to the last in 48 equal UTC bins. Each page runs the query again and shows the counts of its own run, so the counts change between pages only when the result does. The caption gives the total and the width of one bin. Events without a usable <code dir="auto">_time</code> are counted in the caption but not drawn. After <code dir="auto">head</code>, <code dir="auto">tail</code> or <code dir="auto">dedup</code>, the histogram counts only the events those stages kept, and a line under the key says so. A sampled result, rows read with <code dir="auto">from saved</code>, and a result without a usable <code dir="auto">_time</code> show a sentence that says why there is no histogram. The histogram does not measure ingest volume. It is absent for live and aggregate results.</li>
-<li>For a snapshot aggregate, <strong>Events</strong> shows an exact table of group and metric columns, without row expansion. Only grouped fields offer a search action. A <code dir="auto">stats</code> result with one group column and one numeric metric also has a chart with one bar per group beside the table. Other aggregate shapes show the table alone.</li>
+<li>At viewport widths of 900 px and wider, the <strong>Filters</strong> panel opens automatically whenever a page has field values to count. Otherwise it collapses to a 32 px strip on the left displaying the active filter count.</li>
+<li>Clicking the collapsed strip or panel header toggles the panel and remembers your choice until page reload or sign-out.</li>
+<li>Aggregate results have no event field values to count. If left open, the panel states that there is nothing to count while keeping the active filter count and <strong>Clear all</strong>.</li>
+<li>Below 900 px, the <strong>Filters</strong> panel renders as a manual disclosure above the results.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="execution-paging-and-live-mode">Execution, paging, and live mode</h3><a class="sl-anchor-link" href="#execution-paging-and-live-mode"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Execution, paging, and live mode”</span></a></div>
+<ul>
+<li><strong>Edited indicator.</strong> <strong>Edited</strong> appears whenever the editor text differs from the executed query. The metadata strip below the console keeps the accepted snapshot’s row count, <strong>Execution in</strong> duration, and <strong>Started</strong> UTC timestamp until a new query runs.</li>
+<li><strong>Row actions.</strong> Expanding a snapshot row shows its fields and <code dir="auto">_raw</code> text, with <strong>Copy _raw</strong>, <strong>Show context</strong>, and <strong>Find similar</strong> actions. Clicking a field tag adds an include filter.</li>
+<li><strong>Paging.</strong> Raw event queries request each page separately from <code dir="auto">trawld</code>. Aggregate queries fetch the entire result at once (up to 20,000 rows) and page locally without extra requests. If the server produced more rows than the fetch returned, a note below the pager states both counts.</li>
+<li><strong>Live mode.</strong> Live mode is encoded in the URL as <code dir="auto">mode=live</code>. Clicking <strong>Stop live</strong> or picking any <strong>Date range</strong> (even re-selecting the active preset) exits live mode, while <strong>Haul</strong> and filter controls keep the current mode. <strong>Stop live</strong> pushes a browser history entry so Back returns to the live stream.</li>
+<li><strong>Status bar counts.</strong> Snapshot mode displays <strong>Last</strong> with the returned page row count. Live mode displays <strong>Received</strong> with events accepted into the browser buffer (not raw server messages) or <strong>Updates</strong> with snapshot counts for live aggregations. The <strong>Events</strong> tab always displays the rows currently on screen.</li>
+</ul>
+<p>Live streams have no total page count and no incomplete-results notice. See <a href="/use/live-tail/">watch live events</a> for live limits and <a href="/use/sharing-export/">share and export</a> to choose between links, saved queries, and exports.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="visualization-tab">Visualization tab</h3><a class="sl-anchor-link" href="#visualization-tab"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Visualization tab”</span></a></div>
+<p>The <strong>Visualization</strong> tab renders charts only when the browser has the entire result set. Partial or truncated pages are rejected with the server’s row counts, alongside a link to open <strong>Events</strong> instead.</p>
+<ul>
+<li><strong>Chart type selector.</strong> Choose <strong>Line</strong>, <strong>Column</strong>, or <strong>Bar</strong>. The default is <strong>Line</strong> for <code dir="auto">timechart</code> and <strong>Column</strong> for <code dir="auto">stats ... by</code>. Incompatible types are disabled.</li>
+<li><strong>Line charts.</strong> Plot <code dir="auto">_time</code> buckets on the x-axis in UTC, drawing one line per metric column (or per group value when grouped with one metric). Missing buckets render as gaps rather than zeros. When more than 6 series exist, the chart plots the 6 largest by total and notes how many were omitted.</li>
+<li><strong>Column and Bar charts.</strong> Plot one bar per group. When more than 20 groups exist, the chart plots the 20 largest by value and notes how many were omitted.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="query-errors">Query errors</h3><a class="sl-anchor-link" href="#query-errors"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Query errors”</span></a></div>
+<p>The Search page reports query errors from two independent sources: the in-browser parser and <code dir="auto">trawld</code>.</p>
+<ul>
+<li><strong>Draft diagnostic (client-side).</strong> As you type, the browser parser underlines errors in the editor gutter (accessible label <code dir="auto">Query syntax error</code>) and prints the first error below the editor (for example, <code dir="auto">Line 1:35 — found 'h', expected …</code>). Additional errors appear behind a <strong>+N more</strong> disclosure that resets when you edit the text. Press <code dir="auto">F8</code> to jump to the next error. Draft diagnostics never disable <strong>Haul</strong>.</li>
+<li><strong>Query error notice (server-side).</strong> When <code dir="auto">trawld</code> rejects a query for parse or validation errors, a notice replaces the <strong>Events</strong> table and <strong>Visualization</strong> chart. It opens with <code dir="auto">Couldn't run the query:</code> and the server message (with any hint after an em dash), followed by <strong>Query sent to server</strong> showing the exact query sent (including folded <strong>Date range</strong> and filters) with a caret under the span. Multi-line queries display only the numbered error line, and validation errors without a span omit the excerpt. No <strong>Retry</strong> button appears because resending the same text produces the same error.</li>
+<li><strong>Corpus recovering (<code dir="auto">corpus_recovering</code>).</strong> Both result tabs display <strong>Search is recovering</strong>, the server’s explanation, and a <strong>Retry</strong> button. The status bar displays <strong>Recovering</strong> (and <strong>Hauling</strong> during retry) rather than <strong>Search failed</strong>. Live mode is unaffected. See <a href="/architecture/data-flow/#reads-while-the-corpus-is-unsettled">reads while the corpus is unsettled</a>.</li>
+<li><strong>Resource exhaustion (503 <code dir="auto">query_resource_exhausted</code>).</strong> Displays the server message without a syntax underline or <strong>Retry</strong> button. Narrow the time range or simplify the query to recover. The export dialog displays the same notice without closing. See <a href="/reference/api/#query-resource-exhausted">query resource exhausted</a>.</li>
+<li><strong>Other snapshot failures.</strong> <strong>Events</strong> displays <code dir="auto">Couldn't load results:</code> with the error and <strong>Retry</strong>. <strong>Visualization</strong> displays <strong>Snapshot query failed. Open Events for the error.</strong> with <strong>Retry snapshot</strong>.</li>
+<li><strong>Live stream failures.</strong> Because EventSource does not expose HTTP error bodies, a stream that closes before opening while the browser parser detects a syntax error displays <code dir="auto">Couldn't start the live stream. The query has a syntax error:</code> with the local diagnostic and no <strong>Retry</strong>. All other live failures display <strong>Live stream unavailable. Retry or switch to Snapshot.</strong> with <strong>Retry live stream</strong>.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="result-presentations">Result presentations</h3><a class="sl-anchor-link" href="#result-presentations"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Result presentations”</span></a></div>
+<ul>
+<li><strong>Quick start.</strong> Shown in both tabs before a snapshot runs, with four sample queries, field references, and severity bands. Clicking <strong>Run</strong> executes the sample with the active <strong>Date range</strong> and filters and switches to <strong>Events</strong>.</li>
+<li><strong>View modes (snapshot events only).</strong> The <strong>View</strong> menu controls detail layout (<strong>Inline</strong> expands rows in the table, and <strong>Inspector</strong> opens a side panel) and row layout (<strong>Compact</strong> uses standard columns, while <strong>Message first</strong> leads with time, severity, and a wide message column with service, host, and latency underneath). Defaults are <strong>Inline</strong> and <strong>Compact</strong>. Results without a <code dir="auto">message</code> or <code dir="auto">msg</code> column remain compact.</li>
+<li><strong>Event histogram (snapshot events only).</strong> Displays event counts across the full result (not just the current page) in 48 equal UTC bins spanning the first to last event, computed by <code dir="auto">trawld</code> in the same query. The caption lists total events and bin width, including events without a valid <code dir="auto">_time</code> (which are not plotted). After <code dir="auto">head</code>, <code dir="auto">tail</code>, or <code dir="auto">dedup</code>, the histogram counts only kept events and notes that below the key. Sampled results, <code dir="auto">from saved</code> queries, and results without valid <code dir="auto">_time</code> display a reason instead of a histogram. The histogram does not measure ingest volume and is hidden for live and aggregate results.</li>
+<li><strong>Snapshot aggregates.</strong> <strong>Events</strong> renders an exact table of group and metric columns without row expansion, and only grouped fields offer filter actions. A <code dir="auto">stats</code> result with one group column and one numeric metric also shows a bar chart beside the table.</li>
 </ul>
 <div class="sl-heading-wrapper level-h3"><h3 id="sharing-search-links">Sharing search links</h3><a class="sl-anchor-link" href="#sharing-search-links"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Sharing search links”</span></a></div>
-<p>The page reads five URL parameters and ignores the rest.</p>
+<p><code dir="auto">/search</code> reads five URL parameters and ignores unknown ones:</p>
 <table>
 <thead>
 <tr>
@@ -357,11 +277,11 @@ Snapshot.</strong> with <strong>Retry live stream</strong>. See
 </tr>
 <tr>
 <td><code dir="auto">r</code></td>
-<td>A quick label such as <code dir="auto">1h</code>, or two UTC instants joined by <code dir="auto">..</code>. The right-hand instant can be <code dir="auto">now</code></td>
+<td>Preset label (such as <code dir="auto">1h</code>) or two UTC instants joined by <code dir="auto">..</code> (right bound may be <code dir="auto">now</code>)</td>
 </tr>
 <tr>
 <td><code dir="auto">f</code></td>
-<td>The filter payload. It is opaque, so copy it rather than edit it</td>
+<td>Opaque filter payload (copy as-is rather than hand-editing)</td>
 </tr>
 <tr>
 <td><code dir="auto">page</code></td>
@@ -369,538 +289,337 @@ Snapshot.</strong> with <strong>Retry live stream</strong>. See
 </tr>
 <tr>
 <td><code dir="auto">mode</code></td>
-<td><code dir="auto">live</code> for a stream. Any other value is a snapshot</td>
+<td><code dir="auto">live</code> for SSE streaming. Any other value runs a snapshot</td>
 </tr>
 </tbody>
 </table>
-<p>Copy the whole URL after the search has run. A malformed <code dir="auto">f</code>, <code dir="auto">r</code>, or <code dir="auto">page</code>
-blocks execution until you apply the offered repair, and the broken URL stays
-intact. While that notice is present, the page also blocks <strong>Haul</strong>,
-<strong>Live Tail</strong>, <strong>Save as Net</strong>, <strong>Export</strong>, pagination, range changes,
-and the filter controls.</p>
-<p>A URL larger than 32 KiB, or one with more than 64 parameters, is refused whole,
-with <strong>Start over</strong> as the repair. The same limits apply when the page writes
-state back into the URL. A search too large to write leaves the editor and the
-existing results in place and reports the problem in a toast.</p>
+<p>Copy the URL after running a search. A malformed <code dir="auto">f</code>, <code dir="auto">r</code>, or <code dir="auto">page</code> keeps the broken URL intact and blocks <strong>Haul</strong>, <strong>Live Tail</strong>, <strong>Save as Net</strong>, <strong>Export</strong>, paging, <strong>Date range</strong>, and filter controls until you apply the offered repair.</p>
+<p>URLs larger than 32 KiB or containing more than 64 parameters are rejected completely with a <strong>Start over</strong> action. The same limits apply when writing search state back to the URL. Oversized searches keep the editor and current results intact and display a toast notification.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="send-a-search-to-an-investigation">Send a search to an investigation</h3><a class="sl-anchor-link" href="#send-a-search-to-an-investigation"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Send a search to an investigation”</span></a></div>
-<p><strong>Send to investigation</strong> sends the search you ran into an
-<a href="#investigations">investigation</a>. trawld runs it again as a capture under your
-key and attaches the capture as a step, so the server, not the browser, attests
-the rows. The capture’s result becomes kept evidence of that investigation.</p>
-<p>The control appears only when all of these hold:</p>
+<p><strong>Send to investigation</strong> re-executes the accepted snapshot search on <code dir="auto">trawld</code> as an attached capture under your API key and stores the rows as investigation evidence.</p>
+<p>The button appears only when all four conditions are met:</p>
 <ul>
-<li>Your key holds <code dir="auto">query</code>, <code dir="auto">investigation_read</code>, and <code dir="auto">investigation_write</code>.</li>
-<li>The page is in snapshot mode. Live mode has no control.</li>
-<li>A snapshot was accepted and the strip below the console shows its execution
-facts.</li>
-<li>The search does not read <code dir="auto">from saved</code>. A saved report’s rows have no time
-bounds to capture again.</li>
+<li>Your key has <code dir="auto">query</code>, <code dir="auto">investigation_read</code>, and <code dir="auto">investigation_write</code>.</li>
+<li>Search is in snapshot mode (not live mode).</li>
+<li>A snapshot succeeded and its execution facts are visible below the console.</li>
+<li>The query does not read <code dir="auto">from saved</code>.</li>
 </ul>
-<p>The dialog takes the accepted execution when it opens: the executed query, the
-filters, and the range. Later editor changes do not change what it sends. The
-dialog lists the open investigations by title and short id, and sends nothing
-until you choose one. It has no default choice. When no investigation is open,
-it says so: an agent opens one through <code dir="auto">trawl mcp</code>. <strong>Purpose</strong> is optional,
-up to 1024 bytes.</p>
-<p>The range decides what the dialog sends:</p>
+<p>When opened, the dialog freezes the accepted query, filters, and <strong>Date range</strong> (ignoring later editor edits), lists open investigations by title and short ID with no preselected default, and accepts an optional <strong>Purpose</strong> up to 1024 bytes. If no investigation is open, the dialog states that an agent opens one via <code dir="auto">trawl mcp</code>.</p>
+<p>How the dialog handles the time range:</p>
 <table>
 <thead>
 <tr>
-<th>Range</th>
-<th>What is sent</th>
+<th>Time range</th>
+<th>Behavior</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Absolute, both ends fixed</td>
-<td>The query and filters, with the window <code dir="auto">[from, to + 1 µs)</code>. An event exactly at <code dir="auto">to</code> is inside, as it was in Search. The dialog sends at once</td>
+<td>Absolute range (both ends fixed)</td>
+<td>Sends the query, filters, and window <code dir="auto">[from, to + 1 µs)</code> immediately so events at <code dir="auto">to</code> are included</td>
 </tr>
 <tr>
-<td>An absolute <code dir="auto">earliest="…"</code> and <code dir="auto">latest="…"</code> in the query text</td>
-<td>The merged query text. The clauses bound the capture, and no window is sent</td>
+<td>Explicit absolute <code dir="auto">earliest="…"</code> and <code dir="auto">latest="…"</code> in query text</td>
+<td>Sends the merged query text without an external window</td>
 </tr>
 <tr>
-<td>Any other time clause in the query text, such as <code dir="auto">last=1h</code> or an <code dir="auto">earliest=</code> with no <code dir="auto">latest=</code></td>
-<td>Nothing. The query’s own range moves, and the range control cannot pin it. The dialog says to remove the clause and pick the range in the range control, and has no <strong>Send</strong> button</td>
+<td>Any other time clause in query text (<code dir="auto">last=1h</code>, open <code dir="auto">earliest=</code>)</td>
+<td>Disables <strong>Send</strong> and instructs you to remove the clause and use <strong>Date range</strong></td>
 </tr>
 <tr>
-<td>Quick range such as <code dir="auto">15m</code>, or an absolute range that ends at <code dir="auto">now</code></td>
-<td>Nothing yet. The dialog says the range moves, and its button reads <strong>Pin and re-run</strong></td>
+<td>Quick preset (<code dir="auto">15m</code>) or absolute range ending at <code dir="auto">now</code></td>
+<td>Displays <strong>Pin and re-run</strong> to freeze the window before sending</td>
 </tr>
 <tr>
-<td>A range whose capture would cover more than the server’s <code dir="auto">[capture] max_span_secs</code>, 7 days by default, such as the pinned <strong>7d</strong> preset</td>
-<td>Nothing. The dialog says the range is longer than one capture may cover and to pick a shorter one. It never shortens the range for you</td>
+<td>Range exceeding <code dir="auto">[capture] max_span_secs</code> (7 days default, including pinned <code dir="auto">7d</code>)</td>
+<td>Rejects sending and asks for a shorter range without truncating it automatically</td>
 </tr>
 </tbody>
 </table>
-<p>To pin a moving range, the dialog takes the <strong>Started</strong> instant of the accepted
-snapshot, which is the server’s clock and never the phone’s. A quick range of
-length <code dir="auto">d</code> becomes <code dir="auto">[Started − d, Started]</code>, and an open end becomes
-<code dir="auto">Started</code>. Both are widened to whole seconds, because <code dir="auto">r</code> carries whole
-seconds. Search then opens the pinned absolute range and runs it again. When
-that run is accepted, the dialog sends the pinned search, so the rows you see
-are the rows the capture is asked for.</p>
-<p>The dialog reads the server’s capabilities when it opens and offers nothing
-until they answer. A pinned range counts toward the limit as it would be sent:
-<code dir="auto">[from, to + 1 µs)</code>. If the capabilities cannot be read, the dialog refuses
-nothing for length, and trawld refuses a capture that is too long.</p>
-<p>The capture runs the query again on the server. An event that arrived inside
-the window after your search ran is in the capture too.</p>
-<p>A capture that trawld accepted raises a toast, such as <strong>Step 7 in Disk
-pressure on node-2</strong>, with an <strong>Open the board</strong> link. If the investigation was closed in the meantime, the dialog says
-so, keeps what you entered, and lists the open investigations again. If the
-answer is lost, the dialog says the outcome is unknown, replaces <strong>Send</strong> with
-<strong>Open the board</strong>, and does not send again by itself. Open the board to see
-whether the step arrived.</p>
-<div class="sl-heading-wrapper level-h3"><h3 id="the-incomplete-results-notice">The incomplete-results notice</h3><a class="sl-anchor-link" href="#the-incomplete-results-notice"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The incomplete-results notice”</span></a></div>
-<p>A query that binds a degraded field shows a notice above its results. Some
-original values did not fit the pinned type and now read as NULL, so filters,
-grouping, and sorting can omit or combine rows differently from the source data.</p>
+<p>When pinning a moving range, the dialog uses the snapshot’s <strong>Started</strong> timestamp from <code dir="auto">trawld</code>’s clock (never the client clock’s), turning a preset of duration <code dir="auto">d</code> into <code dir="auto">[Started - d, Started]</code> and an open end into <code dir="auto">Started</code>, widened to whole seconds. Search runs the pinned absolute query first and then submits the capture so the rows on screen match the capture bounds (events ingested into that window afterward are also captured).</p>
+<p>The dialog loads server capabilities before offering actions. If capabilities fail to load, it defers span validation to <code dir="auto">trawld</code>.</p>
 <ul>
-<li>Each field name links to its case file when your session holds <code dir="auto">schema_read</code>. Without that permission the names are plain text.</li>
-<li>Dismissing the notice hides it for that query and field set. Paging keeps the dismissal. A new query or a changed field set can show it again.</li>
-<li>The notice describes the execution that produced the rows under it. A later catalog change does not rewrite it.</li>
-<li>Live tail carries no such notice, so its absence is not proof that every field is healthy.</li>
+<li><strong>Accepted capture.</strong> Shows a toast (for example, <strong>Step 7 in Disk pressure on node-2</strong>) with an <strong>Open the board</strong> link.</li>
+<li><strong>Closed concurrently.</strong> Keeps your inputs, informs you, and refreshes the open investigation list.</li>
+<li><strong>Lost response.</strong> Reports an unknown outcome, replaces <strong>Send</strong> with <strong>Open the board</strong>, and never retries automatically.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-incomplete-results-notice">The incomplete-results notice</h3><a class="sl-anchor-link" href="#the-incomplete-results-notice"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The incomplete-results notice”</span></a></div>
+<p>When a query references a field with a degraded pin, a banner appears above the results warning that non-conforming values read as <code dir="auto">NULL</code> and can affect filters, grouping, and sorting.</p>
+<ul>
+<li>Field names link to their field case files if your key has <code dir="auto">schema_read</code>, and otherwise render as plain text.</li>
+<li>Dismissing the banner persists across pages of the same query and field set, and reappears for a new query or changed field set.</li>
+<li>The banner reflects the snapshot execution and does not update retroactively after a later catalog change.</li>
+<li>Live tail does not show this banner, so its absence does not imply all fields are healthy.</li>
 </ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="history">History</h2><a class="sl-anchor-link" href="#history"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “History”</span></a></div>
-<p><code dir="auto">/search/history</code> lists your key’s completed queries with <strong>Executed query</strong>,
-<strong>When</strong>, <strong>Rows</strong>, and <strong>Action</strong>. The headers do not sort. The filter searches
-stored query text across
-all retained history for your key before paging. Matching is a literal
-substring using the database’s lowercase rules; whitespace, <code dir="auto">%</code>, and <code dir="auto">_</code> remain
-significant. <strong>Save as Net</strong> stores a row as a saved query.</p>
-<p>Typing edits a draft. <strong>Filter</strong> or Enter outside IME composition applies it.
-A changed filter starts at page one and adds a browser history entry.
-Submitting unchanged text refreshes the current page. <strong>Clear filter</strong> applies
-an empty filter at page one. Paging keeps the applied filter, discards an unsubmitted
-draft, and replaces the URL’s page number.</p>
-<p>The applied filter is visible in the URL as <code dir="auto">hq</code>; <code dir="auto">hpage</code> is the zero-based
-page number. Generated URLs omit an empty filter and page zero. Bookmarks,
-reload, Back, and Forward restore that view over the current key’s changing
-history. They do not preserve a result snapshot. Filter text in the URL is
-also present in browser history and any copied link.</p>
-<p>History accepts at most 32768 bytes of URL query payload and 64 nonempty
-parameter pairs, with strict percent and UTF-8 decoding. Generated filter
-URLs reserve room for the largest admitted page number. An oversized draft
-stays editable and sends no request. A malformed History link shows an error
-and recovery action without fetching history. These browser URL bounds are
-separate from the API’s decoded filter limit.</p>
-<p>A new filter or page hides previous rows while loading. Refreshing the same
-view can retain its rows, but paging and export stay disabled until that
-refresh succeeds. Empty history, no filter matches, and a page beyond the
-matches have separate messages. <strong>Export this page</strong> downloads only the
-successfully loaded applied page as CSV or JSON; an unsubmitted draft does
-not change the export.</p>
-<p><strong>Clear history</strong> asks for confirmation, then deletes every history row for
-your key, including unmatched rows and other pages. Saved queries remain.
-While deletion is pending, filter input, Filter, Clear filter, paging, export,
-and duplicate Clear are disabled. Success resets the filter and page, replaces
-the URL with <code dir="auto">/search/history</code>, and refreshes without restoring old rows if
-that refresh fails. A failed or unknown deletion outcome preserves the view
-and reports failure. Queries completed concurrently can add new history.</p>
-<div class="sl-heading-wrapper level-h2"><h2 id="schema">Schema</h2><a class="sl-anchor-link" href="#schema"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Schema”</span></a></div>
-<p><code dir="auto">/search/schema</code> lists services with <strong>Service</strong>, <strong>Activity</strong>, <strong>Events</strong>,
-<strong>Storage</strong>, and <strong>Fields</strong> columns, followed by icon actions. The actions
-column is named <strong>Actions</strong> for screen readers. Its magnifying-glass <strong>Search</strong>
-button and lightning-bolt <strong>Live tail</strong> button open that service in Search or
-start its live stream. <strong>Service</strong>, <strong>Events</strong>, <strong>Storage</strong>, and
-<strong>Fields</strong> have sorting controls. The filter box matches service names and field names.</p>
-<p>Selecting a service opens its drawer: <strong>Overview</strong> for ingest rate and field
-types, <strong>Fields</strong> for the per-field table of type, non-null share, cardinality,
-storage, and a sample, and <strong>Live Tail</strong> for a bounded stream of that service’s
-events.</p>
-<p>A service’s badge counts degraded fields with conflict evidence for that
-service. Carrying a column alone does not earn the badge, and the badge snapshot
-can lag a completed repin by the schema refresh interval.</p>
-<div class="sl-heading-wrapper level-h3"><h3 id="the-field-case-file">The field case file</h3><a class="sl-anchor-link" href="#the-field-case-file"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The field case file”</span></a></div>
-<p>Selecting a field opens its case file, which shows the pin, who pinned it and
-when, the health verdict, conflict samples, the suggested type, and the services
-carrying the field. <code dir="auto">/search/schema?field=duration</code> opens it directly.</p>
+<p><code dir="auto">/search/history</code> lists completed queries for your API key with <strong>Executed query</strong>, <strong>When</strong>, <strong>Rows</strong>, and <strong>Action</strong> columns (not sortable). <strong>Save as Net</strong> saves any row as a saved query.</p>
 <ul>
-<li>A conflict episode is a write that shelved at least one value, not a count of values.</li>
-<li>The shelved total is a lifetime figure. The windowed count covers a shorter period.</li>
-<li>The services list is paged and can include historical observations.</li>
-<li>A shelved value stays available in the event’s <code dir="auto">_raw</code> text.</li>
+<li><strong>Filtering.</strong> The filter box performs a literal case-insensitive substring search (using database lowercase rules, where whitespace, <code dir="auto">%</code>, and <code dir="auto">_</code> are literal) across all retained history for your key before paging. Press <strong>Filter</strong> or Enter to apply (starting at page 1 and pushing a history entry). Submitting unchanged text refreshes the current page, and <strong>Clear filter</strong> resets to page 1. Paging preserves the active filter and discards unsubmitted drafts.</li>
+<li><strong>URL state.</strong> Encodes the applied filter in <code dir="auto">hq</code> and the zero-based page in <code dir="auto">hpage</code> (omitting empty filters and page 0). Enforces the same 32 KiB and 64-parameter bounds as Search, with strict percent and UTF-8 decoding. Reloading, bookmarks, Back, and Forward re-query current history rather than snapshots.</li>
+<li><strong>Loading and export.</strong> New filters or pages clear visible rows while loading, whereas same-view refreshes keep rows visible while disabling paging and export. <strong>Export this page</strong> downloads only the currently loaded page as CSV or JSON.</li>
+<li><strong>Clear history.</strong> Prompts for confirmation and deletes all history rows for your key across all pages while preserving saved queries. While pending, filter, paging, export, and duplicate clear controls are disabled. On success, it resets the URL to <code dir="auto">/search/history</code>. On failure or an unknown outcome, it preserves the view and reports the error.</li>
 </ul>
-<p>A field with no pin gets an explicit untyped case file, and a healthy field has
-no remedy to apply.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="schema">Schema</h2><a class="sl-anchor-link" href="#schema"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Schema”</span></a></div>
+<p><code dir="auto">/search/schema</code> lists services with <strong>Service</strong>, <strong>Activity</strong>, <strong>Events</strong>, <strong>Storage</strong>, and <strong>Fields</strong> columns plus icon actions (<strong>Actions</strong> for screen readers: magnifying glass for <strong>Search</strong> and lightning bolt for <strong>Live tail</strong>). <strong>Service</strong>, <strong>Events</strong>, <strong>Storage</strong>, and <strong>Fields</strong> are sortable, and the filter box matches both service names and field names.</p>
+<p>Selecting a service opens its drawer with three tabs:</p>
+<ul>
+<li><strong>Overview.</strong> Ingest rate and field type summary.</li>
+<li><strong>Fields.</strong> Per-field table of type, non-null share, cardinality, storage, and sample value.</li>
+<li><strong>Live Tail.</strong> Bounded stream of events for that service.</li>
+</ul>
+<p>A service’s warning badge counts fields with degraded pins and conflict evidence for that service. Having a column alone does not trigger the badge, and badge counts can lag a completed repin by the schema cache TTL.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-field-case-file">The field case file</h3><a class="sl-anchor-link" href="#the-field-case-file"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The field case file”</span></a></div>
+<p>Selecting any field (or opening <code dir="auto">/search/schema?field=&lt;name&gt;</code>) opens its case file showing the pinned type, who pinned it and when, health verdict, conflict samples, suggested type, and services observing the field.</p>
+<ul>
+<li>A conflict episode counts a write that shelved at least one value, not individual values.</li>
+<li>The shelved total covers the full lifetime, while the windowed count covers a shorter interval.</li>
+<li>The services list is paged and may include historical observations.</li>
+<li>Shelved values remain intact in <code dir="auto">_raw</code>.</li>
+<li>Unpinned fields open an untyped case file, and healthy fields show no remediation action.</li>
+</ul>
 <div class="sl-heading-wrapper level-h3"><h3 id="repinning-from-the-browser">Repinning from the browser</h3><a class="sl-anchor-link" href="#repinning-from-the-browser"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Repinning from the browser”</span></a></div>
-<p><strong>Repin this field</strong> needs <code dir="auto">schema_write</code>. Without it, the case file offers the
-equivalent <code dir="auto">trawl schema repin</code> command. A repin changes the field across the
-whole corpus, including other services, environments, and dates.</p>
-<p>The browser presents a dry-run plan first: files affected, rows carrying the
-field, values the new pin cannot keep, values that would come back from <code dir="auto">_raw</code>,
-and bytes to rewrite. <strong>Get plan</strong> and <strong>Run repin</strong> become <strong>Get forced plan</strong>
-and <strong>Run forced repin</strong> when the projection is lossy, and a forced run needs
-you to accept its loss bounds.</p>
-<p>The plan is a scan of the corpus as it stands, not a reservation, so a job can
-refuse for projected loss after a dry run looked safe. One repin runs at a time.
-Closing the drawer stops its polling, not the server job. See
-<a href="/operate/catalog/">catalog administration</a> for the procedure.</p>
+<p><strong>Repin this field</strong> requires <code dir="auto">schema_write</code>. Keys without it see the equivalent <code dir="auto">trawl schema repin</code> CLI command instead. Repinning updates the field across the entire corpus (all services, environments, and dates).</p>
+<p>The browser requests a dry-run plan first, reporting affected files, rows, values incompatible with the new type, values recoverable from <code dir="auto">_raw</code>, and bytes to rewrite. If the plan projects data loss, <strong>Get plan</strong> and <strong>Run repin</strong> change to <strong>Get forced plan</strong> and <strong>Run forced repin</strong>, requiring confirmation of the loss bounds.</p>
+<p>Because a dry-run plan is a point-in-time scan rather than a lock, a repin job can still reject projected loss after a clean dry run. Only one repin runs at a time, and closing the drawer stops UI polling without stopping the server job. See <a href="/operate/catalog/">field catalog and repin</a>.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="investigations">Investigations</h2><a class="sl-anchor-link" href="#investigations"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Investigations”</span></a></div>
-<p>An investigation is a case file that an agent or a person keeps on the server:
-the question, every search and correlation read run for it, the rows kept as
-evidence and why, and the findings. The
-<a href="/reference/api/#investigations">API reference</a> describes the object, and
-<a href="/use/investigations/">Work an investigation from the browser</a> walks through
-the board.</p>
-<p>Both pages need <code dir="auto">query</code> and <code dir="auto">investigation_read</code>. Without them, the page says
-<code dir="auto">You do not have permission to read investigations.</code> and asks the server
-nothing. A key that also holds <code dir="auto">investigation_write</code> sees the controls that
-write. <code dir="auto">server_manage</code> grants neither.</p>
+<p>An investigation is a shared case file stored on <code dir="auto">trawld</code> containing the question, attached searches and correlation steps, kept evidence rows, and findings. See the <a href="/reference/api/investigations/">investigations API</a> for the wire format and <a href="/use/investigations/">investigations</a> for workflow guidance.</p>
+<p>Viewing investigations requires <code dir="auto">query</code> and <code dir="auto">investigation_read</code>. Without them, the page displays <code dir="auto">You do not have permission to read investigations.</code> and sends no requests. Write actions also require <code dir="auto">investigation_write</code>. <code dir="auto">server_manage</code> does not grant investigation permissions. Controls you lack permission for are hidden rather than disabled.</p>
 <table>
 <thead>
 <tr>
-<th>Control</th>
-<th>Needs</th>
+<th>Controls</th>
+<th>Required permissions</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Sidebar entry, list, board, evidence viewer, <strong>Open in Search</strong></td>
-<td><code dir="auto">query</code> and <code dir="auto">investigation_read</code></td>
+<td>Sidebar link, list, board, evidence viewer, <strong>Open in Search</strong></td>
+<td><code dir="auto">query</code>, <code dir="auto">investigation_read</code></td>
 </tr>
 <tr>
 <td><strong>Keep</strong>, <strong>Close</strong>, <strong>Reopen</strong></td>
-<td><code dir="auto">query</code>, <code dir="auto">investigation_read</code>, and <code dir="auto">investigation_write</code></td>
+<td><code dir="auto">query</code>, <code dir="auto">investigation_read</code>, <code dir="auto">investigation_write</code></td>
 </tr>
 <tr>
 <td><strong>Send to investigation</strong> on Search</td>
-<td><code dir="auto">query</code>, <code dir="auto">investigation_read</code>, and <code dir="auto">investigation_write</code></td>
+<td><code dir="auto">query</code>, <code dir="auto">investigation_read</code>, <code dir="auto">investigation_write</code></td>
 </tr>
 </tbody>
 </table>
-<p>A control a key may not use is absent, not disabled.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="the-list">The list</h3><a class="sl-anchor-link" href="#the-list"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The list”</span></a></div>
-<p><code dir="auto">/investigations</code> lists every investigation in the installation with
-<strong>Title</strong>, <strong>Status</strong>, <strong>Updated</strong>, and <strong>By</strong>. Open investigations come
-first, then closed ones, each group most recently changed first. Selecting a
-row opens the board. <strong>Refresh</strong> reads the list again, and the list does not
-read again by itself.</p>
+<p><code dir="auto">/investigations</code> lists every investigation in the installation with <strong>Title</strong>, <strong>Status</strong>, <strong>Updated</strong>, and <strong>By</strong>, ordered with open investigations first and then closed ones (most recently updated first in each group). Select a row to open its board. Click <strong>Refresh</strong> to reload, since the list does not auto-poll.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="the-board">The board</h3><a class="sl-anchor-link" href="#the-board"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The board”</span></a></div>
-<p><code dir="auto">/investigations/{id}</code> reads top to bottom:</p>
+<p><code dir="auto">/investigations/{id}</code> renders six sections top to bottom:</p>
 <ol>
-<li>The header: the title, the status, <strong>Close</strong> or <strong>Reopen</strong>, who opened the
-investigation, when and by whom it was last updated, the connection state,
-and when the board last checked.</li>
+<li><strong>Header.</strong> Title, status, <strong>Close</strong> or <strong>Reopen</strong>, creator, last updated timestamp and actor, connection state, and last check time.</li>
 <li><strong>Question</strong> and <strong>Scope</strong>.</li>
 <li><strong>Latest finding</strong>.</li>
-<li><strong>Activity</strong>: every entry, one line each, in the order it was written. Steps,
-keeps, findings, finding status changes, notes, and status, title, and
-question changes all appear here.</li>
-<li><strong>Findings</strong>: each finding with its status, who set it, its statement, the
-question that is <strong>Still open</strong>, and the <strong>Evidence</strong> and
-<strong>Counterevidence</strong> rows it cites.</li>
-<li><strong>Steps</strong>: each step is a disclosure over the text it executed, its
-<strong>Bounds</strong>, and its outcome. A step that captured a result has
-<strong>View rows</strong>.</li>
+<li><strong>Activity.</strong> Chronological one-line log of steps, keeps, findings, finding status updates, notes, and metadata changes.</li>
+<li><strong>Findings.</strong> Each finding’s status, author, statement, <strong>Still open</strong> question, and cited <strong>Evidence</strong> and <strong>Counterevidence</strong> rows.</li>
+<li><strong>Steps.</strong> Collapsible disclosures showing executed query text, <strong>Bounds</strong>, outcome, and <strong>View rows</strong> for steps with captures.</li>
 </ol>
-<p>A step that finishes, or a finding whose status changes, updates where it
-stands, so an open step stays open. The board reads the log in pages. A read
-you started that leaves entries unread is followed at once, up to 20 reads.
-Until the log is whole, <strong>Latest finding</strong> and <strong>Findings</strong> say the page is
-still reading. When the reads stop short, they name the entry they are current
-to, and <strong>Load more entries</strong> reads on. An id that names no investigation shows
-<strong>Investigation not found</strong>.</p>
+<p>Updated steps and findings refresh in place so expanded disclosures stay open. The board pages through entries automatically up to 20 consecutive reads. While catching up, <strong>Latest finding</strong> and <strong>Findings</strong> indicate loading, and if more entries remain, <strong>Load more entries</strong> continues paging. An unknown ID displays <strong>Investigation not found</strong>.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="live-updates">Live updates</h3><a class="sl-anchor-link" href="#live-updates"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Live updates”</span></a></div>
-<p>While the tab is visible, the board asks for the entries changed since its
-last read every 5 seconds. While the tab is hidden, it reads nothing, not even
-the read that follows a close, a reopen, a keep, or <strong>Refresh</strong>: that read
-waits for the tab. The evidence waits too: a cited row, a row <strong>Refresh</strong> asks
-for again, and a page of the evidence viewer, including one whose 429
-<code dir="auto">Retry-After</code> passed while the tab was hidden. A board opened in a hidden tab
-shows <strong>Paused</strong> and loads when the tab shows. When the tab shows again, it
-reads at once and then every 5 seconds.</p>
-<p>Every board read waits out a 429’s <code dir="auto">Retry-After</code>, in a visible tab too. This
-includes <strong>Refresh</strong>, <strong>Load more entries</strong>, the read after a close, a reopen,
-or a keep, and the reads that follow a short read. The reads asked for during
-the wait join into one read, which starts when the wait ends. While a read
-waits, the board says so. The wait holds however often the tab hides and
-shows. A 403 or a 404 drops a read that waits.</p>
-<p>The header’s badge names the connection state:</p>
+<ul>
+<li><strong>Visibility-aware polling.</strong> While the tab is visible, the board polls for new entries every 5 seconds. While hidden, all polling and evidence fetches pause (including post-write refreshes and expired <code dir="auto">429</code> backoffs). Opening a board in a hidden tab displays <strong>Paused</strong> until you view it, then polls immediately.</li>
+<li><strong>Rate-limit coalescing.</strong> All board reads respect <code dir="auto">429</code> <code dir="auto">Retry-After</code> delays even in visible tabs, collapsing overlapping requests into one read when the delay ends and displaying a waiting status. A <code dir="auto">403</code> or <code dir="auto">404</code> cancels queued reads.</li>
+<li><strong>Scroll and accessibility.</strong> Incoming updates preserve your reading position by adjusting scroll offset. A polite live region announces errors, stops, recoveries, and incoming entry counts without announcing empty polls.</li>
+<li><strong>Last checked timestamp.</strong> <strong>checked</strong> updates on every accepted read (even with zero new entries) and stays unchanged on failed reads so the board never blanks. A <code dir="auto">401</code> redirects to sign-in.</li>
+</ul>
 <table>
 <thead>
 <tr>
-<th>State</th>
+<th>Connection badge</th>
 <th>Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>Checking</strong></td>
-<td>The first read has not answered yet</td>
+<td>Initial read in progress</td>
 </tr>
 <tr>
 <td><strong>Live</strong></td>
-<td>The last read was accepted</td>
+<td>Last read succeeded</td>
 </tr>
 <tr>
 <td><strong>Paused</strong></td>
-<td>The tab is hidden, so the board reads nothing</td>
+<td>Tab is hidden and polling is paused</td>
 </tr>
 <tr>
 <td><strong>Retrying</strong></td>
-<td>The last read failed. The next read waits 5 seconds after the first failure, then 10, 20, 40, and at most 60. A 429 waits at least its <code dir="auto">Retry-After</code></td>
+<td>Last read failed. Backs off at 5s, 10s, 20s, 40s, up to 60s (or <code dir="auto">Retry-After</code> on <code dir="auto">429</code>)</td>
 </tr>
 <tr>
 <td><strong>Stopped</strong></td>
-<td>The server refused a read with 403, or no longer holds the investigation. The board reads nothing more on this visit. It drops its write controls and every control that would read it: <strong>Refresh</strong>, <strong>Refresh the board</strong>, and <strong>Load more entries</strong>. Reload the page to start a new visit</td>
+<td>Server returned <code dir="auto">403</code> or the investigation no longer exists. Read and write controls stay disabled until page reload</td>
 </tr>
 </tbody>
 </table>
-<p><strong>checked</strong> gives the time of the last read the board accepted, including a
-read that brought nothing new. A failed read changes neither the board nor that
-time, so the board never goes blank. A 401 opens sign-in.</p>
-<p>A change you did not ask for, such as a new entry or a cited row that loads,
-leaves the content you are reading at the same place on screen, however much
-grew above it. The board scrolls by the distance the change moved that
-content. A polite live region tells screen readers that a check failed, that
-the board stopped or came back, and how many new entries a read brought. It
-does not announce each check.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="evidence-and-the-viewer">Evidence and the viewer</h3><a class="sl-anchor-link" href="#evidence-and-the-viewer"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Evidence and the viewer”</span></a></div>
-<p>A finding’s cited rows load in place, through the captured-result page route,
-once per row per page visit. The reads are paced to stay inside your key’s rate
-limit. When the server keeps refusing them, <strong>Findings</strong> says how many rows
-wait, and <strong>Resume reading</strong> reads them again. A row whose read failed has
-<strong>Retry</strong>, and <strong>Refresh</strong> asks again for every failed row.</p>
-<p><strong>View rows</strong> on a step, and <strong>Open result</strong> on a cited row, open the evidence
-viewer. It is a drawer over the board, so opening or paging it never moves the
-board. From a cited row, it opens at the page that holds the row and marks the
-row.</p>
-<p>The viewer reads the result’s stored rows and nothing else. It never runs the
-query again, so a result whose events have left corpus retention still shows
-every row it captured. The server’s page size decides a page. Cells read as
-they do in the Search results table.</p>
-<p>The rows come in the order the capture stored them. A capture of raw events,
-with no pipeline, is sorted newest first (<code dir="auto">| sort -_time, -_ingested</code>), and
-Search shows a snapshot in stored order. A sent search’s viewer can therefore
-list the same events as Search in another order.</p>
+<p>Cited rows under <strong>Findings</strong> load in place once per visit, paced to stay within your key’s rate limit. When rate-limited repeatedly, <strong>Findings</strong> counts waiting rows and offers <strong>Resume reading</strong>. Individual failed rows offer <strong>Retry</strong>, and <strong>Refresh</strong> retries all failed rows.</p>
+<p>Clicking <strong>View rows</strong> on a step or <strong>Open result</strong> on a citation opens the evidence viewer as a drawer over the board (jumping directly to and highlighting a cited row without scrolling the board).</p>
+<ul>
+<li>The viewer reads stored capture rows only and never re-runs the query, so evidence remains readable after source events age out of retention.</li>
+<li>Page size comes from <code dir="auto">trawld</code>, and cells format identically to Search.</li>
+<li>Unpipelined event captures store rows newest first (<code dir="auto">| sort -_time, -_ingested</code>), which can differ from Search’s default stored order.</li>
+</ul>
 <table>
 <thead>
 <tr>
-<th>The result</th>
-<th>The viewer shows</th>
+<th>Result state</th>
+<th>Viewer display</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Readable</td>
-<td>The rows, with <strong>Row</strong> numbers and a pager</td>
+<td>Table with <strong>Row</strong> numbers and pager</td>
 </tr>
 <tr>
-<td>Cut at the capture cap</td>
-<td>Above the rows, <code dir="auto">This result kept the N most recent of M rows.</code> The pager counts the kept rows</td>
+<td>Truncated at capture cap</td>
+<td>Banner <code dir="auto">This result kept the N most recent of M rows.</code> above the pager</td>
 </tr>
 <tr>
-<td>Captured no rows</td>
+<td>Zero rows captured</td>
 <td><code dir="auto">This result captured no rows.</code></td>
 </tr>
 <tr>
-<td>Pruned (410 <code dir="auto">result_gone</code>)</td>
-<td><strong>Pruned</strong> and the server’s reason. The finding still cites the row</td>
+<td>Pruned (<code dir="auto">410</code> <code dir="auto">result_gone</code>)</td>
+<td><strong>Pruned</strong> with the server’s reason (citations remain visible)</td>
 </tr>
 <tr>
-<td>File missing (409)</td>
+<td>File missing (<code dir="auto">409</code>)</td>
 <td><code dir="auto">These rows are unavailable.</code> with <strong>Check again</strong></td>
 </tr>
 <tr>
-<td>Rate-limited (429)</td>
-<td>The page it shows, and a line that it reads again shortly</td>
+<td>Rate-limited (<code dir="auto">429</code>)</td>
+<td>Keeps current page visible with a retry notice</td>
 </tr>
 <tr>
 <td>Any other failure</td>
-<td>The error with <strong>Retry</strong></td>
+<td>Error message with <strong>Retry</strong></td>
 </tr>
 </tbody>
 </table>
-<p>None of these states reads as an empty result.</p>
-<p><strong>Open in Search</strong> sits below the rows. It opens Search with the result’s
-executed query over its bounds, through the same link builder the MCP server
-uses. See <a href="/reference/mcp/#the-search-url">the search URL</a>. Search runs that
-query again over the current corpus, so its rows can differ from the captured
-rows. A result without bounds has no <strong>Open in Search</strong>.</p>
+<p>The viewer displays each of these error and truncation states explicitly rather than showing an empty table.</p>
+<p><strong>Open in Search</strong> below the table opens <code dir="auto">/search</code> with the captured query and bounds using the same URL format as <a href="/reference/mcp/#the-search-url">the MCP search URL</a>. Search re-runs the query against the live corpus, so returned rows may differ. Results without bounds omit <strong>Open in Search</strong>.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="keep-a-row">Keep a row</h3><a class="sl-anchor-link" href="#keep-a-row"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Keep a row”</span></a></div>
-<p>With <code dir="auto">investigation_write</code>, the viewer has a <strong>Keep</strong> column. <strong>Keep row N</strong>
-opens a form that asks <strong>Why keep row N?</strong>. The reason is required, at most
-1024 bytes of UTF-8 once trimmed, and holds no NUL character. The form says
-what is wrong beside the field before it sends anything. Enter or
-<strong>Keep row N</strong> sends it, once however often you press it. <strong>Cancel</strong> closes the
-form. Each keep records one row, under your key.</p>
-<p>The <strong>Keep</strong> column is absent while the investigation is closed and on a result
-that does not read, such as a pruned one.</p>
+<p>Keys with <code dir="auto">investigation_write</code> see a <strong>Keep</strong> column in the evidence viewer while the investigation is open and the result is readable. Clicking <strong>Keep row N</strong> prompts <strong>Why keep row N?</strong> (required, up to 1024 trimmed UTF-8 bytes, no NUL bytes), validates inline, and submits once on Enter or <strong>Keep row N</strong>. <strong>Cancel</strong> closes the form.</p>
 <table>
 <thead>
 <tr>
 <th>Outcome</th>
-<th>The viewer says</th>
+<th>Viewer message</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Kept</td>
-<td><code dir="auto">Kept row N. The board shows it in the activity.</code> The board then reads what changed</td>
+<td><code dir="auto">Kept row N. The board shows it in the activity.</code> and triggers a board read</td>
 </tr>
 <tr>
-<td>Closed in the meantime</td>
-<td>Nothing was kept, because the investigation was closed</td>
+<td>Closed concurrently</td>
+<td>Reports that nothing was kept because the investigation is closed</td>
 </tr>
 <tr>
-<td>Answer lost</td>
-<td>The outcome is unknown. The reason stays, and <strong>Refresh the board</strong> reads the board. <strong>Keep</strong> stays held until a read that started after the keep lands</td>
+<td>Lost response</td>
+<td>Reports unknown outcome, keeps your text, offers <strong>Refresh the board</strong>, and disables <strong>Keep</strong> until a subsequent read completes</td>
 </tr>
 <tr>
-<td>Refused</td>
-<td><code dir="auto">Could not keep row N.</code> and the server’s message</td>
+<td>Rejected</td>
+<td><code dir="auto">Could not keep row N.</code> with the server’s message</td>
 </tr>
 </tbody>
 </table>
-<p>The page never sends a keep again by itself. An agent attached to the
-investigation sees the keep in its next attached result. See
-<a href="/reference/mcp/#activity">activity</a>.</p>
+<p>The browser never retries a keep automatically. Attached MCP agents see new keeps in their next response. See <a href="/reference/mcp/#activity">activity</a>.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="close-and-reopen">Close and reopen</h3><a class="sl-anchor-link" href="#close-and-reopen"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Close and reopen”</span></a></div>
-<p>With <code dir="auto">investigation_write</code>, <strong>Close</strong> or <strong>Reopen</strong> sits beside the status. Any
-writer can close or reopen any investigation. There is no confirmation. The
-press sends one overwrite with the sequence the board holds at that moment.</p>
-<p>A 409 is a conflict, whether it is <code dir="auto">sequence_conflict</code> or
-<code dir="auto">investigation_closed</code>. The board shows a notice that nothing changed, reads
-the investigation again at once, or when a hidden tab shows, and keeps your
-place. Until that read lands, the notice says the board is reading the
-investigation again, or that it reads it when the tab is shown. Then the notice
-says the board has read it again, and the control matches the status that
-stands, so press it again if you still mean to.</p>
-<p>A success stays acknowledged even when the read after it fails. When the answer
-is lost, the notice says the change may or may not have taken effect, and
-<strong>Refresh the board</strong> reads it again. The control stays disabled until a read
-that started after the press lands. The page never sends a close or a reopen
-again by itself.</p>
+<p>Keys with <code dir="auto">investigation_write</code> see <strong>Close</strong> or <strong>Reopen</strong> beside the status badge (any writer may toggle any investigation without confirmation). Clicking sends an update with the board’s current sequence number.</p>
+<ul>
+<li><strong>Conflict (<code dir="auto">409</code> <code dir="auto">sequence_conflict</code> or <code dir="auto">investigation_closed</code>).</strong> Notifies you that nothing changed, reloads the board immediately (or when the tab becomes visible), preserves your scroll position, and updates the button to match the current status.</li>
+<li><strong>Lost response.</strong> Reports that the change may or may not have succeeded, offers <strong>Refresh the board</strong>, and disables the toggle until a subsequent read finishes. The browser never retries automatically.</li>
+</ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="nets">Nets</h2><a class="sl-anchor-link" href="#nets"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Nets”</span></a></div>
-<p><code dir="auto">/jobs/nets</code> lists saved queries with <strong>Name</strong>, <strong>Schedule</strong>, <strong>Last run</strong>, and
-<strong>Actions</strong>. <strong>Name</strong> and <strong>Last run</strong> have sorting controls. A row’s drawer offers
-<strong>Rename</strong>, <strong>Edit</strong> for the query text, <strong>Open query in search</strong>,
-<strong>Run now</strong>, and <strong>Runs</strong>. <strong>Delete</strong> asks for confirmation.</p>
-<p>The schedule block sets <strong>Run every</strong>, <strong>Each run covers</strong>, and
-<strong>Keep schedule running for</strong>. The last field is a run count, with blank meaning
-unlimited. <strong>Schedule enabled</strong> switches between <strong>Active</strong> and <strong>Paused</strong>.
-<strong>Save schedule</strong> applies the form, and the schedule can also be removed.</p>
-<p><strong>Each run covers</strong> has three modes. <strong>Query text</strong> runs the saved text as written.
-<strong>Since last run</strong> covers from the previous run’s covered point to the run time.
-<strong>Fixed span</strong> covers the <strong>Trailing span</strong> below it, measured from the run time.
-Both windowed modes take a <strong>Late-arrival lag</strong>, which moves both window bounds
-back by that much so late events can land first; blank is none. A save the server refuses
-appears under <strong>Save schedule</strong> in the server’s own words, and the form keeps
-what you entered.</p>
-<p><strong>Run now</strong> appears in the net’s row and in its drawer header whenever the
-saved net has a schedule, in any mode, including a paused schedule, and the
-session holds <code dir="auto">query</code> beside <code dir="auto">saved_query</code>. A net with no schedule does not
-show it, and neither does a session without <code dir="auto">query</code> or one whose permissions
-have not loaded yet. The button is disabled while its request is in
-flight. A started run raises a toast with the window the server claimed, in
-UTC, and a <strong>View run</strong> link to the run. Query text mode shows <strong>Run started</strong>
-with no window. A refused run raises a <strong>Run not started</strong> toast with the
-server’s message, for example when a run is already in progress, there is
-nothing new to read, or the key or the installation is at its limit of manual
-runs (429 <code dir="auto">manual_run_busy</code>).
-Below the window choice, the form says what <strong>Run now</strong> reads in each windowed
-mode.</p>
-<p>Run history, in the drawer’s <strong>Runs</strong> tab and on the <strong>Runs</strong> page, marks a
-manual run <strong>Manual</strong>.</p>
-<p>Reading a run’s result rows needs <code dir="auto">query</code> too. Without it, run history stays,
-but a run in the drawer’s <strong>Runs</strong> tab is not a control and does not expand,
-and a run opened on the <strong>Runs</strong> page shows its receipt from the listing and
-<code dir="auto">Reading a run's rows needs the query and saved_query permissions.</code> in place of the rows.</p>
-<p>With <code dir="auto">query</code>, expanding a run in <strong>Runs</strong> shows the stored result 20 rows to a page, with a
-pager under the table. Paging works on the rows the response carried and issues
-no further request. When the run stored more rows than the response carried, a
-line under the pager gives both counts. See
-<a href="/use/saved-reports/">saved queries and reports</a>.</p>
+<p><code dir="auto">/jobs/nets</code> lists saved queries (labeled <strong>Nets</strong> in the UI) with <strong>Name</strong>, <strong>Schedule</strong>, <strong>Last run</strong>, and <strong>Actions</strong> columns (<strong>Name</strong> and <strong>Last run</strong> are sortable). Opening a row’s drawer provides <strong>Rename</strong>, <strong>Edit</strong>, <strong>Open query in search</strong>, <strong>Run now</strong>, <strong>Runs</strong>, and <strong>Delete</strong> (with confirmation).</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="schedules-and-manual-runs">Schedules and manual runs</h3><a class="sl-anchor-link" href="#schedules-and-manual-runs"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Schedules and manual runs”</span></a></div>
+<p>The schedule form configures <strong>Run every</strong>, <strong>Each run covers</strong>, <strong>Keep schedule running for</strong> (a run count, or blank for unlimited), and <strong>Schedule enabled</strong> (<strong>Active</strong> or <strong>Paused</strong>). Click <strong>Save schedule</strong> to apply, or remove the schedule entirely. Server rejections appear under <strong>Save schedule</strong> while keeping your form entries.</p>
+<p><strong>Each run covers</strong> supports three modes:</p>
+<ul>
+<li><strong>Query text.</strong> Runs the saved query exactly as written.</li>
+<li><strong>Since last run.</strong> Covers from the previous run’s end watermark to the current run time.</li>
+<li><strong>Fixed span.</strong> Covers the configured <strong>Trailing span</strong> ending at the run time.</li>
+</ul>
+<p>Both windowed modes accept an optional <strong>Late-arrival lag</strong> that shifts window bounds backward so late events arrive first.</p>
+<p><strong>Run now</strong> appears on any scheduled saved query (including paused schedules) when your key has both <code dir="auto">saved_query</code> and <code dir="auto">query</code>.</p>
+<ul>
+<li>While running, the button disables. On start, a toast displays the claimed UTC window (or <strong>Run started</strong> for <strong>Query text</strong> mode) with a <strong>View run</strong> link.</li>
+<li>Rejections display a <strong>Run not started</strong> toast with the server message (for example, an overlapping run, no new window, or <code dir="auto">429</code> <code dir="auto">manual_run_busy</code>).</li>
+<li>Manual runs appear tagged <strong>Manual</strong> in the drawer’s <strong>Runs</strong> tab and on the <strong>Runs</strong> page.</li>
+<li>Inspecting run result rows also requires <code dir="auto">query</code>. Without <code dir="auto">query</code>, history remains visible, but rows are non-expandable and display <code dir="auto">Reading a run's rows needs the query and saved_query permissions.</code>. With <code dir="auto">query</code>, runs page locally at 20 rows per page (noting if more rows were stored than returned). See <a href="/use/saved-reports/">saved queries and reports</a>.</li>
+</ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="runs">Runs</h2><a class="sl-anchor-link" href="#runs"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Runs”</span></a></div>
-<p><code dir="auto">/jobs/runs</code> summarizes <strong>Recorded runs</strong>, <strong>Success rate</strong>, and <strong>Average duration</strong>,
-then lists recent runs with <strong>Net</strong>, <strong>Status</strong>, <strong>When</strong>, <strong>Duration</strong>, and
-<strong>Rows</strong>. All five table columns have sorting controls. A filter box narrows
-the list to one net.</p>
+<p><code dir="auto">/jobs/runs</code> displays summary cards for <strong>Recorded runs</strong>, <strong>Success rate</strong>, and <strong>Average duration</strong>, followed by a sortable table of <strong>Net</strong>, <strong>Status</strong>, <strong>When</strong>, <strong>Duration</strong>, and <strong>Rows</strong> with a saved-query filter box.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="health">Health</h2><a class="sl-anchor-link" href="#health"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Health”</span></a></div>
-<p><code dir="auto">/settings/health</code> reports server checks, capacity, ingestion, storage, and
-queries. <strong>Refresh</strong> re-reads server health and capacity. <strong>Refresh queries</strong>
-re-reads Queries. The diagnostic cards receive the shell’s shared dashboard
-stream; those buttons do not trigger a storage scan or open another stream.</p>
+<p><code dir="auto">/settings/health</code> displays server health, capacity, live operations, ingestion, storage, and queries. <strong>Refresh</strong> reloads Server health and Capacity, and <strong>Refresh queries</strong> reloads Queries. The live diagnostic cards subscribe to the shell’s shared dashboard SSE stream, so clicking refresh does not trigger a storage scan or open a second stream.</p>
 <table>
 <thead>
 <tr>
 <th>Section</th>
-<th>Permission</th>
+<th>Required permission</th>
 <th>Contents</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Server health</td>
-<td>any signed-in key</td>
-<td>State in the card title, version, and each named check. A <code dir="auto">duckdb</code> check that reads <code dir="auto">slow</code> shows as a warning, not a failure</td>
+<td>Any signed-in key</td>
+<td>Overall status, version, and named checks (<code dir="auto">duckdb</code> <code dir="auto">slow</code> renders as a warning, not a failure)</td>
 </tr>
 <tr>
 <td>Capacity</td>
 <td><code dir="auto">server_manage</code></td>
-<td>Uptime, queries since startup, active queries, executors available, and retained work</td>
+<td>Uptime, total queries since startup, active queries, available executors, and retained work</td>
 </tr>
 <tr>
 <td>Live operations</td>
 <td><code dir="auto">server_manage</code></td>
-<td>Host, HTTP ingest rate, query rate, hot buffer events and memory, and executors occupied</td>
+<td>Host, HTTP ingest rate, query rate, hot-buffer events and memory, and occupied executors</td>
 </tr>
 <tr>
 <td>Ingestion</td>
 <td><code dir="auto">server_manage</code></td>
-<td>HTTP rejected events, syslog configuration, transport receive counts, syslog rate, parse errors, backpressure drops, and active TCP connections</td>
+<td>HTTP rejected events, syslog state, receive counts, syslog rate, parse errors, backpressure drops, and active TCP connections</td>
 </tr>
 <tr>
 <td>Storage</td>
 <td><code dir="auto">server_manage</code></td>
-<td>WAL and ingested Parquet totals with measurement status and age, successful compaction cycles, error tally, and last successful cycle age</td>
+<td>WAL and ingested Parquet totals with scan status and age, successful compaction cycles, error tally, and last cycle age</td>
 </tr>
 <tr>
 <td>Queries</td>
 <td><code dir="auto">query</code></td>
-<td>Running and recent queries with user, state, and elapsed time, plus authorized cancellation controls</td>
+<td>Running and recent queries with user, state, elapsed time, and cancel controls</td>
 </tr>
 </tbody>
 </table>
-<p>Server health, Capacity, and Live operations precede Ingestion and Storage.
-Ingestion and Storage use two columns on wide screens and stack on narrow screens.
-Queries follows at full width.</p>
-<div class="sl-heading-wrapper level-h3"><h3 id="ingestion-and-compaction-facts">Ingestion and compaction facts</h3><a class="sl-anchor-link" href="#ingestion-and-compaction-facts"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Ingestion and compaction facts”</span></a></div>
-<p>HTTP counts and rates exclude syslog. Cumulative ingestion and compaction
-counters are since process startup. <strong>Syslog configuration</strong> reports configured
-enablement, not listener health. <strong>Disabled</strong> hides the syslog readings;
-enabled but idle syslog shows zero readings. Transport receive counts do not
-prove that the messages reached persistent storage.</p>
-<p>WAL totals include active files and do not count only compaction-eligible work.
-Ingested Parquet totals exclude saved report files. <strong>Successful compaction
-cycles</strong> can include cycles with no eligible work. <strong>Compaction error tally</strong>
-includes failed cycles and loss/error tallies, can accompany successful cycles,
-and can exceed their count. These historical totals do not establish an active
-incident or a failure percentage.</p>
-<p><strong>Last successful cycle</strong> displays <code dir="auto">0s ago</code> when the reported age is zero.
-A missing age displays <strong>No successful cycle reported since startup</strong>.</p>
+<p>Server health, Capacity, and Live operations appear above Ingestion and Storage (two columns on wide viewports, stacked on narrow viewports), followed by full-width Queries.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="ingestion-and-compaction-metrics">Ingestion and compaction metrics</h3><a class="sl-anchor-link" href="#ingestion-and-compaction-metrics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Ingestion and compaction metrics”</span></a></div>
+<ul>
+<li>HTTP rates and counts exclude syslog. Cumulative counters reset on <code dir="auto">trawld</code> restart.</li>
+<li><strong>Syslog configuration</strong> indicates whether syslog is configured, not listener health. <strong>Disabled</strong> hides syslog fields, while enabled idle syslog displays zero. Receive counts do not prove persistence.</li>
+<li>WAL totals include active files, not only compaction-eligible files. Ingested Parquet totals exclude saved report files.</li>
+<li><strong>Successful compaction cycles</strong> includes cycles with no eligible files. <strong>Compaction error tally</strong> combines failed cycles with loss and error tallies, so it can accompany or exceed successful cycles without indicating an active incident.</li>
+<li><strong>Last successful cycle</strong> shows <code dir="auto">0s ago</code> for zero age, or <strong>No successful cycle reported since startup</strong> if none has run.</li>
+<li>Retained work continues occupying executor permits until it finishes. A cancel returning no cancelled work indicates the query already completed.</li>
+</ul>
 <div class="sl-heading-wrapper level-h3"><h3 id="measurement-status-and-stream-freshness">Measurement status and stream freshness</h3><a class="sl-anchor-link" href="#measurement-status-and-stream-freshness"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Measurement status and stream freshness”</span></a></div>
-<p>Storage displays <strong>Not configured</strong> for an absent optional source and
-<strong>Awaiting measurement</strong> before a configured source completes its first attempt.
-A complete scan displays its totals, including a measured zero. A failed scan
-shows the last complete totals and their sample age if a sample exists.
-Otherwise, it shows <strong>Measurement unavailable; collection failed</strong>.
-The precise wire contract is in the
-<a href="/reference/api/#dashboard-snapshot">dashboard API reference</a>.</p>
-<p>Sample age is relative to the displayed dashboard snapshot. The page does not
-advance that age with a client timer. Non-live stream labels appear beside both
-sections. <strong>Waiting for first snapshot</strong> has no fabricated readings.
-<strong>Snapshot; waiting for live updates</strong> identifies bootstrap data.
-<strong>Stale; reconnecting</strong> and <strong>Live updates failed</strong> retain available readings.
-<strong>Forbidden</strong> has no readings. An identity change clears the prior dashboard
-state and invalidates its pending callbacks.</p>
-<p>A live stream does not prove a recent disk measurement. Collection failure and
-stream failure are separate facts. The cards link to
-<a href="/operate/ingestion/">ingestion guidance</a>,
-<a href="/architecture/recovery/">storage recovery</a>, and
-<a href="/operate/retention/">retention guidance</a>.</p>
-<p>Retained work occupies executors and counts toward pool usage. A cancellation
-that reports no work cancelled means the query had already finished.</p>
-</div><footer class="sl-flex astro-ddtxxk7k"><div class="meta sl-flex astro-ddtxxk7k"><a href="https://github.com/jakub/trawl/edit/main/docs/src/content/docs/reference/web-ui.md" class="sl-flex print:hidden astro-qlekgd3o"><svg aria-hidden="true" class="astro-qlekgd3o astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;"><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden astro-b5raizh3" dir="ltr"><a href="/getting-started/first-query/" rel="prev" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span class="astro-b5raizh3">Previous<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">Your first query</span></span></a><a href="/use/query-tutorial/" rel="next" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span class="astro-b5raizh3">Next<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">Build a query</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
+<p>Storage reports scan state independently of live stream freshness (see <a href="/reference/api/operations/#dashboard-snapshot">dashboard snapshot</a> for the wire contract):</p>
+<ul>
+<li><strong>Not configured.</strong> Optional source is disabled.</li>
+<li><strong>Awaiting measurement.</strong> First scan has not finished yet.</li>
+<li><strong>Complete scan.</strong> Displays measured totals, including <code dir="auto">0</code>.</li>
+<li><strong>Failed scan.</strong> Displays the last complete totals and sample age if available, or <code dir="auto">Measurement unavailable; collection failed</code> otherwise. Sample age is relative to the snapshot and does not tick on a client timer.</li>
+</ul>
+<p>Non-live stream states appear beside Ingestion and Storage: <code dir="auto">Waiting for first snapshot</code> (no fabricated readings), <code dir="auto">Snapshot; waiting for live updates</code> (bootstrap data), <code dir="auto">Stale; reconnecting</code> and <code dir="auto">Live updates failed</code> (retains last readings), and <code dir="auto">Forbidden</code> (no readings). Changing API keys clears prior dashboard state and cancels pending callbacks.</p>
+<p>Cards link directly to <a href="/operate/ingestion/">collect logs</a>, <a href="/architecture/recovery/">crash recovery</a>, and <a href="/operate/retention/">storage and retention</a>.</p>
+</div><footer class="sl-flex astro-ddtxxk7k"><div class="meta sl-flex astro-ddtxxk7k"><a href="https://github.com/jakub/trawl/edit/main/docs/src/content/docs/reference/web-ui.md" class="sl-flex print:hidden astro-qlekgd3o"><svg aria-hidden="true" class="astro-qlekgd3o astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;"><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden astro-b5raizh3" dir="ltr"><a href="/reference/cli/" rel="prev" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span class="astro-b5raizh3">Previous<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">CLI</span></span></a><a href="/reference/api/" rel="next" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span class="astro-b5raizh3">Next<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">Overview and conventions</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>

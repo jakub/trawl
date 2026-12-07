@@ -1,0 +1,972 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar class="astro-g5ptsecz"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Health, server info, and metrics API | trawl</title><link rel="canonical" href="https://trawl.sh/reference/api/operations/"/><link rel="sitemap" href="/sitemap-index.xml"/><link rel="shortcut icon" href="/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.4.4"/><meta name="generator" content="Starlight v0.42.7"/><meta property="og:title" content="Health, server info, and metrics API"/><meta property="og:type" content="article"/><meta property="og:url" content="https://trawl.sh/reference/api/operations/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Check trawld health, query pool statistics, dashboard snapshots and streams, caller identity, server capabilities, and Prometheus metrics."/><meta property="og:site_name" content="trawl"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Check trawld health, query pool statistics, dashboard snapshots and streams, caller identity, server capabilities, and Prometheus metrics."/><script>
+	window.StarlightThemeProvider = (() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+		return {
+			updatePickers(theme = storedTheme || 'auto') {
+				document.querySelectorAll('starlight-theme-select').forEach((picker) => {
+					const select = picker.querySelector('select');
+					if (select) select.value = theme;
+					/** @type {HTMLTemplateElement | null} */
+					const tmpl = document.querySelector(`#theme-icons`);
+					const newIcon = tmpl && tmpl.content.querySelector('.' + theme);
+					if (newIcon) {
+						const oldIcon = picker.querySelector('svg.label-icon');
+						if (oldIcon) {
+							oldIcon.replaceChildren(...newIcon.cloneNode(true).childNodes);
+						}
+					}
+				});
+			},
+		};
+	})();
+</script><template id="theme-icons"><svg aria-hidden="true" class="light astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg aria-hidden="true" class="dark astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg aria-hidden="true" class="auto astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></template><link rel="stylesheet" href="/_astro/print.ehPL0gv-.css" media="print"><link rel="stylesheet" href="/_astro/common.rh4cO4Bo.css"><script type="module" src="/_astro/page.cNngjUgL.js"></script></head><body class="astro-g5ptsecz"><a class="sl-skip-link astro-qb7clj6f" href="#_top">Skip to content</a><div class="page sl-flex astro-yntsjkba"><header class="header astro-yntsjkba"><div class="header astro-by6fddyj"><div class="title-wrapper sl-flex astro-by6fddyj"><a href="/" class="site-title sl-flex astro-6rvad3va"><img class="astro-6rvad3va" alt src="/_astro/trawl.NZOzpwx_.png" width="458" height="350"><span class="astro-6rvad3va" translate="no">trawl</span></a></div><div class="sl-flex print:hidden astro-by6fddyj"><site-search class="astro-by6fddyj astro-b5kgnn7o" data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" class="astro-b5kgnn7o"><svg aria-hidden="true" class="astro-b5kgnn7o astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block astro-b5kgnn7o" aria-hidden="true">Search</span><kbd class="sl-hidden md:sl-flex astro-b5kgnn7o" style="display: none;"><kbd class="astro-b5kgnn7o">Ctrl</kbd><kbd class="astro-b5kgnn7o">K</kbd></kbd></button><dialog style="padding:0" aria-label="Search" class="astro-b5kgnn7o"><div class="dialog-frame sl-flex astro-b5kgnn7o"><button data-close-modal class="sl-flex md:sl-hidden astro-b5kgnn7o">Cancel</button><div class="search-container astro-b5kgnn7o"><div id="starlight__search" class="astro-b5kgnn7o"></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/_astro/Search.astro_astro_type_script_index_0_lang.Djc9ZKGJ.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group astro-by6fddyj"><div class="sl-flex social-icons astro-by6fddyj"><a href="https://github.com/jakub/trawl" rel="me" class="sl-flex astro-n2mnl6yq"><span class="sr-only astro-n2mnl6yq">GitHub</span><svg aria-hidden="true" class="astro-n2mnl6yq astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select><label style="--sl-select-width: 6.25em" class="astro-2z5xp7gb"><span class="sr-only astro-2z5xp7gb">Select theme</span><svg aria-hidden="true" class="icon label-icon astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg><select autocomplete="off" class="astro-2z5xp7gb"><option value="dark" class="astro-2z5xp7gb">Dark</option><option value="light" class="astro-2z5xp7gb">Light</option><option value="auto" selected class="astro-2z5xp7gb">Auto</option></select><svg aria-hidden="true" class="icon caret astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>
+	StarlightThemeProvider.updatePickers();
+</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){StarlightThemeProvider.updatePickers(e),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden astro-yntsjkba" aria-label="Main"><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden astro-r2osgdlg"><svg aria-hidden="true" class="open-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg aria-hidden="true" class="close-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only astro-r2osgdlg">Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane astro-yntsjkba"><div class="sidebar-content sl-flex astro-yntsjkba"><sl-sidebar-state-persist data-hash="05tre34" class="astro-ipdry5cl"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level astro-rmhv4bp6"><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Start here</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/start/overview/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Introduction</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/first-query/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Quick start</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Install Trawl</span></a></li><li class="astro-rmhv4bp6"><a href="/start/connect/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Connect to a server</span></a></li><li class="astro-rmhv4bp6"><a href="/start/local-parquet/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query local Parquet</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Use Trawl</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/use/browser/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Search in the browser</span></a></li><li class="astro-rmhv4bp6"><a href="/use/query-tutorial/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Build a query</span></a></li><li class="astro-rmhv4bp6"><a href="/use/cli-tui/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">CLI and TUI</span></a></li><li class="astro-rmhv4bp6"><a href="/use/live-tail/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Watch live events</span></a></li><li class="astro-rmhv4bp6"><a href="/use/saved-reports/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Saved queries and reports</span></a></li><li class="astro-rmhv4bp6"><a href="/use/sharing-export/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Share and export</span></a></li><li class="astro-rmhv4bp6"><a href="/use/investigations/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Investigations</span></a></li><li class="astro-rmhv4bp6"><a href="/use/agents/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query with AI agents</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Deploy</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/operate/deployment/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Deployment overview</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/deploy-debian/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Debian and systemd</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/deploy-kubernetes/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Kubernetes and Helm</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/deploy-tarball/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Linux tarball</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/ingestion/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Collect logs</span></a></li><li class="astro-rmhv4bp6"><a href="/getting-started/vector-integration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Vector on Linux</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Operate</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/operate/access/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Access and authentication</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/health/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Health and troubleshooting</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/operational-alerts/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Operational alerts</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/catalog/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Field catalog and repin</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/retention/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Storage and retention</span></a></li><li class="astro-rmhv4bp6"><a href="/operate/backup-restore/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Backup and restore</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/crash-dumps/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Crash dumps</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Reference</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/reference/dsl/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query language (DSL)</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/cli/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">CLI</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/web-ui/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Web UI</span></a></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">HTTP API</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/reference/api/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Overview and conventions</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/query-ingest/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query, stream, and ingest</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/captures/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Captured results</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/investigations/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Investigations</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/schema/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Schema and repin</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/reports/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Saved queries and runs</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/api/operations/" aria-current="page" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Health, info, and metrics</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><a href="/reference/mcp/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">MCP server</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/configuration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/reference/events/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Events and repairs</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Architecture</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/architecture/overview/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">System overview</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/data-flow/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Ingest and storage</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/catalog/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Field catalog</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/query-execution/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Query execution</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/recovery/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Crash recovery</span></a></li><li class="astro-rmhv4bp6"><a href="/architecture/reports-telemetry/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Scheduled reports and telemetry</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Contribute</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/getting-started/development/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Local development</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/source-map/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Source map</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/testing/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Testing</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/experiments/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Experiments</span></a></li><li class="astro-rmhv4bp6"><a href="/contribute/documentation/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Documentation</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex astro-p4azlveh"><div class="social-icons astro-p4azlveh"><a href="https://github.com/jakub/trawl" rel="me" class="sl-flex astro-n2mnl6yq"><span class="sr-only astro-n2mnl6yq">GitHub</span><svg aria-hidden="true" class="astro-n2mnl6yq astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select><label style="--sl-select-width: 6.25em" class="astro-2z5xp7gb"><span class="sr-only astro-2z5xp7gb">Select theme</span><svg aria-hidden="true" class="icon label-icon astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg><select autocomplete="off" class="astro-2z5xp7gb"><option value="dark" class="astro-2z5xp7gb">Dark</option><option value="light" class="astro-2z5xp7gb">Light</option><option value="auto" selected class="astro-2z5xp7gb">Auto</option></select><svg aria-hidden="true" class="icon caret astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>
+	StarlightThemeProvider.updatePickers();
+</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame astro-yntsjkba"><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex astro-lrzkfocr"><aside class="right-sidebar-container print:hidden astro-lrzkfocr"><div class="right-sidebar astro-lrzkfocr"><div class="lg:sl-hidden astro-qok35upx"><mobile-starlight-toc data-min-h="2" data-max-h="3" class="astro-66cqc7ze"><nav aria-labelledby="starlight__on-this-page--mobile" class="astro-66cqc7ze"><details id="starlight__mobile-toc" class="astro-66cqc7ze"><summary id="starlight__on-this-page--mobile" class="sl-flex astro-66cqc7ze"><span class="toggle sl-flex astro-66cqc7ze">On this page<svg aria-hidden="true" class="caret astro-66cqc7ze astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current astro-66cqc7ze"></span></summary><div class="dropdown astro-66cqc7ze"><ul class="isMobile astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#health" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Health</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#server-health" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Server health</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#server-info" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Server info</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#server-stats" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Server stats</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#dashboard-snapshot" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Dashboard snapshot</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#dashboard-stream" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Dashboard stream</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#current-key" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Current key</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#server-capabilities" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Server capabilities</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#metrics" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Metrics</span></a><ul class="isMobile astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#prometheus-metrics" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Prometheus metrics</span></a></li></ul></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block astro-qok35upx"><div class="sl-container astro-qok35upx"><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul class="astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#health" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Health</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#server-health" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Server health</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#server-info" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Server info</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#server-stats" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Server stats</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#dashboard-snapshot" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Dashboard snapshot</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#dashboard-stream" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Dashboard stream</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#current-key" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Current key</span></a></li><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#server-capabilities" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Server capabilities</span></a></li></ul></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#metrics" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Metrics</span></a><ul class="astro-jugkfwgx" style="--depth: 1;"><li style="--depth: 1;" class="astro-jugkfwgx"><a href="#prometheus-metrics" style="--depth: 1;" class="astro-jugkfwgx"><span style="--depth: 1;" class="astro-jugkfwgx">Prometheus metrics</span></a></li></ul></li></ul></nav></starlight-toc><script type="module" src="/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane astro-lrzkfocr"><main data-pagefind-body class="astro-g5ptsecz" lang="en" dir="ltr"><aside class="preview-banner astro-yp67euhd">Manual for <a href="https://github.com/jakub/trawl/releases/tag/v0.9.6" class="astro-yp67euhd">Trawl v0.9.6</a>. <a href="/release.json" class="astro-yp67euhd">Build identity</a>.</aside><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><h1 id="_top" class="astro-bebwqqxs">Health, server info, and metrics API</h1></div></div><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><div class="sl-markdown-content"><p>Check server health, query pool stats, operational dashboards, caller identity, server capabilities, and Prometheus metrics. <code dir="auto">/api/v1/health</code> and <code dir="auto">/metrics</code> are unauthenticated and exempt from rate limits. See <a href="/reference/api/#conventions">HTTP API overview</a> for authentication and shared error codes on all other routes.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="health">Health</h2><a class="sl-anchor-link" href="#health"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Health”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="server-health">Server health</h3><a class="sl-anchor-link" href="#server-health"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Server health”</span></a></div>
+<p><code dir="auto">GET /api/v1/health</code> · Permission: none (unauthenticated)</p>
+<p>Reports the latest background query-engine sample and probes the Fleet keystore, app-state store, and data directory. Because the <code dir="auto">duckdb</code> check reads a cached background sample, health requests never block on the query engine or consume executor permits.</p>
+<p><strong>Request</strong></p>
+<div class="expressive-code"><link rel="stylesheet" href="/_astro/ec.v4551.css"><script type="module" src="/_astro/ec.0vx5m.js"></script><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--fail-with-body</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_URL</span><span style="--0:#ECC48D;--1:#984E4D">/api/v1/health</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl --fail-with-body &quot;$TRAWL_URL/api/v1/health&quot;"><div></div></button></div></figure></div>
+<p><strong>Response</strong></p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="json"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">{</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"status"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"checks"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"duckdb"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"auth_db"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"storage_db"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"data_path"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"ingest_capacity"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"corpus"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> },</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"version"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">&lt;installed-version&gt;</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="{  &quot;status&quot;: &quot;ok&quot;,  &quot;checks&quot;: { &quot;duckdb&quot;: &quot;ok&quot;, &quot;auth_db&quot;: &quot;ok&quot;, &quot;storage_db&quot;: &quot;ok&quot;, &quot;data_path&quot;: &quot;ok&quot;, &quot;ingest_capacity&quot;: &quot;ok&quot;, &quot;corpus&quot;: &quot;ok&quot; },  &quot;version&quot;: &quot;<installed-version>&quot;}"><div></div></button></div></figure></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">status</code></td>
+<td>string</td>
+<td><code dir="auto">ok</code> when all checks pass, <code dir="auto">degraded</code> when <code dir="auto">duckdb</code> is <code dir="auto">slow</code>, <code dir="auto">auth_db</code>, <code dir="auto">storage_db</code>, or <code dir="auto">data_path</code> is <code dir="auto">error</code>, <code dir="auto">ingest_capacity</code> is <code dir="auto">refusing</code>, or <code dir="auto">corpus</code> is not <code dir="auto">ok</code>, and <code dir="auto">unavailable</code> when <code dir="auto">duckdb</code> is <code dir="auto">error</code></td>
+</tr>
+<tr>
+<td><code dir="auto">checks</code></td>
+<td>object</td>
+<td>Six fixed keys with no paths or diagnostics: <code dir="auto">duckdb</code> (<code dir="auto">ok</code>, <code dir="auto">slow</code>, or <code dir="auto">error</code>), <code dir="auto">auth_db</code>, <code dir="auto">storage_db</code>, and <code dir="auto">data_path</code> (<code dir="auto">ok</code> or <code dir="auto">error</code>), <code dir="auto">ingest_capacity</code> (<code dir="auto">ok</code> or <code dir="auto">refusing</code>), and <code dir="auto">corpus</code> (<code dir="auto">ok</code>, <code dir="auto">rollup_pending</code>, or <code dir="auto">restart_backlog</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">version</code></td>
+<td>string</td>
+<td>Installed <code dir="auto">trawld</code> version</td>
+</tr>
+</tbody>
+</table>
+<p>A <code dir="auto">degraded</code> status still returns HTTP 200 and does not guarantee authenticated routes succeed. An <code dir="auto">auth_db</code> error causes all authenticated routes to return 503.</p>
+<p>Every 10 seconds, a dedicated sampler thread runs <code dir="auto">SELECT 1</code> on its own DuckDB connection with a 250 ms timeout, interrupting stalled samples before starting another:</p>
+<table>
+<thead>
+<tr>
+<th><code dir="auto">duckdb</code></th>
+<th>Meaning</th>
+<th><code dir="auto">status</code></th>
+<th>HTTP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">ok</code></td>
+<td>Latest sample finished within 250 ms</td>
+<td><code dir="auto">ok</code> unless another check differs</td>
+<td>200</td>
+</tr>
+<tr>
+<td><code dir="auto">slow</code></td>
+<td>Latest sample exceeded 250 ms or hit <code dir="auto">Out of Memory</code>, and a sample succeeded in the last 60 s</td>
+<td><code dir="auto">degraded</code></td>
+<td>200</td>
+</tr>
+<tr>
+<td><code dir="auto">error</code></td>
+<td>Latest sample hit another DuckDB error, no sample succeeded in the last 60 s, or none succeeded since boot</td>
+<td><code dir="auto">unavailable</code></td>
+<td>503</td>
+</tr>
+</tbody>
+</table>
+<p>Executor saturation, retained permits, and live streams do not change <code dir="auto">duckdb</code> or <code dir="auto">status</code>, although memory or spill pressure can make the sample <code dir="auto">slow</code>. Read pool saturation from <code dir="auto">trawl_query_permits_in_use</code> and <code dir="auto">trawl_query_pool_size</code> and sample age from <code dir="auto">trawl_engine_sample_age_seconds</code> on <a href="#prometheus-metrics"><code dir="auto">/metrics</code></a>.</p>
+<p><code dir="auto">ingest_capacity</code> reports <code dir="auto">refusing</code> while hot-buffer admission rejects writes for lack of space, and <code dir="auto">ok</code> otherwise (including on query-only nodes). Reads stay available, so HTTP status remains 200. See <a href="/architecture/data-flow/#hot-buffer-admission">hot-buffer admission</a>.</p>
+<p><code dir="auto">corpus</code> reports <code dir="auto">rollup_pending</code> or <code dir="auto">restart_backlog</code> whenever corpus reads return 503 <a href="/reference/api/#corpus-recovering"><code dir="auto">corpus_recovering</code></a> (<code dir="auto">rollup_pending</code> wins if both apply), and <code dir="auto">ok</code> otherwise. Recovery clears automatically without restarting, so HTTP status remains 200. Query-only nodes never report <code dir="auto">restart_backlog</code>. See <a href="/architecture/data-flow/#reads-while-the-corpus-is-unsettled">reads while the corpus is unsettled</a>.</p>
+<p><strong>Errors</strong></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>503</td>
+<td>none</td>
+<td><code dir="auto">status</code> is <code dir="auto">unavailable</code>. Body is the health JSON object rather than the error envelope.</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h2"><h2 id="server-info">Server info</h2><a class="sl-anchor-link" href="#server-info"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Server info”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="server-stats">Server stats</h3><a class="sl-anchor-link" href="#server-stats"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Server stats”</span></a></div>
+<p><code dir="auto">GET /api/v1/stats</code> · Permission: <code dir="auto">server_manage</code></p>
+<p>Returns query counters and executor pool utilization.</p>
+<p><strong>Request</strong></p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--fail-with-body</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--config</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_CURL_CONFIG</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_URL</span><span style="--0:#ECC48D;--1:#984E4D">/api/v1/stats</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl --fail-with-body --config &quot;$TRAWL_CURL_CONFIG&quot; &quot;$TRAWL_URL/api/v1/stats&quot;"><div></div></button></div></figure></div>
+<p><strong>Response</strong></p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="json"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">{ </span><span style="--0:#7FDBCA;--1:#096E72">"uptime_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">86400</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"total_queries"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1200</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"active_queries"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"pool_available"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">3</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"pool_capacity"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">4</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"pool_retained"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53"> }</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="{ &quot;uptime_secs&quot;: 86400, &quot;total_queries&quot;: 1200, &quot;active_queries&quot;: 1, &quot;pool_available&quot;: 3, &quot;pool_capacity&quot;: 4, &quot;pool_retained&quot;: 0 }"><div></div></button></div></figure></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">pool_available</code>, <code dir="auto">pool_capacity</code></td>
+<td>integer</td>
+<td>Available and total executor permits</td>
+</tr>
+<tr>
+<td><code dir="auto">pool_retained</code></td>
+<td>integer</td>
+<td>Permits still occupied by work whose HTTP request already finished (a subset of <code dir="auto">pool_capacity - pool_available</code>)</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h3"><h3 id="dashboard-snapshot">Dashboard snapshot</h3><a class="sl-anchor-link" href="#dashboard-snapshot"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Dashboard snapshot”</span></a></div>
+<p><code dir="auto">GET /api/v1/dashboard</code> · Permission: <code dir="auto">server_manage</code></p>
+<p>Returns the latest cached operational snapshot produced by the background collector. Both <code dir="auto">GET /api/v1/dashboard</code> and the <a href="#dashboard-stream">dashboard stream</a> read this cache without triggering filesystem scans.</p>
+<p><strong>Request</strong></p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--fail-with-body</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--config</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_CURL_CONFIG</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_URL</span><span style="--0:#ECC48D;--1:#984E4D">/api/v1/dashboard</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl --fail-with-body --config &quot;$TRAWL_CURL_CONFIG&quot; &quot;$TRAWL_URL/api/v1/dashboard&quot;"><div></div></button></div></figure></div>
+<p><strong>Response</strong></p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="json"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">{</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"hostname"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">trawl.example.com</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"listen_addr"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">127.0.0.1:5514</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"uptime_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">86400</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"version"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">&lt;installed-version&gt;</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"healthy"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">true</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"pool_capacity"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">4</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"pool_active"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"pool_retained"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"hot_buffer_events"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">120</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"hot_buffer_max_events"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">100000</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"hot_buffer_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">40960</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"hot_buffer_max_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">268435456</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"hot_buffer_batches"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">3</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"total_queries"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1200</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"query_rate"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0.4</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"query_errors"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">2</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"query_timeouts"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"ingest_events"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">500000</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"ingest_rate"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">12.5</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"ingest_rejected"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">3</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"syslog_enabled"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">true</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"syslog_events_udp"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1000</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"syslog_events_tcp"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">200</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"syslog_rate"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0.1</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"syslog_parse_errors"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"syslog_dropped"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"syslog_tcp_connections"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">2</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"wal_files"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"wal_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">8192</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"wal_measurement"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"status"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">complete</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"sample_age_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">2</span><span style="--0:#D6DEEB;--1:#403F53"> },</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"last_compaction_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">4</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"compaction_runs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">8640</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"compaction_errors"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"parquet_files"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">12</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"parquet_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">5242880</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"parquet_measurement"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"status"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">complete</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"sample_age_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">5</span><span style="--0:#D6DEEB;--1:#403F53"> },</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"capacity"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"headroom"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"measurement"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"status"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">not_sampled</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"sample_age_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">null</span><span style="--0:#D6DEEB;--1:#403F53"> }, </span><span style="--0:#7FDBCA;--1:#096E72">"filesystems"</span><span style="--0:#D6DEEB;--1:#403F53">: [] }, </span><span style="--0:#7FDBCA;--1:#096E72">"pressure"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"removals_age"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"removals_disk_pressure"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"pressure_attempts"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"last_sweep"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">null</span><span style="--0:#D6DEEB;--1:#403F53"> }, </span><span style="--0:#7FDBCA;--1:#096E72">"environments"</span><span style="--0:#D6DEEB;--1:#403F53">: [], </span><span style="--0:#7FDBCA;--1:#096E72">"growth_excluded"</span><span style="--0:#D6DEEB;--1:#403F53">: [] },</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"sse_active"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"sse_max"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">32</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"scheduler_enabled"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">true</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"scheduler_schedules"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"recent_queries"</span><span style="--0:#D6DEEB;--1:#403F53">: [], </span><span style="--0:#7FDBCA;--1:#096E72">"active_queries"</span><span style="--0:#D6DEEB;--1:#403F53">: []</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="{  &quot;hostname&quot;: &quot;trawl.example.com&quot;, &quot;listen_addr&quot;: &quot;127.0.0.1:5514&quot;, &quot;uptime_secs&quot;: 86400, &quot;version&quot;: &quot;<installed-version>&quot;, &quot;healthy&quot;: true,  &quot;pool_capacity&quot;: 4, &quot;pool_active&quot;: 1, &quot;pool_retained&quot;: 0,  &quot;hot_buffer_events&quot;: 120, &quot;hot_buffer_max_events&quot;: 100000, &quot;hot_buffer_bytes&quot;: 40960, &quot;hot_buffer_max_bytes&quot;: 268435456, &quot;hot_buffer_batches&quot;: 3,  &quot;total_queries&quot;: 1200, &quot;query_rate&quot;: 0.4, &quot;query_errors&quot;: 2, &quot;query_timeouts&quot;: 0,  &quot;ingest_events&quot;: 500000, &quot;ingest_rate&quot;: 12.5, &quot;ingest_rejected&quot;: 3,  &quot;syslog_enabled&quot;: true, &quot;syslog_events_udp&quot;: 1000, &quot;syslog_events_tcp&quot;: 200, &quot;syslog_rate&quot;: 0.1, &quot;syslog_parse_errors&quot;: 0, &quot;syslog_dropped&quot;: 0, &quot;syslog_tcp_connections&quot;: 2,  &quot;wal_files&quot;: 1, &quot;wal_bytes&quot;: 8192,  &quot;wal_measurement&quot;: { &quot;status&quot;: &quot;complete&quot;, &quot;sample_age_secs&quot;: 2 },  &quot;last_compaction_secs&quot;: 4, &quot;compaction_runs&quot;: 8640, &quot;compaction_errors&quot;: 0,  &quot;parquet_files&quot;: 12, &quot;parquet_bytes&quot;: 5242880,  &quot;parquet_measurement&quot;: { &quot;status&quot;: &quot;complete&quot;, &quot;sample_age_secs&quot;: 5 },  &quot;capacity&quot;: { &quot;headroom&quot;: { &quot;measurement&quot;: { &quot;status&quot;: &quot;not_sampled&quot;, &quot;sample_age_secs&quot;: null }, &quot;filesystems&quot;: [] }, &quot;pressure&quot;: { &quot;removals_age&quot;: 0, &quot;removals_disk_pressure&quot;: 0, &quot;pressure_attempts&quot;: 0, &quot;last_sweep&quot;: null }, &quot;environments&quot;: [], &quot;growth_excluded&quot;: [] },  &quot;sse_active&quot;: 0, &quot;sse_max&quot;: 32,  &quot;scheduler_enabled&quot;: true, &quot;scheduler_schedules&quot;: 1,  &quot;recent_queries&quot;: [], &quot;active_queries&quot;: []}"><div></div></button></div></figure></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">query_rate</code>, <code dir="auto">ingest_rate</code>, <code dir="auto">syslog_rate</code></td>
+<td>number</td>
+<td>Smoothed per-second rates (<code dir="auto">ingest_rate</code> counts HTTP ingest only)</td>
+</tr>
+<tr>
+<td><code dir="auto">query_errors</code>, <code dir="auto">query_timeouts</code></td>
+<td>integer</td>
+<td>Error and timeout counts over the recent-query window</td>
+</tr>
+<tr>
+<td><code dir="auto">ingest_events</code>, <code dir="auto">ingest_rejected</code></td>
+<td>integer</td>
+<td>Accepted and rejected HTTP events since startup (excludes syslog)</td>
+</tr>
+<tr>
+<td><code dir="auto">syslog_enabled</code></td>
+<td>boolean</td>
+<td>Whether syslog listeners are configured (does not verify listener health)</td>
+</tr>
+<tr>
+<td><code dir="auto">syslog_events_udp</code>, <code dir="auto">syslog_events_tcp</code></td>
+<td>integer</td>
+<td>Messages received over UDP and TCP since startup (reception does not confirm persistence)</td>
+</tr>
+<tr>
+<td><code dir="auto">syslog_parse_errors</code>, <code dir="auto">syslog_dropped</code></td>
+<td>integer</td>
+<td>Syslog parse failures and dropped events since startup (full listener queue, admission rejections during shutdown, or oversized single events)</td>
+</tr>
+<tr>
+<td><code dir="auto">syslog_tcp_connections</code></td>
+<td>integer</td>
+<td>Active syslog TCP connections</td>
+</tr>
+<tr>
+<td><code dir="auto">wal_files</code>, <code dir="auto">wal_bytes</code></td>
+<td>integer</td>
+<td>Last complete count and byte total of WAL <code dir="auto">.ndjson</code> files, including active files</td>
+</tr>
+<tr>
+<td><code dir="auto">parquet_files</code>, <code dir="auto">parquet_bytes</code></td>
+<td>integer</td>
+<td>Last complete count and byte total of ingested Parquet files (excludes saved reports under <code dir="auto">scheduled/</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">wal_measurement</code>, <code dir="auto">parquet_measurement</code></td>
+<td>object</td>
+<td>Required measurement status and age for the totals above</td>
+</tr>
+<tr>
+<td><code dir="auto">capacity</code></td>
+<td>object</td>
+<td>Required disk headroom, retention pressure evidence, and retention reach. See <a href="#capacity">Capacity</a>.</td>
+</tr>
+<tr>
+<td><code dir="auto">compaction_runs</code></td>
+<td>integer</td>
+<td>Successful compaction cycles since startup (including idle cycles)</td>
+</tr>
+<tr>
+<td><code dir="auto">compaction_errors</code></td>
+<td>integer</td>
+<td>Cumulative compaction error and quarantine tally since startup. Can exceed <code dir="auto">compaction_runs</code> and does not form a failure ratio.</td>
+</tr>
+<tr>
+<td><code dir="auto">last_compaction_secs</code></td>
+<td>integer or null</td>
+<td>Seconds since the last successful compaction cycle (<code dir="auto">null</code> if none has completed since startup)</td>
+</tr>
+<tr>
+<td><code dir="auto">recent_queries</code>, <code dir="auto">active_queries</code></td>
+<td>array</td>
+<td>Same shape as <code dir="auto">/api/v1/queries</code> without the <code dir="auto">own</code> field</td>
+</tr>
+</tbody>
+</table>
+<p>Each measurement object (<code dir="auto">wal_measurement</code>, <code dir="auto">parquet_measurement</code>, and <code dir="auto">capacity.headroom.measurement</code>) always contains <code dir="auto">status</code> and nullable <code dir="auto">sample_age_secs</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>Totals and <code dir="auto">sample_age_secs</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">not_configured</code></td>
+<td>Optional source is disabled, such as a node with no WAL writer</td>
+<td>Zeroes and <code dir="auto">null</code> age</td>
+</tr>
+<tr>
+<td><code dir="auto">not_sampled</code></td>
+<td>Configured source has not completed its first scan</td>
+<td>Zeroes and <code dir="auto">null</code> age</td>
+</tr>
+<tr>
+<td><code dir="auto">complete</code></td>
+<td>Latest scan succeeded</td>
+<td>Measured totals (including <code dir="auto">0</code>) and integer age (including <code dir="auto">0</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">failed</code></td>
+<td>Latest scan failed</td>
+<td>Last complete totals and their age if available, otherwise zeroes and <code dir="auto">null</code></td>
+</tr>
+</tbody>
+</table>
+<p>WAL and Parquet scans run independently, and the Parquet corpus remains configured on query-only nodes. A missing, non-directory, or unreadable configured root produces <code dir="auto">failed</code> rather than empty zeroes. During a scan, the collector skips a disappeared descendant only after confirming it no longer exists, and rejects the attempt on any other filesystem error while retaining the prior complete totals. <code dir="auto">sample_age_secs</code> measures monotonic seconds since the last complete scan when the snapshot is assembled. Failed attempts do not reset it, and clients should display the supplied age directly without ticking it locally.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="capacity">Capacity</h4><a class="sl-anchor-link" href="#capacity"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Capacity”</span></a></div>
+<p><code dir="auto">capacity</code> reports disk headroom, retention pressure deletions, and per-environment retention reach. See <a href="/operate/health/#read-disk-and-retention">read disk and retention</a>.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="json"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">{</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"headroom"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"measurement"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"status"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">complete</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"sample_age_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">3</span><span style="--0:#D6DEEB;--1:#403F53"> },</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"filesystems"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">      </span></span><span style="--0:#D6DEEB;--1:#403F53">{ </span><span style="--0:#7FDBCA;--1:#096E72">"roles"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">data</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">spill</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">], </span><span style="--0:#7FDBCA;--1:#096E72">"total_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">500000000000</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"available_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">800000000</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#7FDBCA;--1:#096E72">"floor"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"state"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">armed</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"floor_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1073741824</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"deficit_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">273741824</span><span style="--0:#D6DEEB;--1:#403F53"> } },</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">      </span></span><span style="--0:#D6DEEB;--1:#403F53">{ </span><span style="--0:#7FDBCA;--1:#096E72">"roles"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">wal</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">], </span><span style="--0:#7FDBCA;--1:#096E72">"total_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">64000000000</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"available_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">60000000000</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"floor"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">null</span><span style="--0:#D6DEEB;--1:#403F53"> }</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">    </span></span><span style="--0:#D6DEEB;--1:#403F53">]</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">},</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"pressure"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"removals_age"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">14</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"removals_disk_pressure"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">3</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"pressure_attempts"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">2</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"last_sweep"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"outcome"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">completed</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"age_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">754</span><span style="--0:#D6DEEB;--1:#403F53"> }</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">},</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"environments"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">    </span></span><span style="--0:#D6DEEB;--1:#403F53">{ </span><span style="--0:#7FDBCA;--1:#096E72">"env"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">archive</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"max_age_days"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">0</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"oldest_date"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">2026-06-01</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"stored_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">9000000000</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#7FDBCA;--1:#096E72">"reach"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"state"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">keep_forever</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"observed_first"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">2026-09-19</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"observed_last"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">2026-09-25</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"observed_days"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">7</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"mean_daily_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">120000000</span><span style="--0:#D6DEEB;--1:#403F53"> } },</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">    </span></span><span style="--0:#D6DEEB;--1:#403F53">{ </span><span style="--0:#7FDBCA;--1:#096E72">"env"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">fresh</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"max_age_days"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">30</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"oldest_date"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">2026-09-24</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"stored_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">40000000</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#7FDBCA;--1:#096E72">"reach"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"state"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">withheld</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"reason"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">insufficient_history</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> } },</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">    </span></span><span style="--0:#D6DEEB;--1:#403F53">{ </span><span style="--0:#7FDBCA;--1:#096E72">"env"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">prod</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"max_age_days"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">90</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"oldest_date"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">2026-08-10</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"stored_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">9000000000</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">      </span><span style="--0:#7FDBCA;--1:#096E72">"reach"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"state"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">projected</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"observed_first"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">2026-09-19</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"observed_last"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">2026-09-25</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"observed_days"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">7</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">                 </span><span style="--0:#7FDBCA;--1:#096E72">"low"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"kind"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">days</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"days"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">38</span><span style="--0:#D6DEEB;--1:#403F53"> }, </span><span style="--0:#7FDBCA;--1:#096E72">"high"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"kind"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">days</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"days"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">52</span><span style="--0:#D6DEEB;--1:#403F53"> } } }</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">],</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"growth_excluded"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">fresh</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="{  &quot;headroom&quot;: {    &quot;measurement&quot;: { &quot;status&quot;: &quot;complete&quot;, &quot;sample_age_secs&quot;: 3 },    &quot;filesystems&quot;: [      { &quot;roles&quot;: [&quot;data&quot;, &quot;spill&quot;], &quot;total_bytes&quot;: 500000000000, &quot;available_bytes&quot;: 800000000,        &quot;floor&quot;: { &quot;state&quot;: &quot;armed&quot;, &quot;floor_bytes&quot;: 1073741824, &quot;deficit_bytes&quot;: 273741824 } },      { &quot;roles&quot;: [&quot;wal&quot;], &quot;total_bytes&quot;: 64000000000, &quot;available_bytes&quot;: 60000000000, &quot;floor&quot;: null }    ]  },  &quot;pressure&quot;: {    &quot;removals_age&quot;: 14, &quot;removals_disk_pressure&quot;: 3, &quot;pressure_attempts&quot;: 2,    &quot;last_sweep&quot;: { &quot;outcome&quot;: &quot;completed&quot;, &quot;age_secs&quot;: 754 }  },  &quot;environments&quot;: [    { &quot;env&quot;: &quot;archive&quot;, &quot;max_age_days&quot;: 0, &quot;oldest_date&quot;: &quot;2026-06-01&quot;, &quot;stored_bytes&quot;: 9000000000,      &quot;reach&quot;: { &quot;state&quot;: &quot;keep_forever&quot;, &quot;observed_first&quot;: &quot;2026-09-19&quot;, &quot;observed_last&quot;: &quot;2026-09-25&quot;, &quot;observed_days&quot;: 7, &quot;mean_daily_bytes&quot;: 120000000 } },    { &quot;env&quot;: &quot;fresh&quot;, &quot;max_age_days&quot;: 30, &quot;oldest_date&quot;: &quot;2026-09-24&quot;, &quot;stored_bytes&quot;: 40000000,      &quot;reach&quot;: { &quot;state&quot;: &quot;withheld&quot;, &quot;reason&quot;: &quot;insufficient_history&quot; } },    { &quot;env&quot;: &quot;prod&quot;, &quot;max_age_days&quot;: 90, &quot;oldest_date&quot;: &quot;2026-08-10&quot;, &quot;stored_bytes&quot;: 9000000000,      &quot;reach&quot;: { &quot;state&quot;: &quot;projected&quot;, &quot;observed_first&quot;: &quot;2026-09-19&quot;, &quot;observed_last&quot;: &quot;2026-09-25&quot;, &quot;observed_days&quot;: 7,                 &quot;low&quot;: { &quot;kind&quot;: &quot;days&quot;, &quot;days&quot;: 38 }, &quot;high&quot;: { &quot;kind&quot;: &quot;days&quot;, &quot;days&quot;: 52 } } }  ],  &quot;growth_excluded&quot;: [&quot;fresh&quot;]}"><div></div></button></div></figure></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">headroom.measurement</code></td>
+<td>object</td>
+<td>Shared status and age for the single headroom measurement covering all roles</td>
+</tr>
+<tr>
+<td><code dir="auto">headroom.filesystems</code></td>
+<td>array</td>
+<td>One entry per unique storage device from the last complete measurement</td>
+</tr>
+<tr>
+<td><code dir="auto">headroom.filesystems[].roles</code></td>
+<td>array</td>
+<td>Non-empty list of roles on this device in <code dir="auto">data</code>, <code dir="auto">wal</code>, <code dir="auto">spill</code> order</td>
+</tr>
+<tr>
+<td><code dir="auto">headroom.filesystems[].total_bytes</code>, <code dir="auto">available_bytes</code></td>
+<td>integer</td>
+<td>Device total and available bytes (never summed across devices)</td>
+</tr>
+<tr>
+<td><code dir="auto">headroom.filesystems[].floor</code></td>
+<td>object or null</td>
+<td>Deletion floor on the <code dir="auto">data</code> device, <code dir="auto">null</code> on all other rows</td>
+</tr>
+<tr>
+<td><code dir="auto">pressure.removals_age</code>, <code dir="auto">pressure.removals_disk_pressure</code></td>
+<td>integer</td>
+<td>Date directories deleted since startup, by trigger</td>
+</tr>
+<tr>
+<td><code dir="auto">pressure.pressure_attempts</code></td>
+<td>integer</td>
+<td>Retention sweeps since startup that found the <code dir="auto">data</code> device below its floor</td>
+</tr>
+<tr>
+<td><code dir="auto">pressure.last_sweep</code></td>
+<td>object or null</td>
+<td><code dir="auto">outcome</code> and monotonic <code dir="auto">age_secs</code> of the last finished sweep (<code dir="auto">null</code> before the first sweep)</td>
+</tr>
+<tr>
+<td><code dir="auto">environments</code></td>
+<td>array</td>
+<td>Environments with at least one non-empty Parquet date directory, sorted by <code dir="auto">env</code></td>
+</tr>
+<tr>
+<td><code dir="auto">environments[].max_age_days</code></td>
+<td>integer</td>
+<td>Effective age policy (<code dir="auto">0</code> keeps data indefinitely)</td>
+</tr>
+<tr>
+<td><code dir="auto">environments[].oldest_date</code></td>
+<td>string</td>
+<td>Oldest non-empty Parquet date directory (<code dir="auto">YYYY-MM-DD</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">environments[].stored_bytes</code></td>
+<td>integer</td>
+<td>Parquet bytes across the environment’s date directories</td>
+</tr>
+<tr>
+<td><code dir="auto">environments[].reach</code></td>
+<td>object</td>
+<td>Retention reach tagged by <code dir="auto">state</code></td>
+</tr>
+<tr>
+<td><code dir="auto">growth_excluded</code></td>
+<td>array</td>
+<td>Sorted finite-retention environments with fewer than 3 observed days (stored bytes reserved, growth excluded). Empty when all reaches are withheld for <code dir="auto">measurement_unavailable</code> or <code dir="auto">retention_suppressed</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><code dir="auto">floor.state</code> is <code dir="auto">off</code> when <code dir="auto">min_free_disk_bytes</code> is <code dir="auto">0</code>, and <code dir="auto">armed</code> otherwise (with <code dir="auto">floor_bytes</code> and <code dir="auto">deficit_bytes</code>, where <code dir="auto">deficit_bytes</code> equals <code dir="auto">max(0, floor_bytes - available_bytes)</code>).</p>
+<p><code dir="auto">last_sweep.outcome</code> uses the first matching state in priority order:</p>
+<table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">failed</code></td>
+<td>Sweep returned an error, a deletion failed, or the sweep task panicked</td>
+</tr>
+<tr>
+<td><code dir="auto">suppressed</code></td>
+<td>A repin or unreadable publication markers prevented the sweep</td>
+</tr>
+<tr>
+<td><code dir="auto">exhausted_below_floor</code></td>
+<td>Pressure deletion ran out of deletable directories while still below the floor</td>
+</tr>
+<tr>
+<td><code dir="auto">completed</code></td>
+<td>Every step and attempted deletion succeeded</td>
+</tr>
+</tbody>
+</table>
+<p><code dir="auto">reach.state</code> takes one of three tagged shapes (<code dir="auto">observed_first</code> and <code dir="auto">observed_last</code> are UTC <code dir="auto">YYYY-MM-DD</code> dates, and <code dir="auto">observed_days</code> is between 3 and 7):</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Fields</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">projected</code></td>
+<td><code dir="auto">observed_first</code>, <code dir="auto">observed_last</code>, <code dir="auto">observed_days</code>, <code dir="auto">low</code>, <code dir="auto">high</code></td>
+<td>Finite <code dir="auto">max_age_days</code>. <code dir="auto">low</code> projects from the largest observed day, and <code dir="auto">high</code> projects from the mean day.</td>
+</tr>
+<tr>
+<td><code dir="auto">keep_forever</code></td>
+<td><code dir="auto">observed_first</code>, <code dir="auto">observed_last</code>, <code dir="auto">observed_days</code>, <code dir="auto">mean_daily_bytes</code></td>
+<td><code dir="auto">max_age_days</code> is <code dir="auto">0</code> (no expiration estimate)</td>
+</tr>
+<tr>
+<td><code dir="auto">withheld</code></td>
+<td><code dir="auto">reason</code></td>
+<td>No projection (<code dir="auto">insufficient_history</code>, <code dir="auto">retention_suppressed</code>, or <code dir="auto">measurement_unavailable</code>). See <a href="/operate/health/#act-on-a-withheld-reach">act on a withheld reach</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Each <code dir="auto">low</code> and <code dir="auto">high</code> bound is tagged by <code dir="auto">kind</code>: <code dir="auto">days</code> (includes integer <code dir="auto">days</code> rounded down), <code dir="auto">full_policy</code> (fits the full age policy), or <code dir="auto">disk_fills_first</code> (<code dir="auto">min_free_disk_bytes</code> is <code dir="auto">0</code> and the policy does not fit).</p>
+<p><strong>Errors</strong></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>503</td>
+<td><code dir="auto">service_unavailable</code></td>
+<td>The background collector has not produced its first snapshot since boot</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h3"><h3 id="dashboard-stream">Dashboard stream</h3><a class="sl-anchor-link" href="#dashboard-stream"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Dashboard stream”</span></a></div>
+<p><code dir="auto">GET /api/v1/dashboard/stream</code> · Permission: <code dir="auto">server_manage</code></p>
+<p>Streams the cached <a href="#dashboard-snapshot">dashboard snapshot</a> as Server-Sent Events every 2 seconds. Before the first snapshot exists, the connection stays open without sending frames.</p>
+<p><strong>Request</strong></p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--fail-with-body</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--config</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_CURL_CONFIG</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-N</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_URL</span><span style="--0:#ECC48D;--1:#984E4D">/api/v1/dashboard/stream</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl --fail-with-body --config &quot;$TRAWL_CURL_CONFIG&quot; -N &quot;$TRAWL_URL/api/v1/dashboard/stream&quot;"><div></div></button></div></figure></div>
+<p><strong>Response</strong></p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">event: stats</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">data: {"hostname":"trawl.example.com","uptime_secs":86400, ...}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="event: statsdata: {&quot;hostname&quot;:&quot;trawl.example.com&quot;,&quot;uptime_secs&quot;:86400, ...}"><div></div></button></div></figure></div>
+<p><strong>Errors</strong></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>429</td>
+<td><code dir="auto">too_many_streams</code></td>
+<td>8 dashboard streams are already open (separate from <code dir="auto">max_sse_connections</code>)</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h3"><h3 id="current-key">Current key</h3><a class="sl-anchor-link" href="#current-key"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Current key”</span></a></div>
+<p><code dir="auto">GET /api/v1/whoami</code> · Permission: any recognized <code dir="auto">trawl</code> permission</p>
+<p>Returns the caller identity and resolved <code dir="auto">trawl</code> permissions for the presented bearer token.</p>
+<p><strong>Request</strong></p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--fail-with-body</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--config</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_CURL_CONFIG</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_URL</span><span style="--0:#ECC48D;--1:#984E4D">/api/v1/whoami</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl --fail-with-body --config &quot;$TRAWL_CURL_CONFIG&quot; &quot;$TRAWL_URL/api/v1/whoami&quot;"><div></div></button></div></figure></div>
+<p><strong>Response</strong></p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="json"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">{</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"prefix"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">abcd1234</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"name"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">siem-bot</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"kind"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">service</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"roles"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">another-app-role</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">trawl-analyst</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">],</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"permissions"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">query</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">schema_read</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">validate</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">saved_query</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">export</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">stream</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">query_cancel</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="{  &quot;prefix&quot;: &quot;abcd1234&quot;,  &quot;name&quot;: &quot;siem-bot&quot;,  &quot;kind&quot;: &quot;service&quot;,  &quot;roles&quot;: [&quot;another-app-role&quot;, &quot;trawl-analyst&quot;],  &quot;permissions&quot;: [&quot;query&quot;, &quot;schema_read&quot;, &quot;validate&quot;, &quot;saved_query&quot;, &quot;export&quot;, &quot;stream&quot;, &quot;query_cancel&quot;]}"><div></div></button></div></figure></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">prefix</code></td>
+<td>string</td>
+<td>Immutable 8-character key prefix used as the actor ID in audit logs</td>
+</tr>
+<tr>
+<td><code dir="auto">kind</code></td>
+<td>string</td>
+<td><code dir="auto">human</code> or <code dir="auto">service</code></td>
+</tr>
+<tr>
+<td><code dir="auto">roles</code></td>
+<td>array</td>
+<td>All sorted roles assigned to the key, including roles for other Fleet applications</td>
+</tr>
+<tr>
+<td><code dir="auto">permissions</code></td>
+<td>array</td>
+<td>Recognized <code dir="auto">trawl</code> permissions in <a href="/reference/api/#roles-and-permissions">permissions table</a> order (never empty)</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h3"><h3 id="server-capabilities">Server capabilities</h3><a class="sl-anchor-link" href="#server-capabilities"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Server capabilities”</span></a></div>
+<p><code dir="auto">GET /api/v1/capabilities</code> · Permission: any recognized <code dir="auto">trawl</code> permission</p>
+<p>Returns server version, supported DSL syntax, query and capture limits, quotas, caller rate limit, investigation evidence policy, Search link origin, and current health. Clients such as <code dir="auto">trawl mcp</code> call this once before planning requests. Values come directly from startup configuration in memory, with no database or file reads beyond what <a href="#server-health">server health</a> probes.</p>
+<p><strong>Request</strong></p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--fail-with-body</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--config</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_CURL_CONFIG</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_URL</span><span style="--0:#ECC48D;--1:#984E4D">/api/v1/capabilities</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl --fail-with-body --config &quot;$TRAWL_CURL_CONFIG&quot; &quot;$TRAWL_URL/api/v1/capabilities&quot;"><div></div></button></div></figure></div>
+<p><strong>Response</strong></p>
+<p>The example below shortens <code dir="auto">dsl.functions</code>. Live responses include every supported function.</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="json"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">{</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"version"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">&lt;installed-version&gt;</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"dsl"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"stages"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">from</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">stats</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">timechart</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">where</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">sort</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">limit</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">head</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">tail</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">let</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">eval</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">extract</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">rex</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">table</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">fields</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">top</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">rare</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">dedup</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">drop</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">rename</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">pivot</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">sample</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">eventstats</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">],</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"functions"</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">count</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">avg</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">sum</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">min</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">max</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">dc</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">distinct_count</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">],</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"max_query_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">65536</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"max_pipeline_stages"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">128</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">},</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"bounds"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"default_window_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">900</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"max_span_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">604800</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"deadline_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">15</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"max_rows"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">5000</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"max_wire_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">4194304</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"page_max_rows"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">200</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"ttl_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">900</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"query_timeout_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">30</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"max_result_rows"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">100000</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">},</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"quotas"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"per_key_results"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">64</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"per_key_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">67108864</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"installation_results"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">512</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"installation_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">536870912</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">},</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"admission"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"per_key_running"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"installation_running"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">2</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"queue_depth"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">4</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"rate_rpm"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">100</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">},</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"evidence"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"idle_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">604800</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"ceiling_secs"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">2592000</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"per_investigation_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">67108864</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"installation_bytes"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#F78C6C;--1:#AA0982">1073741824</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">},</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"link_origin"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">null</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#096E72">"health"</span><span style="--0:#D6DEEB;--1:#403F53">: {</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"status"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">,</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"checks"</span><span style="--0:#D6DEEB;--1:#403F53">: { </span><span style="--0:#7FDBCA;--1:#096E72">"duckdb"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"auth_db"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"storage_db"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"data_path"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"ingest_capacity"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#7FDBCA;--1:#096E72">"corpus"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">ok</span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#D6DEEB;--1:#403F53"> },</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#096E72">"version"</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C789D6;--1:#7C5686">&lt;installed-version&gt;</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">  </span></span><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">}</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="{  &quot;version&quot;: &quot;<installed-version>&quot;,  &quot;dsl&quot;: {    &quot;stages&quot;: [&quot;from&quot;, &quot;stats&quot;, &quot;timechart&quot;, &quot;where&quot;, &quot;sort&quot;, &quot;limit&quot;, &quot;head&quot;, &quot;tail&quot;, &quot;let&quot;, &quot;eval&quot;, &quot;extract&quot;, &quot;rex&quot;, &quot;table&quot;, &quot;fields&quot;, &quot;top&quot;, &quot;rare&quot;, &quot;dedup&quot;, &quot;drop&quot;, &quot;rename&quot;, &quot;pivot&quot;, &quot;sample&quot;, &quot;eventstats&quot;],    &quot;functions&quot;: [&quot;count&quot;, &quot;avg&quot;, &quot;sum&quot;, &quot;min&quot;, &quot;max&quot;, &quot;dc&quot;, &quot;distinct_count&quot;],    &quot;max_query_bytes&quot;: 65536,    &quot;max_pipeline_stages&quot;: 128  },  &quot;bounds&quot;: {    &quot;default_window_secs&quot;: 900,    &quot;max_span_secs&quot;: 604800,    &quot;deadline_secs&quot;: 15,    &quot;max_rows&quot;: 5000,    &quot;max_wire_bytes&quot;: 4194304,    &quot;page_max_rows&quot;: 200,    &quot;ttl_secs&quot;: 900,    &quot;query_timeout_secs&quot;: 30,    &quot;max_result_rows&quot;: 100000  },  &quot;quotas&quot;: {    &quot;per_key_results&quot;: 64,    &quot;per_key_bytes&quot;: 67108864,    &quot;installation_results&quot;: 512,    &quot;installation_bytes&quot;: 536870912  },  &quot;admission&quot;: {    &quot;per_key_running&quot;: 1,    &quot;installation_running&quot;: 2,    &quot;queue_depth&quot;: 4,    &quot;rate_rpm&quot;: 100  },  &quot;evidence&quot;: {    &quot;idle_secs&quot;: 604800,    &quot;ceiling_secs&quot;: 2592000,    &quot;per_investigation_bytes&quot;: 67108864,    &quot;installation_bytes&quot;: 1073741824  },  &quot;link_origin&quot;: null,  &quot;health&quot;: {    &quot;status&quot;: &quot;ok&quot;,    &quot;checks&quot;: { &quot;duckdb&quot;: &quot;ok&quot;, &quot;auth_db&quot;: &quot;ok&quot;, &quot;storage_db&quot;: &quot;ok&quot;, &quot;data_path&quot;: &quot;ok&quot;, &quot;ingest_capacity&quot;: &quot;ok&quot;, &quot;corpus&quot;: &quot;ok&quot; },    &quot;version&quot;: &quot;<installed-version>&quot;  }}"><div></div></button></div></figure></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">version</code></td>
+<td>string</td>
+<td>Installed <code dir="auto">trawld</code> version</td>
+</tr>
+<tr>
+<td><code dir="auto">dsl.stages</code></td>
+<td>array</td>
+<td>Accepted pipe stage keywords in grammar order</td>
+</tr>
+<tr>
+<td><code dir="auto">dsl.functions</code></td>
+<td>array</td>
+<td>Accepted aggregate and scalar function names (including aliases such as <code dir="auto">dc</code>) in grammar order</td>
+</tr>
+<tr>
+<td><code dir="auto">dsl.max_query_bytes</code></td>
+<td>integer</td>
+<td>Maximum query text length in bytes (longer text returns <code dir="auto">parse_error</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">dsl.max_pipeline_stages</code></td>
+<td>integer</td>
+<td>Maximum pipe stages per query (more returns <code dir="auto">validation_error</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">bounds.default_window_secs</code>, <code dir="auto">max_span_secs</code>, <code dir="auto">max_rows</code>, <code dir="auto">max_wire_bytes</code>, <code dir="auto">page_max_rows</code>, <code dir="auto">ttl_secs</code></td>
+<td>integer</td>
+<td>Matching <a href="/reference/configuration/#capture"><code dir="auto">[capture]</code></a> settings</td>
+</tr>
+<tr>
+<td><code dir="auto">bounds.deadline_secs</code></td>
+<td>integer</td>
+<td>Effective capture deadline (<code dir="auto">[capture] deadline_secs</code> capped by <code dir="auto">[server] timeout_secs</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">bounds.query_timeout_secs</code></td>
+<td>integer</td>
+<td><code dir="auto">[server] timeout_secs</code>. See <a href="/reference/api/#query-timeout">Query timeout</a>.</td>
+</tr>
+<tr>
+<td><code dir="auto">bounds.max_result_rows</code></td>
+<td>integer</td>
+<td><code dir="auto">[server] max_result_rows</code></td>
+</tr>
+<tr>
+<td><code dir="auto">quotas</code></td>
+<td>object</td>
+<td><code dir="auto">[capture]</code> limits: <code dir="auto">per_key_results</code>, <code dir="auto">per_key_bytes</code>, <code dir="auto">installation_results</code>, and <code dir="auto">installation_bytes</code>. See <a href="/reference/api/captures/">Captured results</a>.</td>
+</tr>
+<tr>
+<td><code dir="auto">admission.per_key_running</code>, <code dir="auto">installation_running</code>, <code dir="auto">queue_depth</code></td>
+<td>integer</td>
+<td>Matching <code dir="auto">[capture]</code> concurrency settings</td>
+</tr>
+<tr>
+<td><code dir="auto">admission.rate_rpm</code></td>
+<td>integer or null</td>
+<td>Effective interactive rate limit for this key (<code dir="auto">null</code> when rate limiting is disabled). See <a href="/reference/api/#rate-limiting">Rate limiting</a>.</td>
+</tr>
+<tr>
+<td><code dir="auto">evidence</code></td>
+<td>object</td>
+<td><a href="/reference/configuration/#investigation"><code dir="auto">[investigation]</code></a> evidence settings (<code dir="auto">evidence_*</code> prefix stripped)</td>
+</tr>
+<tr>
+<td><code dir="auto">link_origin</code></td>
+<td>string or null</td>
+<td>Normalized <a href="/reference/configuration/#server"><code dir="auto">[server] link_origin</code></a>, or <code dir="auto">null</code> when unset</td>
+</tr>
+<tr>
+<td><code dir="auto">health</code></td>
+<td>object</td>
+<td>Current <a href="#server-health">server health</a> payload (this route still returns HTTP 200 if <code dir="auto">health.status</code> is <code dir="auto">unavailable</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Retention reach is omitted from capabilities. Operators with <code dir="auto">server_manage</code> can read it from <a href="#capacity">dashboard capacity</a>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="metrics">Metrics</h2><a class="sl-anchor-link" href="#metrics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Metrics”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="prometheus-metrics">Prometheus metrics</h3><a class="sl-anchor-link" href="#prometheus-metrics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Prometheus metrics”</span></a></div>
+<p><code dir="auto">GET /metrics</code> · Permission: none (unauthenticated, outside <code dir="auto">/api/v1</code>)</p>
+<p>Exposes process and <code dir="auto">trawld</code> metrics in Prometheus text exposition format (<code dir="auto">Content-Type: text/plain; version=0.0.4; charset=utf-8</code>). Always returns HTTP 200. Storage and disk gauges share the dashboard collector’s cached measurements, never appear before the first complete scan, and keep the last complete values on scan failure (inspect measurement status and age on <a href="#dashboard-snapshot">dashboard snapshot</a>).</p>
+<p><strong>Request</strong></p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--fail-with-body</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#C5E478;--1:#3B61B0">$TRAWL_URL</span><span style="--0:#ECC48D;--1:#984E4D">/metrics</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl --fail-with-body &quot;$TRAWL_URL/metrics&quot;"><div></div></button></div></figure></div>
+<p><strong>Response</strong></p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53"># TYPE trawl_active_connections gauge</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">trawl_active_connections 1</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53"># TYPE trawl_auth_failures_total counter</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">trawl_auth_failures_total{reason="unauthorized"} 3</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="# TYPE trawl_active_connections gaugetrawl_active_connections 1# TYPE trawl_auth_failures_total countertrawl_auth_failures_total{reason=&quot;unauthorized&quot;} 3"><div></div></button></div></figure></div>
+<div class="sl-heading-wrapper level-h4"><h4 id="storage-disk-headroom-and-retention-metrics">Storage, disk headroom, and retention metrics</h4><a class="sl-anchor-link" href="#storage-disk-headroom-and-retention-metrics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Storage, disk headroom, and retention metrics”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Series</th>
+<th>Type</th>
+<th>Measurement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">trawl_wal_files</code>, <code dir="auto">trawl_wal_bytes</code></td>
+<td>gauge</td>
+<td>Count and byte total of WAL <code dir="auto">.ndjson</code> files, including active files</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_parquet_files_total</code>, <code dir="auto">trawl_parquet_size_bytes</code></td>
+<td>gauge</td>
+<td>Count and byte total of ingested Parquet files, excluding saved reports</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_disk_total_bytes{role}</code>, <code dir="auto">trawl_disk_available_bytes{role}</code></td>
+<td>gauge</td>
+<td>Total and available bytes per unique device (<code dir="auto">role</code> is the first assigned role in <code dir="auto">data</code>, <code dir="auto">wal</code>, <code dir="auto">spill</code> order so <code dir="auto">sum()</code> never double-counts shared devices)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_retention_min_free_disk_bytes</code></td>
+<td>gauge</td>
+<td>Configured deletion floor (<code dir="auto">0</code> disables pressure deletion)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_retention_deletions_total{trigger}</code></td>
+<td>counter</td>
+<td>Date directories deleted by retention (<code dir="auto">trigger</code> is <code dir="auto">age</code> or <code dir="auto">disk_pressure</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_retention_pressure_attempts_total</code></td>
+<td>counter</td>
+<td>Retention sweeps that found the <code dir="auto">data</code> device below the floor</td>
+</tr>
+</tbody>
+</table>
+<p>No metric labels expose paths, device names, or environment names, and retention reach is exported only through <a href="#capacity">dashboard capacity</a>. See <a href="/operate/retention/#read-headroom">read headroom</a>.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="hot-buffer-admission-metrics">Hot-buffer admission metrics</h4><a class="sl-anchor-link" href="#hot-buffer-admission-metrics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Hot-buffer admission metrics”</span></a></div>
+<p>Query-only nodes publish only <code dir="auto">trawl_hot_buffer_admission_refusals_total</code> and <code dir="auto">trawl_compaction_interval_seconds</code>, omitting hot-buffer gauges. See <a href="/architecture/data-flow/#hot-buffer-admission">hot-buffer admission</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Series</th>
+<th>Type</th>
+<th>Measurement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">trawl_hot_buffer_events</code>, <code dir="auto">trawl_hot_buffer_bytes</code></td>
+<td>gauge</td>
+<td>Resident events and serialized ndjson bytes in the hot buffer</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_hot_buffer_max_events</code>, <code dir="auto">trawl_hot_buffer_max_bytes</code></td>
+<td>gauge</td>
+<td>Full caps (HTTP and syslog may occupy up to 15/16 of each)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_hot_buffer_oldest_batch_age_seconds</code></td>
+<td>gauge</td>
+<td>Seconds since the oldest resident batch entered (<code dir="auto">0</code> when empty)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_hot_buffer_admission_state</code></td>
+<td>gauge</td>
+<td><code dir="auto">0</code> (<code dir="auto">open</code>), <code dir="auto">1</code> (<code dir="auto">pressure</code>, at or above 50% of either cap), <code dir="auto">2</code> (<code dir="auto">refusing</code>, reservation rejected). Clears below 25% of both caps.</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_hot_buffer_admission_refusals_total{producer,kind}</code></td>
+<td>counter</td>
+<td>Rejected reservations. <code dir="auto">producer</code> is <code dir="auto">http</code>, <code dir="auto">syslog</code>, or <code dir="auto">trawld</code>, and <code dir="auto">kind</code> is <code dir="auto">full</code> or <code dir="auto">oversized</code>.</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_compaction_interval_seconds</code></td>
+<td>gauge</td>
+<td>Configured <code dir="auto">[ingest] compaction_interval_secs</code></td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_syslog_events_dropped_total{reason}</code></td>
+<td>counter</td>
+<td>Syslog events dropped before WAL write (<code dir="auto">reason</code>: <code dir="auto">backpressure</code> or <code dir="auto">queue_full</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_hot_buffer_duplicate_batches_total</code></td>
+<td>counter</td>
+<td>Duplicate batches dropped because the same batch identity was already resident (any increment indicates a writer bug)</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h4"><h4 id="query-engine-and-report-run-metrics">Query engine and report run metrics</h4><a class="sl-anchor-link" href="#query-engine-and-report-run-metrics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Query engine and report run metrics”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Series</th>
+<th>Type</th>
+<th>Measurement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">trawl_query_permits_in_use</code>, <code dir="auto">trawl_query_pool_size</code></td>
+<td>gauge</td>
+<td>Executor permits currently in use and configured <code dir="auto">[server] max_concurrent_queries</code></td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_query_permits_retained</code></td>
+<td>gauge</td>
+<td>Permits still occupied by work after its HTTP response ended</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_engine_sample_age_seconds</code></td>
+<td>gauge</td>
+<td>Seconds since the latest background DuckDB probe started (resets every 10 s while healthy, grows when wedged)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_health_check{subsystem="duckdb"}</code></td>
+<td>gauge</td>
+<td>Updated on <code dir="auto">/api/v1/health</code>: <code dir="auto">1</code> for <code dir="auto">ok</code> or <code dir="auto">slow</code>, <code dir="auto">0</code> for <code dir="auto">error</code></td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_net_run_leases_in_use{origin}</code></td>
+<td>gauge</td>
+<td>Active report run leases (<code dir="auto">origin</code>: <code dir="auto">scheduled</code> or <code dir="auto">manual</code>), including runs finishing after timeout</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_net_run_lease_limit{origin}</code></td>
+<td>gauge</td>
+<td>Lease caps: <code dir="auto">max(1, max_concurrent_queries / 2)</code> for <code dir="auto">scheduled</code> and <code dir="auto">max(1, max_concurrent_queries / 4)</code> for <code dir="auto">manual</code></td>
+</tr>
+</tbody>
+</table>
+<p>Pool or lease saturation causes queuing or <code dir="auto">429 manual_run_busy</code> without degrading <code dir="auto">/api/v1/health</code>. Alert on <code dir="auto">trawl_engine_sample_age_seconds</code> or <code dir="auto">checks.duckdb=error</code>. See <a href="/operate/health/#diagnose-a-503-or-504-from-a-query">diagnose a 503 or 504 from a query</a>.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="maintenance-restart-visibility-and-database-pool-metrics">Maintenance, restart visibility, and database pool metrics</h4><a class="sl-anchor-link" href="#maintenance-restart-visibility-and-database-pool-metrics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Maintenance, restart visibility, and database pool metrics”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Series</th>
+<th>Type</th>
+<th>Measurement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">trawl_maintenance_resource_exhausted_total</code></td>
+<td>counter</td>
+<td>Compaction, rollup, conform, or repin statements that hit <code dir="auto">[ingest] compaction_memory_limit</code>. Compaction, rollup, and boot conformance retry, optional sampling falls back without failing, and non-fallback repin failures end the job <code dir="auto">failed</code>.</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_corpus_unsettled{reason}</code></td>
+<td>gauge</td>
+<td><code dir="auto">1</code> while corpus reads return <code dir="auto">503 corpus_recovering</code> for <code dir="auto">reason</code> (<code dir="auto">restart_backlog</code> or <code dir="auto">rollup_pending</code>), <code dir="auto">0</code> otherwise</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_hydration_files_total{outcome}</code></td>
+<td>counter</td>
+<td>WAL files inspected during boot hydration by <code dir="auto">outcome</code>: <code dir="auto">hydrated</code>, <code dir="auto">capacity</code>, <code dir="auto">oversized</code>, <code dir="auto">undecodable</code>, <code dir="auto">unreadable</code>, <code dir="auto">claimed</code>, or <code dir="auto">unlisted</code> (files beyond <code dir="auto">hot_buffer_max_events + 1</code> are uncounted and logged with <code dir="auto">examine_bound_hit=true</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_health_check{subsystem="corpus"}</code></td>
+<td>gauge</td>
+<td>Updated on <code dir="auto">/api/v1/health</code>: <code dir="auto">1</code> when <code dir="auto">checks.corpus</code> is <code dir="auto">ok</code>, <code dir="auto">0</code> otherwise</td>
+</tr>
+<tr>
+<td><code dir="auto">trawl_pool_connections_returned_in_transaction_total{pool}</code></td>
+<td>counter</td>
+<td>App-state pool (<code dir="auto">pool="storage"</code>) connections returned inside an open transaction and closed instead of reused. Also logged as <code dir="auto">pool_connection_returned_in_transaction</code>. Fleet keystore logs <code dir="auto">pool=keystore</code> without exporting a metric.</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="/architecture/data-flow/#restart-visibility">restart visibility</a> and <a href="/reference/configuration/#the-memory-arithmetic">the memory arithmetic</a>.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="operational-alert-series">Operational alert series</h4><a class="sl-anchor-link" href="#operational-alert-series"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Operational alert series”</span></a></div>
+<p>All operational alert counters are initialized to zero at startup so first occurrences register cleanly as increases. Metric labels never expose environments, service names, paths, error text, or request IDs. Keep units separate when reading counters: events, tasks, operations, and files cannot be summed together. For alert rules, observation windows, and runbooks, see <a href="/operate/operational-alerts/">operational alerts</a> and <a href="/architecture/recovery/">crash recovery</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Series</th>
+<th>Unit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">TrawlSyslogQueueDiscard</code></td>
+<td><code dir="auto">trawl_syslog_events_dropped_total{reason}</code></td>
+<td>Events dropped on the syslog receive path (<code dir="auto">backpressure</code> or <code dir="auto">queue_full</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlSyslogWalDiscard</code></td>
+<td><code dir="auto">trawl_syslog_wal_events_discarded_total</code></td>
+<td>Events abandoned in a failed syslog WAL group</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlTelemetryCapacityDiscard</code></td>
+<td><code dir="auto">trawl_telemetry_events_dropped_total{reason=~"preinit_cap|buffer_cap"}</code></td>
+<td>Internal telemetry events dropped at capacity (<code dir="auto">unmetered_cap</code> is diagnostic only)</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlSyslogWriteOutcomeUncertain</code></td>
+<td><code dir="auto">trawl_syslog_write_tasks_failed_total</code></td>
+<td>Failed syslog flush tasks</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlTelemetryWriteOutcomeUncertain</code></td>
+<td><code dir="auto">trawl_telemetry_events_dropped_total{reason="write_crashed"}</code></td>
+<td>Telemetry events dropped when a write task crashed</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlHttpPersistenceRejection</code></td>
+<td><code dir="auto">trawl_ingest_events_rejected_total{reason="wal_failure"}</code></td>
+<td>Events in failed HTTP WAL groups</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlIngestEventsRejected</code></td>
+<td><code dir="auto">trawl_ingest_events_rejected_total{reason!~"wal_failure|hot_buffer_full|ingest_batch_too_large"}</code></td>
+<td>Events individually rejected for contract violations</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlTelemetryWalWriteFailure</code></td>
+<td><code dir="auto">trawl_telemetry_wal_write_failures_total</code></td>
+<td>Failed telemetry WAL write attempts</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlWalDurabilityDegraded</code></td>
+<td><code dir="auto">trawl_wal_durability_failures_total{operation="parent_directory_sync"}</code></td>
+<td>Failed WAL root or environment directory fsyncs</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlCompactionOperationFailure</code></td>
+<td><code dir="auto">trawl_compaction_operation_failures_total{operation}</code></td>
+<td>Failed compaction operations across the 8 operations below</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlFileQuarantine</code></td>
+<td><code dir="auto">trawl_files_quarantined_total{kind}</code></td>
+<td>Corrupt files moved to quarantine (<code dir="auto">wal</code> or <code dir="auto">parquet</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlPublicationRecoveryBlocked</code></td>
+<td><code dir="auto">trawl_publication_recovery_total{outcome=~"contradictory|failed"}</code></td>
+<td>Publication markers blocking service compaction per recovery pass</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlIngestAdmissionRefusing</code></td>
+<td><code dir="auto">trawl_hot_buffer_admission_refusals_total{kind="full"}</code></td>
+<td>Reservations rejected for lack of space (excludes <code dir="auto">oversized</code>)</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlHotBufferDrainStalled</code></td>
+<td><code dir="auto">trawl_hot_buffer_oldest_batch_age_seconds</code> vs <code dir="auto">trawl_compaction_interval_seconds</code></td>
+<td>Gauge comparison (oldest batch age above 10 compaction intervals, minimum 60 s)</td>
+</tr>
+<tr>
+<td><code dir="auto">TrawlCorpusUnsettled</code></td>
+<td><code dir="auto">trawl_corpus_unsettled</code></td>
+<td>Gauge (<code dir="auto">1</code> while corpus reads are blocked)</td>
+</tr>
+</tbody>
+</table>
+<p><code dir="auto">trawl_compaction_operation_failures_total{operation}</code> uses a closed set of 8 operations (idle cycles, disabled ingest, repin suppression, and confirmed missing roots during initial scans do not increment these counters):</p>
+<table>
+<thead>
+<tr>
+<th><code dir="auto">operation</code></th>
+<th>Failure boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">wal_root_scan</code></td>
+<td>Reading or listing the WAL root (cold-start absence excluded)</td>
+</tr>
+<tr>
+<td><code dir="auto">wal_environment_scan</code></td>
+<td>Reading or listing one WAL environment directory</td>
+</tr>
+<tr>
+<td><code dir="auto">chunk</code></td>
+<td>Compacting one chunk, including blocking-task failures</td>
+</tr>
+<tr>
+<td><code dir="auto">daily_rollup_scan</code></td>
+<td>Scanning daily-rollup directories (missing directory boundaries excluded)</td>
+</tr>
+<tr>
+<td><code dir="auto">daily_rollup_unit</code></td>
+<td>Rolling up one daily unit, including task failures</td>
+</tr>
+<tr>
+<td><code dir="auto">pending_rollup_scan</code></td>
+<td>Scanning pending markers to initialize the publication gate (latched failures count once)</td>
+</tr>
+<tr>
+<td><code dir="auto">pending_rollup_recovery</code></td>
+<td>Recovering pending rollup markers</td>
+</tr>
+<tr>
+<td><code dir="auto">consumed_wal_removal</code></td>
+<td>Deleting or moving aside a consumed WAL file after publication</td>
+</tr>
+</tbody>
+</table>
+<p><code dir="auto">trawl_publication_recovery_total{outcome}</code> tracks markers examined at boot and at the start of each compaction tick:</p>
+<table>
+<thead>
+<tr>
+<th><code dir="auto">outcome</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">published</code></td>
+<td>Canonical output matched the recorded identity. Recovery retired consumed WAL files and removed the marker.</td>
+</tr>
+<tr>
+<td><code dir="auto">unpublished</code></td>
+<td>Output was never published. Recovery removed the marker and temporary file, leaving WAL files for the next tick.</td>
+</tr>
+<tr>
+<td><code dir="auto">contradictory</code></td>
+<td>Conflicting files on disk. Recovery left files untouched, and the service stays blocked until operator intervention.</td>
+</tr>
+<tr>
+<td><code dir="auto">failed</code></td>
+<td>Filesystem error stopped recovery before settling the marker. The service stays blocked and retries on the next tick.</td>
+</tr>
+</tbody>
+</table>
+</div><footer class="sl-flex astro-ddtxxk7k"><div class="meta sl-flex astro-ddtxxk7k"><a href="https://github.com/jakub/trawl/edit/main/docs/src/content/docs/reference/api/operations.md" class="sl-flex print:hidden astro-qlekgd3o"><svg aria-hidden="true" class="astro-qlekgd3o astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;"><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden astro-b5raizh3" dir="ltr"><a href="/reference/api/reports/" rel="prev" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span class="astro-b5raizh3">Previous<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">Saved queries and runs</span></span></a><a href="/reference/mcp/" rel="next" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span class="astro-b5raizh3">Next<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">MCP server</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
