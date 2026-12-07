@@ -1677,7 +1677,10 @@ pub struct IngestResponse {
 }
 
 /// Helper for `skip_serializing_if` — serde requires `&T` signature.
-#[allow(clippy::trivially_copy_pass_by_ref)]
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde calls a `skip_serializing_if` predicate with `&usize`"
+)]
 fn is_zero(n: &usize) -> bool {
     *n == 0
 }
@@ -2654,7 +2657,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn event_histogram_consistency_truth_table() {
         let unavailable = EventHistogram::Unavailable {
             reason: HistogramReason::Sample,

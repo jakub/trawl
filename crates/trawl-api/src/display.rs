@@ -108,7 +108,10 @@ pub fn is_timechart_result(result: &QueryResult) -> bool {
 }
 
 #[must_use]
-#[allow(clippy::cast_precision_loss)] // typical target widths won't overflow f64
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "usize lengths convert to f64 exactly below 2^53"
+)]
 pub fn downsample(values: &[u64], target_width: usize) -> Vec<u64> {
     if target_width == 0 || values.is_empty() {
         return vec![];
@@ -121,9 +124,17 @@ pub fn downsample(values: &[u64], target_width: usize) -> Vec<u64> {
     let bucket_size_f = values.len() as f64 / target_width as f64;
 
     for i in 0..target_width {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the product is at most values.len()"
+        )]
+        #[expect(clippy::cast_sign_loss, reason = "both factors are non-negative")]
         let start = (i as f64 * bucket_size_f) as usize;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the product is at most values.len() up to float rounding"
+        )]
+        #[expect(clippy::cast_sign_loss, reason = "both factors are non-negative")]
         let end = ((i + 1) as f64 * bucket_size_f) as usize;
         let end = end.min(values.len());
 
@@ -134,7 +145,14 @@ pub fn downsample(values: &[u64], target_width: usize) -> Vec<u64> {
     result
 }
 
-#[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_sign_loss,
+    reason = "each signed or float value is clamped to 0 before the cast"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "an f64 to u64 `as` cast saturates at u64::MAX"
+)]
 fn value_to_u64(value: &Value) -> u64 {
     match value {
         Value::Integer(i) => (*i).max(0) as u64,

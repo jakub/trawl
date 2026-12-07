@@ -16,9 +16,10 @@
 //! under bare `[data-theme=…]` attribute selectors. Gallery-only chrome uses a
 //! `ds-` class prefix so it can never collide with fleet selectors.
 
-// The whole module builds HTML by mapping snippet emitters over slices;
-// the fold+write! shape clippy prefers buries the templates in plumbing.
-#![allow(clippy::format_collect)]
+#![expect(
+    clippy::format_collect,
+    reason = "the module collects per-item `format!` output over slices into one String"
+)]
 
 use std::fmt::Write as _;
 use std::fs;
