@@ -1,31 +1,31 @@
-commit:     21af5c93cc6e79fdfb21d3715a7d62385f96ff18
+commit:     67cad270b7fc08ee3a6b71f33b6f16f62e3c3f91
 directory:  /home/jakub/.cache/trawl-474-bench
 filesystem: btrfs
 kernel:     Linux 7.2.15-4-omarchy
 cpus:       16
-load1:      2.50 at measurement start, waited 50s for quiet
+load1:      2.23 at measurement start, waited 80s for quiet
 requests:   200 per writer per run, 5 unrecorded warm-up, 3 rounds with alternating mode order
 
-round=1 mode=serial services=1 files=820 requests=800 p50_ms=14.60 p90_ms=16.52 p99_ms=24.22 max_ms=26.09
-round=1 mode=batch services=1 files=820 requests=800 p50_ms=16.46 p90_ms=19.14 p99_ms=26.28 max_ms=26.56
-round=2 mode=batch services=1 files=820 requests=800 p50_ms=39.06 p90_ms=54.47 p99_ms=68.46 max_ms=168.37
-round=2 mode=serial services=1 files=820 requests=800 p50_ms=17.93 p90_ms=20.62 p99_ms=27.28 max_ms=29.86
-round=3 mode=serial services=1 files=820 requests=800 p50_ms=19.15 p90_ms=21.31 p99_ms=29.76 max_ms=31.21
-round=3 mode=batch services=1 files=820 requests=800 p50_ms=15.72 p90_ms=17.17 p99_ms=24.43 max_ms=25.55
-mode=serial services=1 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=17.69 p90_ms=20.79 p99_ms=28.70 max_ms=31.21
-mode=batch services=1 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=16.95 p90_ms=46.85 p99_ms=59.98 max_ms=168.37
+round=1 mode=serial services=1 files=820 requests=800 p50_ms=16.29 p90_ms=17.75 p99_ms=24.87 max_ms=25.31
+round=1 mode=batch services=1 files=820 requests=800 p50_ms=41.07 p90_ms=55.18 p99_ms=61.01 max_ms=63.66
+round=2 mode=batch services=1 files=820 requests=800 p50_ms=17.59 p90_ms=20.00 p99_ms=28.82 max_ms=82.99
+round=2 mode=serial services=1 files=820 requests=800 p50_ms=18.44 p90_ms=20.59 p99_ms=29.62 max_ms=102.10
+round=3 mode=serial services=1 files=820 requests=800 p50_ms=16.31 p90_ms=18.78 p99_ms=25.96 max_ms=26.40
+round=3 mode=batch services=1 files=820 requests=800 p50_ms=17.09 p90_ms=19.36 p99_ms=27.30 max_ms=28.02
+mode=serial services=1 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=16.53 p90_ms=19.60 p99_ms=26.40 max_ms=102.10
+mode=batch services=1 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=17.75 p90_ms=47.52 p99_ms=59.61 max_ms=82.99
 
-round=1 mode=serial services=12 files=9840 requests=800 p50_ms=217.03 p90_ms=249.60 p99_ms=653.69 max_ms=669.90
-round=1 mode=batch services=12 files=9840 requests=800 p50_ms=20.17 p90_ms=28.33 p99_ms=62.57 max_ms=184.99
-round=2 mode=batch services=12 files=9840 requests=800 p50_ms=22.33 p90_ms=27.34 p99_ms=32.60 max_ms=37.17
-round=2 mode=serial services=12 files=9840 requests=800 p50_ms=244.10 p90_ms=290.47 p99_ms=641.28 max_ms=695.48
-round=3 mode=serial services=12 files=9840 requests=800 p50_ms=214.32 p90_ms=301.83 p99_ms=691.74 max_ms=748.84
-round=3 mode=batch services=12 files=9840 requests=800 p50_ms=23.66 p90_ms=53.14 p99_ms=71.28 max_ms=80.42
-mode=serial services=12 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=224.52 p90_ms=288.31 p99_ms=664.03 max_ms=748.84
-mode=batch services=12 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=22.07 p90_ms=37.09 p99_ms=63.01 max_ms=184.99
+round=1 mode=serial services=12 files=9840 requests=800 p50_ms=208.63 p90_ms=251.52 p99_ms=637.13 max_ms=697.80
+round=1 mode=batch services=12 files=9840 requests=800 p50_ms=21.83 p90_ms=28.02 p99_ms=34.59 max_ms=149.18
+round=2 mode=batch services=12 files=9840 requests=800 p50_ms=20.61 p90_ms=25.81 p99_ms=31.52 max_ms=37.42
+round=2 mode=serial services=12 files=9840 requests=800 p50_ms=217.33 p90_ms=297.55 p99_ms=646.86 max_ms=678.29
+round=3 mode=serial services=12 files=9840 requests=800 p50_ms=219.34 p90_ms=267.65 p99_ms=604.19 max_ms=648.11
+round=3 mode=batch services=12 files=9840 requests=800 p50_ms=20.25 p90_ms=24.85 p99_ms=30.84 max_ms=31.88
+mode=serial services=12 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=215.10 p90_ms=266.33 p99_ms=636.57 max_ms=697.80
+mode=batch services=12 writers=4 events_per_group=100 rounds=3 warmup=5 requests=2400 p50_ms=20.81 p90_ms=26.20 p99_ms=32.55 max_ms=149.18
 
-1 service (identical code paths): batch p50 16.95 ms / serial p50 17.69 ms = 95.8% (valid between 67% and 150%)
+1 service (identical code paths): batch p50 17.75 ms / serial p50 16.53 ms = 107.4% (valid between 67% and 150%)
 VALID
-12 services: batch p50 22.07 ms / serial p50 224.52 ms = 9.8% (limit 50%)
+12 services: batch p50 20.81 ms / serial p50 215.10 ms = 9.7% (limit 50%)
 PASS
-12 services: batch p99 63.01 ms vs serial p99 664.03 ms (information: batch no worse than serial = yes)
+12 services: batch p99 32.55 ms vs serial p99 636.57 ms (information: batch no worse than serial = yes)
