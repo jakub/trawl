@@ -966,25 +966,16 @@ async fn wal_failure_counts_only_acknowledged_groups() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stage_failure_is_logged_in_the_request_span() {
-    use std::os::unix::fs::PermissionsExt as _;
-
     sinks();
     let server = common::setup().await;
     let (token, _) = mint(&server, "stage-sender").await;
     let mut state = server.state.clone();
     state.ingest.envs = Arc::from(vec!["prod".to_owned(), "locked".to_owned()]);
     let wal = state.ingest.wal_writer.clone().expect("ingest is enabled");
-    for env in ["prod", "locked"] {
-        std::fs::remove_file(wal.write(env, "warm", b"{}\n").unwrap()).unwrap();
-    }
-    // Every staging file in `locked/` fails to be created.
-    let locked = wal.dir().join("locked");
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).unwrap();
-    if std::fs::write(locked.join("probe"), b"").is_ok() {
-        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
-        eprintln!("skipped: running as root, which mode 0o500 does not lock out");
-        return;
-    }
+    std::fs::remove_file(wal.write("prod", "warm", b"{}\n").unwrap()).unwrap();
+    // `locked` is a regular file, so every staging file below it fails to
+    // be created, whatever the uid.
+    std::fs::write(wal.dir().join("locked"), b"").unwrap();
     // Four stagers, each holding one group until all four have started: at
     // least one failed group is staged off the request's thread.
     wal.stage_barrier_for_test(4);
@@ -1012,7 +1003,6 @@ async fn a_stage_failure_is_logged_in_the_request_span() {
         .extensions_mut()
         .insert(std::net::SocketAddr::from(([127, 0, 0, 1], 40_303)));
     let response = app.oneshot(request).await.unwrap();
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let request_id = response.headers()["x-request-id"]
         .to_str()
@@ -1031,7 +1021,7 @@ async fn a_stage_failure_is_logged_in_the_request_span() {
             );
             assert_eq!(
                 field(line, "cause_kind").as_deref(),
-                Some("io_permission_denied"),
+                Some("io_other"),
                 "{line}"
             );
         })
