@@ -125,7 +125,7 @@ if [[ ! -d "$CARGO_TARGET_DIR/duckdb-runtime-cache" && -d "$ROOT_DIR/target/duck
 fi
 
 echo "cost: building the harness at ${SHA:0:12} (outside the timed run)…" >&2
-binary="$(cd "$CHECKOUT" && cargo test -p trawl-engine --test regex_cost --release --no-run \
+binary="$(cd "$CHECKOUT" && cargo test -p trawl-engine --features evidence-harness --test regex_cost --release --no-run \
   --message-format=json-render-diagnostics |
   jq -r 'select(.target.name == "regex_cost") | .executable | select(. != null)' |
   tail -1)"

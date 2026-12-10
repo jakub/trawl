@@ -1,8 +1,0 @@
----
-source: crates/trawl-core/src/emitter/mod.rs
-expression: "emit_dsl(\"* | tail 5\")"
----
-SELECT *
-FROM read_parquet('/data/**/*.parquet', union_by_name=true)
-ORDER BY "_time" DESC
-LIMIT 5

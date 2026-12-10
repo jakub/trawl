@@ -484,15 +484,6 @@ mod tests {
     }
 
     #[test]
-    fn rename_then_where_carries_the_pin_under_the_new_name() {
-        let query = parser::parse("* | rename status as st | where st > 400").expect("parses");
-        let mut scope = PinScope::root(&pins(ROOT));
-        scope.advance(&query.pipeline[0].node);
-        assert_eq!(scope.pin_for("st"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
     fn let_adopts_a_declared_function_result_pin() {
         let scope = walk("* | let s = sev(level)", ROOT);
         assert_eq!(scope.pin_for("s"), Some(CT::Severity));

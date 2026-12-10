@@ -6,7 +6,7 @@
 //! changes, with the one code point it maps to, sorted by code point.
 //!
 //! Generated from the bundled `DuckDB` by
-//! `cargo test -p trawl-core --test fold_table -- --ignored regenerate`.
+//! `cargo test -p trawl-core --test duckdb_parity -- --ignored fold_table::regenerate`.
 //! Do not edit.
 
 /// `(from, to)` for every scalar value `lower()` changes, sorted by `from`.
