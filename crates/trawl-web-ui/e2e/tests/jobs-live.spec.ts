@@ -60,7 +60,12 @@ test('net run polling keeps expanded preview and its current page', async ({ pag
   const preview = page.locator(SEL.netRunPreview);
   await preview.getByRole('button', { name: 'Next' }).click();
   await expect(preview.locator(SEL.resultsSummary)).toHaveText(`21–40 of ${SCHEDULE.pagedRunRows}`);
+  const polled = page.waitForResponse(
+    r => r.url().includes(`/api/v1/saved/${SCHEDULE.windowedNetId}/runs?`) && r.ok(),
+  );
   await page.clock.runFor(5_500);
+  await polled;
+  await page.waitForLoadState('networkidle');
   await expect(preview.locator(SEL.resultsSummary)).toHaveText(`21–40 of ${SCHEDULE.pagedRunRows}`);
 });
 
@@ -211,12 +216,13 @@ test('a local mutation supersedes an in-flight read without overlapping requests
     await route.fulfill({ json: { ...saved, query: '* | limit 19', name: 'current-read' } });
   });
   await page.goto(`/jobs/nets?net=${SCHEDULE.windowedNetId}&ntab=query`);
+  const drawer = page.locator(SEL.drawerPanel);
+  await expect(drawer.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   await expect.poll(() => reads).toBe(1);
   await page.clock.runFor(5_100);
   await expect.poll(() => Boolean(release)).toBe(true);
   await page.clock.runFor(5_100);
   expect(reads).toBe(2);
-  const drawer = page.locator(SEL.drawerPanel);
   await drawer.getByRole('button', { name: 'Edit', exact: true }).click();
   await drawer.getByRole('textbox', { name: 'Query', exact: true }).fill('* | limit 19');
   await drawer.getByRole('button', { name: 'Save', exact: true }).click();

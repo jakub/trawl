@@ -147,7 +147,10 @@ test('an expanded running result learns completion off-page and then stops downl
   await expect(page.getByText('Expanded run outside this page')).toBeVisible();
   await expect(page.locator(SEL.netRunPreview).locator(SEL.resultsSummary)).toHaveText('1–20 of 45');
   expect(details).toBe(2);
+  const beforeLists = lists;
   await page.clock.runFor(5_500);
+  await expect.poll(() => lists).toBeGreaterThan(beforeLists);
+  await page.waitForLoadState('networkidle');
   expect(details).toBe(2);
 });
 

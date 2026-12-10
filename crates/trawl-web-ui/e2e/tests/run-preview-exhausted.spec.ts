@@ -55,7 +55,12 @@ test('an exhausted stored-run read shows the sentence and waits for Check again'
   await expect(preview.locator(SEL.previewRow)).toHaveCount(0);
 
   expect(reads).toBe(1);
+  const listPolled = page.waitForResponse(
+    r => r.url().includes(`/api/v1/saved/${SCHEDULE.windowedNetId}/runs?`) && r.ok(),
+  );
   await page.clock.runFor(QUIET_MS);
+  await listPolled;
+  await page.waitForLoadState('networkidle');
   expect(reads).toBe(1);
   await expect(preview.locator(SEL.runExhausted)).toBeVisible();
 

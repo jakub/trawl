@@ -4100,131 +4100,28 @@ mod tests {
 
     #[test]
     fn health_status_truth_table() {
-        use EngineCheck::{Error, Ok, Slow};
-        use HealthStatus::{Degraded, Ok as HOk, Unavailable};
-
-        let cases = [
-            // (label, engine, auth, storage, data_path, ingest_ok, corpus_settled, expected)
-            ("all ok", Ok, true, true, true, true, true, HOk),
-            ("auth down", Ok, false, true, true, true, true, Degraded),
-            ("storage down", Ok, true, false, true, true, true, Degraded),
-            (
-                "data path down",
-                Ok,
-                true,
-                true,
-                false,
-                true,
-                true,
-                Degraded,
-            ),
-            (
-                "all noncritical down",
-                Ok,
-                false,
-                false,
-                false,
-                true,
-                true,
-                Degraded,
-            ),
-            (
-                "ingest refusing alone",
-                Ok,
-                true,
-                true,
-                true,
-                false,
-                true,
-                Degraded,
-            ),
-            (
-                "corpus unsettled alone",
-                Ok,
-                true,
-                true,
-                true,
-                true,
-                false,
-                Degraded,
-            ),
-            (
-                "duckdb slow all else ok",
-                Slow,
-                true,
-                true,
-                true,
-                true,
-                true,
-                Degraded,
-            ),
-            (
-                "duckdb slow with others down",
-                Slow,
-                false,
-                true,
-                true,
-                false,
-                false,
-                Degraded,
-            ),
-            (
-                "duckdb down alone",
-                Error,
-                true,
-                true,
-                true,
-                true,
-                true,
-                Unavailable,
-            ),
-            (
-                "duckdb down + auth down",
-                Error,
-                false,
-                true,
-                true,
-                true,
-                true,
-                Unavailable,
-            ),
-            (
-                "duckdb down + ingest refusing",
-                Error,
-                true,
-                true,
-                true,
-                false,
-                true,
-                Unavailable,
-            ),
-            (
-                "duckdb down + corpus unsettled",
-                Error,
-                true,
-                true,
-                true,
-                true,
-                false,
-                Unavailable,
-            ),
-            (
-                "all down",
-                Error,
-                false,
-                false,
-                false,
-                true,
-                true,
-                Unavailable,
-            ),
-        ];
-        for (label, engine, auth, storage, data, ingest, corpus, expected) in cases {
-            assert_eq!(
-                derive_health_status(engine, auth, storage, data, ingest, corpus),
-                expected,
-                "{label}"
-            );
+        for engine in [EngineCheck::Ok, EngineCheck::Slow, EngineCheck::Error] {
+            for mask in 0u8..32 {
+                let (auth, storage, data, ingest, corpus) = (
+                    mask & 1 != 0,
+                    mask & 2 != 0,
+                    mask & 4 != 0,
+                    mask & 8 != 0,
+                    mask & 16 != 0,
+                );
+                let expected = match engine {
+                    EngineCheck::Error => HealthStatus::Unavailable,
+                    EngineCheck::Ok if auth && storage && data && ingest && corpus => {
+                        HealthStatus::Ok
+                    }
+                    EngineCheck::Slow | EngineCheck::Ok => HealthStatus::Degraded,
+                };
+                assert_eq!(
+                    derive_health_status(engine, auth, storage, data, ingest, corpus),
+                    expected,
+                    "{engine:?} auth={auth} storage={storage} data={data} ingest={ingest} corpus={corpus}"
+                );
+            }
         }
     }
 
