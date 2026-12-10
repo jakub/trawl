@@ -310,162 +310,149 @@ mod tests {
         }
     }
 
-    #[test]
-    fn classify_scope3_denies_even_a_capable_monitor() {
-        assert_eq!(
-            classify(inputs(Some(3), Some(monitor(true)))),
-            ReadinessClass::Denied
-        );
-    }
-
-    #[test]
-    fn classify_scope3_denies_before_the_monitor_is_consulted() {
-        assert_eq!(classify(inputs(Some(3), None)), ReadinessClass::Denied);
-    }
-
-    #[test]
-    fn classify_unreadable_scope_is_indeterminate() {
-        assert_eq!(
-            classify(inputs(None, Some(monitor(true)))),
-            ReadinessClass::Indeterminate
-        );
-    }
-
-    #[test]
-    fn classify_scope_outside_the_table_is_indeterminate() {
-        assert_eq!(
-            classify(inputs(Some(4), Some(monitor(true)))),
-            ReadinessClass::Indeterminate
-        );
-    }
-
-    #[test]
-    fn classify_unreadable_monitor_is_indeterminate_at_every_live_scope() {
-        for scope in [0, 1, 2] {
-            assert_eq!(
-                classify(inputs(Some(scope), None)),
-                ReadinessClass::Indeterminate,
-                "scope {scope}"
-            );
+    fn fallback(
+        scope: u8,
+        ptracer: Option<Result<(), i32>>,
+        dumpable: Option<bool>,
+        credentials_match: Option<bool>,
+    ) -> ProbeInputs {
+        ProbeInputs {
+            ptracer,
+            dumpable,
+            credentials_match,
+            ..inputs(Some(scope), Some(monitor(false)))
         }
     }
 
     #[test]
-    fn classify_scope2_capable_monitor_is_ready() {
-        assert_eq!(
-            classify(inputs(Some(2), Some(monitor(true)))),
-            ReadinessClass::Ready
-        );
-    }
+    fn classify_scope_and_capability_cases() {
+        use ReadinessClass::{Denied, Indeterminate, Ready};
 
-    #[test]
-    fn classify_scope2_without_the_capability_is_denied() {
-        assert_eq!(
-            classify(inputs(Some(2), Some(monitor(false)))),
-            ReadinessClass::Denied
-        );
-    }
-
-    #[test]
-    fn classify_scope1_capable_monitor_is_ready() {
-        assert_eq!(
-            classify(inputs(Some(1), Some(monitor(true)))),
-            ReadinessClass::Ready
-        );
-    }
-
-    #[test]
-    fn classify_scope0_capable_monitor_is_ready() {
-        assert_eq!(
-            classify(inputs(Some(0), Some(monitor(true)))),
-            ReadinessClass::Ready
-        );
-    }
-
-    #[test]
-    fn classify_scope1_fallback_is_ready_when_ptracer_creds_and_dumpable_hold() {
-        assert_eq!(
-            classify(inputs(Some(1), Some(monitor(false)))),
-            ReadinessClass::Ready
-        );
-    }
-
-    #[test]
-    fn classify_scope1_fallback_needs_the_ptracer_call() {
-        for ptracer in [None, Some(Err(libc_esrch()))] {
-            let probe = ProbeInputs {
-                ptracer,
-                ..inputs(Some(1), Some(monitor(false)))
-            };
-            assert_eq!(classify(probe), ReadinessClass::Denied, "{ptracer:?}");
+        for (label, probe, expected) in [
+            (
+                "scope3 capable",
+                inputs(Some(3), Some(monitor(true))),
+                Denied,
+            ),
+            ("scope3 no monitor", inputs(Some(3), None), Denied),
+            (
+                "unreadable scope",
+                inputs(None, Some(monitor(true))),
+                Indeterminate,
+            ),
+            (
+                "out-of-range scope",
+                inputs(Some(4), Some(monitor(true))),
+                Indeterminate,
+            ),
+            ("scope0 no monitor", inputs(Some(0), None), Indeterminate),
+            ("scope1 no monitor", inputs(Some(1), None), Indeterminate),
+            ("scope2 no monitor", inputs(Some(2), None), Indeterminate),
+            (
+                "scope2 capable",
+                inputs(Some(2), Some(monitor(true))),
+                Ready,
+            ),
+            (
+                "scope2 incapable",
+                inputs(Some(2), Some(monitor(false))),
+                Denied,
+            ),
+            (
+                "scope1 capable",
+                inputs(Some(1), Some(monitor(true))),
+                Ready,
+            ),
+            (
+                "scope0 capable",
+                inputs(Some(0), Some(monitor(true))),
+                Ready,
+            ),
+        ] {
+            assert_eq!(classify(probe), expected, "{label}");
         }
     }
 
     #[test]
-    fn classify_scope1_fallback_denied_on_mismatched_credentials() {
-        let probe = ProbeInputs {
-            credentials_match: Some(false),
-            ..inputs(Some(1), Some(monitor(false)))
-        };
-        assert_eq!(classify(probe), ReadinessClass::Denied);
-    }
+    fn classify_fallback_cases() {
+        use ReadinessClass::{Denied, Indeterminate, Ready};
 
-    #[test]
-    fn classify_scope1_fallback_denied_when_not_dumpable() {
-        let probe = ProbeInputs {
-            dumpable: Some(false),
-            ..inputs(Some(1), Some(monitor(false)))
-        };
-        assert_eq!(classify(probe), ReadinessClass::Denied);
-    }
-
-    #[test]
-    fn classify_fallback_is_indeterminate_when_dumpable_or_credentials_are_unknown() {
-        for scope in [0, 1] {
-            let no_dumpable = ProbeInputs {
-                dumpable: None,
-                ..inputs(Some(scope), Some(monitor(false)))
-            };
-            assert_eq!(
-                classify(no_dumpable),
-                ReadinessClass::Indeterminate,
-                "scope {scope} dumpable"
-            );
-            let no_creds = ProbeInputs {
-                credentials_match: None,
-                ..inputs(Some(scope), Some(monitor(false)))
-            };
-            assert_eq!(
-                classify(no_creds),
-                ReadinessClass::Indeterminate,
-                "scope {scope} credentials"
-            );
+        let ok = Some(Ok(()));
+        let esrch = Some(Err(libc_esrch()));
+        for (label, probe, expected) in [
+            (
+                "scope1 fallback ok",
+                fallback(1, ok, Some(true), Some(true)),
+                Ready,
+            ),
+            (
+                "scope1 fallback no ptracer",
+                fallback(1, None, Some(true), Some(true)),
+                Denied,
+            ),
+            (
+                "scope1 fallback esrch",
+                fallback(1, esrch, Some(true), Some(true)),
+                Denied,
+            ),
+            (
+                "scope1 fallback bad creds",
+                fallback(1, ok, Some(true), Some(false)),
+                Denied,
+            ),
+            (
+                "scope1 fallback not dumpable",
+                fallback(1, ok, Some(false), Some(true)),
+                Denied,
+            ),
+            (
+                "scope0 fallback no ptracer",
+                fallback(0, None, Some(true), Some(true)),
+                Ready,
+            ),
+            (
+                "scope0 fallback esrch",
+                fallback(0, esrch, Some(true), Some(true)),
+                Ready,
+            ),
+            (
+                "scope0 fallback ok",
+                fallback(0, ok, Some(true), Some(true)),
+                Ready,
+            ),
+            (
+                "scope0 fallback bad creds",
+                fallback(0, ok, Some(true), Some(false)),
+                Denied,
+            ),
+            (
+                "scope0 fallback not dumpable",
+                fallback(0, ok, Some(false), Some(true)),
+                Denied,
+            ),
+            (
+                "scope0 unknown dumpable",
+                fallback(0, ok, None, Some(true)),
+                Indeterminate,
+            ),
+            (
+                "scope0 unknown creds",
+                fallback(0, ok, Some(true), None),
+                Indeterminate,
+            ),
+            (
+                "scope1 unknown dumpable",
+                fallback(1, ok, None, Some(true)),
+                Indeterminate,
+            ),
+            (
+                "scope1 unknown creds",
+                fallback(1, ok, Some(true), None),
+                Indeterminate,
+            ),
+        ] {
+            assert_eq!(classify(probe), expected, "{label}");
         }
-    }
-
-    #[test]
-    fn classify_scope0_fallback_ignores_the_ptracer_call() {
-        for ptracer in [None, Some(Err(libc_esrch())), Some(Ok(()))] {
-            let probe = ProbeInputs {
-                ptracer,
-                ..inputs(Some(0), Some(monitor(false)))
-            };
-            assert_eq!(classify(probe), ReadinessClass::Ready, "{ptracer:?}");
-        }
-    }
-
-    #[test]
-    fn classify_scope0_fallback_denied_on_credentials_or_dumpable() {
-        let bad_creds = ProbeInputs {
-            credentials_match: Some(false),
-            ..inputs(Some(0), Some(monitor(false)))
-        };
-        assert_eq!(classify(bad_creds), ReadinessClass::Denied);
-        let not_dumpable = ProbeInputs {
-            dumpable: Some(false),
-            ..inputs(Some(0), Some(monitor(false)))
-        };
-        assert_eq!(classify(not_dumpable), ReadinessClass::Denied);
     }
 
     fn libc_esrch() -> i32 {

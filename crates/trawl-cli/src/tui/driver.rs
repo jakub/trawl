@@ -583,161 +583,54 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_simple_char() {
-        let ev = parse_key_string("a").unwrap();
-        assert_eq!(ev.code, KeyCode::Char('a'));
-        assert_eq!(ev.modifiers, KeyModifiers::NONE);
-    }
+    fn parse_key_string_cases() {
+        let valid = [
+            ("a", KeyCode::Char('a'), KeyModifiers::NONE),
+            ("A", KeyCode::Char('A'), KeyModifiers::NONE),
+            ("ctrl+c", KeyCode::Char('c'), KeyModifiers::CONTROL),
+            ("ctrl+enter", KeyCode::Enter, KeyModifiers::CONTROL),
+            ("CTRL+ENTER", KeyCode::Enter, KeyModifiers::CONTROL),
+            ("alt+1", KeyCode::Char('1'), KeyModifiers::ALT),
+            ("meta+x", KeyCode::Char('x'), KeyModifiers::ALT),
+            ("option+x", KeyCode::Char('x'), KeyModifiers::ALT),
+            ("shift+tab", KeyCode::Tab, KeyModifiers::SHIFT),
+            (
+                "ctrl+shift+a",
+                KeyCode::Char('a'),
+                KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+            ),
+            ("F5", KeyCode::F(5), KeyModifiers::NONE),
+            ("enter", KeyCode::Enter, KeyModifiers::NONE),
+            ("esc", KeyCode::Esc, KeyModifiers::NONE),
+            ("escape", KeyCode::Esc, KeyModifiers::NONE),
+            ("space", KeyCode::Char(' '), KeyModifiers::NONE),
+            ("up", KeyCode::Up, KeyModifiers::NONE),
+            ("down", KeyCode::Down, KeyModifiers::NONE),
+            ("left", KeyCode::Left, KeyModifiers::NONE),
+            ("right", KeyCode::Right, KeyModifiers::NONE),
+            ("backspace", KeyCode::Backspace, KeyModifiers::NONE),
+            ("bs", KeyCode::Backspace, KeyModifiers::NONE),
+            ("delete", KeyCode::Delete, KeyModifiers::NONE),
+            ("del", KeyCode::Delete, KeyModifiers::NONE),
+            ("pageup", KeyCode::PageUp, KeyModifiers::NONE),
+            ("pagedown", KeyCode::PageDown, KeyModifiers::NONE),
+            ("home", KeyCode::Home, KeyModifiers::NONE),
+            ("end", KeyCode::End, KeyModifiers::NONE),
+            ("backtab", KeyCode::BackTab, KeyModifiers::NONE),
+        ];
+        for (input, code, modifiers) in valid {
+            let ev = parse_key_string(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+            assert_eq!(ev.code, code, "{input}");
+            assert_eq!(ev.modifiers, modifiers, "{input}");
+        }
 
-    #[test]
-    fn parse_uppercase_char() {
-        let ev = parse_key_string("A").unwrap();
-        assert_eq!(ev.code, KeyCode::Char('A'));
-        assert_eq!(ev.modifiers, KeyModifiers::NONE);
-    }
-
-    #[test]
-    fn parse_ctrl_modifier() {
-        let ev = parse_key_string("ctrl+c").unwrap();
-        assert_eq!(ev.code, KeyCode::Char('c'));
-        assert_eq!(ev.modifiers, KeyModifiers::CONTROL);
-    }
-
-    #[test]
-    fn parse_ctrl_enter() {
-        let ev = parse_key_string("ctrl+enter").unwrap();
-        assert_eq!(ev.code, KeyCode::Enter);
-        assert_eq!(ev.modifiers, KeyModifiers::CONTROL);
-    }
-
-    #[test]
-    fn parse_alt_modifier() {
-        let ev = parse_key_string("alt+1").unwrap();
-        assert_eq!(ev.code, KeyCode::Char('1'));
-        assert_eq!(ev.modifiers, KeyModifiers::ALT);
-    }
-
-    #[test]
-    fn parse_shift_tab() {
-        let ev = parse_key_string("shift+tab").unwrap();
-        assert_eq!(ev.code, KeyCode::Tab);
-        assert_eq!(ev.modifiers, KeyModifiers::SHIFT);
-    }
-
-    #[test]
-    fn parse_f5() {
-        let ev = parse_key_string("F5").unwrap();
-        assert_eq!(ev.code, KeyCode::F(5));
-        assert_eq!(ev.modifiers, KeyModifiers::NONE);
-    }
-
-    #[test]
-    fn parse_function_keys() {
         for n in 1..=12 {
             let ev = parse_key_string(&format!("f{n}")).unwrap();
             assert_eq!(ev.code, KeyCode::F(n));
         }
-    }
 
-    #[test]
-    fn parse_enter() {
-        let ev = parse_key_string("enter").unwrap();
-        assert_eq!(ev.code, KeyCode::Enter);
-    }
-
-    #[test]
-    fn parse_escape() {
-        let ev = parse_key_string("esc").unwrap();
-        assert_eq!(ev.code, KeyCode::Esc);
-        let ev2 = parse_key_string("escape").unwrap();
-        assert_eq!(ev2.code, KeyCode::Esc);
-    }
-
-    #[test]
-    fn parse_space() {
-        let ev = parse_key_string("space").unwrap();
-        assert_eq!(ev.code, KeyCode::Char(' '));
-    }
-
-    #[test]
-    fn parse_arrow_keys() {
-        assert_eq!(parse_key_string("up").unwrap().code, KeyCode::Up);
-        assert_eq!(parse_key_string("down").unwrap().code, KeyCode::Down);
-        assert_eq!(parse_key_string("left").unwrap().code, KeyCode::Left);
-        assert_eq!(parse_key_string("right").unwrap().code, KeyCode::Right);
-    }
-
-    #[test]
-    fn parse_backspace_delete() {
-        assert_eq!(
-            parse_key_string("backspace").unwrap().code,
-            KeyCode::Backspace
-        );
-        assert_eq!(parse_key_string("bs").unwrap().code, KeyCode::Backspace);
-        assert_eq!(parse_key_string("delete").unwrap().code, KeyCode::Delete);
-        assert_eq!(parse_key_string("del").unwrap().code, KeyCode::Delete);
-    }
-
-    #[test]
-    fn parse_page_keys() {
-        assert_eq!(parse_key_string("pageup").unwrap().code, KeyCode::PageUp);
-        assert_eq!(
-            parse_key_string("pagedown").unwrap().code,
-            KeyCode::PageDown
-        );
-    }
-
-    #[test]
-    fn parse_home_end() {
-        assert_eq!(parse_key_string("home").unwrap().code, KeyCode::Home);
-        assert_eq!(parse_key_string("end").unwrap().code, KeyCode::End);
-    }
-
-    #[test]
-    fn parse_case_insensitive() {
-        let ev = parse_key_string("CTRL+ENTER").unwrap();
-        assert_eq!(ev.code, KeyCode::Enter);
-        assert_eq!(ev.modifiers, KeyModifiers::CONTROL);
-    }
-
-    #[test]
-    fn parse_multiple_modifiers() {
-        let ev = parse_key_string("ctrl+shift+a").unwrap();
-        assert_eq!(ev.code, KeyCode::Char('a'));
-        assert!(ev.modifiers.contains(KeyModifiers::CONTROL));
-        assert!(ev.modifiers.contains(KeyModifiers::SHIFT));
-    }
-
-    #[test]
-    fn parse_meta_alias() {
-        let ev = parse_key_string("meta+x").unwrap();
-        assert_eq!(ev.modifiers, KeyModifiers::ALT);
-    }
-
-    #[test]
-    fn parse_option_alias() {
-        let ev = parse_key_string("option+x").unwrap();
-        assert_eq!(ev.modifiers, KeyModifiers::ALT);
-    }
-
-    #[test]
-    fn parse_empty_is_error() {
-        assert!(parse_key_string("").is_err());
-    }
-
-    #[test]
-    fn parse_unknown_key_is_error() {
-        assert!(parse_key_string("banana").is_err());
-    }
-
-    #[test]
-    fn parse_unknown_modifier_is_error() {
-        assert!(parse_key_string("super+a").is_err());
-    }
-
-    #[test]
-    fn parse_backtab() {
-        let ev = parse_key_string("backtab").unwrap();
-        assert_eq!(ev.code, KeyCode::BackTab);
+        for invalid in ["", "banana", "super+a"] {
+            assert!(parse_key_string(invalid).is_err(), "{invalid:?}");
+        }
     }
 }

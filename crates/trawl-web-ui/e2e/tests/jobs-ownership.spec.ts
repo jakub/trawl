@@ -91,15 +91,15 @@ for (const surface of ['global', 'drawer']) {
 }
 
 test('inactive Runs retains its preview but performs no reads, and terminal results stay cached', async ({ page, request }) => {
-  test.setTimeout(30000);
   await resetScenario(request, 'schedule');
+  await page.clock.install();
   let lists = 0, details = 0;
   await page.route(`**/api/v1/saved/${SCHEDULE.windowedNetId}/runs?*`, async route => { lists++; await route.continue(); });
   await page.route(`**/api/v1/saved/${SCHEDULE.windowedNetId}/runs/${SCHEDULE.pagedRunId}`, async route => { details++; await route.continue(); });
   await page.goto(`/jobs/nets?net=${SCHEDULE.windowedNetId}&ntab=query`);
   const drawer = page.locator(SEL.drawerPanel);
   await expect(drawer).toBeVisible();
-  await page.waitForTimeout(5200);
+  await page.clock.runFor(5_200);
   expect(lists).toBe(0);
   await drawer.getByRole('tab', { name: 'Runs', exact: true }).click();
   await expect(page.locator(SEL.netRunRow)).toHaveCount(3);
@@ -109,19 +109,20 @@ test('inactive Runs retains its preview but performs no reads, and terminal resu
   await expect(preview.locator(SEL.resultsSummary)).toHaveText('21–40 of 45');
   await drawer.getByRole('tab', { name: 'Query + Schedule', exact: true }).click();
   const before = lists;
-  await page.waitForTimeout(5200);
+  await page.clock.runFor(5_200);
   expect(lists).toBe(before);
   expect(details).toBe(1);
   await drawer.getByRole('tab', { name: 'Runs', exact: true }).click();
   await expect.poll(() => lists).toBe(before + 1);
   await expect(preview.locator(SEL.resultsSummary)).toHaveText('21–40 of 45');
-  await page.waitForTimeout(5200);
-  expect(lists).toBeGreaterThan(before + 1);
+  await page.clock.runFor(5_200);
+  await expect.poll(() => lists).toBeGreaterThan(before + 1);
   expect(details).toBe(1);
 });
 
 test('an expanded running result learns completion off-page and then stops downloading', async ({ page, request }) => {
   await resetScenario(request, 'schedule');
+  await page.clock.install();
   let lists = 0, details = 0;
   await page.route(`**/api/v1/saved/${SCHEDULE.windowedNetId}/runs?*`, async route => {
     const response = await route.fetch();
@@ -142,10 +143,14 @@ test('an expanded running result learns completion off-page and then stops downl
   await expect(page.locator(SEL.netRunRow)).toHaveCount(3);
   await page.locator(SEL.netRunRow).first().locator(SEL.rowStretch).click();
   await expect(page.getByText('No result data (error or still running)', { exact: true })).toBeVisible();
-  await expect(page.getByText('Expanded run outside this page')).toBeVisible({ timeout: 8000 });
+  await page.clock.runFor(5_500);
+  await expect(page.getByText('Expanded run outside this page')).toBeVisible();
   await expect(page.locator(SEL.netRunPreview).locator(SEL.resultsSummary)).toHaveText('1–20 of 45');
   expect(details).toBe(2);
-  await page.waitForTimeout(5500);
+  const beforeLists = lists;
+  await page.clock.runFor(5_500);
+  await expect.poll(() => lists).toBeGreaterThan(beforeLists);
+  await page.waitForLoadState('networkidle');
   expect(details).toBe(2);
 });
 

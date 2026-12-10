@@ -1254,24 +1254,41 @@ impl SimpleEditor {
     }
 
     pub fn insert_text(&mut self, text: &str) {
-        self.maybe_snapshot(EditKind::Paste);
-        self.delete_selection();
-        for ch in text.chars() {
-            if ch == '\n' {
-                let (row, col) = self.cursor;
-                let byte_idx = Self::char_to_byte(&self.lines[row], col);
-                let current_line = self.lines[row].clone();
-                let (before, after) = current_line.split_at(byte_idx);
-                before.clone_into(&mut self.lines[row]);
-                self.lines.insert(row + 1, after.to_owned());
-                self.cursor = (row + 1, 0);
-            } else if ch != '\r' {
-                let (row, col) = self.cursor;
-                let byte_idx = Self::char_to_byte(&self.lines[row], col);
-                self.lines[row].insert(byte_idx, ch);
-                self.cursor.1 += 1;
+        fn strip_cr(s: &str) -> std::borrow::Cow<'_, str> {
+            if s.contains('\r') {
+                std::borrow::Cow::Owned(s.replace('\r', ""))
+            } else {
+                std::borrow::Cow::Borrowed(s)
             }
         }
+        self.maybe_snapshot(EditKind::Paste);
+        self.delete_selection();
+        if text.is_empty() {
+            return;
+        }
+        let (row, col) = self.cursor;
+        let byte_idx = Self::char_to_byte(&self.lines[row], col);
+        let mut parts = text.split('\n');
+        let first = strip_cr(parts.next().unwrap_or_default());
+        let Some(second) = parts.next() else {
+            self.lines[row].insert_str(byte_idx, &first);
+            self.cursor.1 += first.chars().count();
+            return;
+        };
+        let tail = self.lines[row].split_off(byte_idx);
+        self.lines[row].push_str(&first);
+        let mut added = vec![strip_cr(second).into_owned()];
+        for seg in parts {
+            added.push(strip_cr(seg).into_owned());
+        }
+        let last_col = added.last().map_or(0, |s| s.chars().count());
+        if let Some(last) = added.last_mut() {
+            last.push_str(&tail);
+        }
+        let insert_at = row + 1;
+        let new_row = row + added.len();
+        self.lines.splice(insert_at..insert_at, added);
+        self.cursor = (new_row, last_col);
     }
 
     /// Accept a ghost-text completion: replace `replace_len` chars before

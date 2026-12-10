@@ -24,8 +24,8 @@ const receiptOf = (page: Page, detail: Locator) => (name: string) =>
 const readUrl = (netId: number, runId: number) => `**/api/v1/saved/${netId}/runs/${runId}`;
 
 test('an exhausted stored-run read shows the sentence and waits for Check again', async ({ page, request }) => {
-  test.setTimeout(40_000);
   await resetScenario(request, 'schedule');
+  await page.clock.install();
 
   let refuse = true;
   let reads = 0;
@@ -55,7 +55,12 @@ test('an exhausted stored-run read shows the sentence and waits for Check again'
   await expect(preview.locator(SEL.previewRow)).toHaveCount(0);
 
   expect(reads).toBe(1);
-  await page.waitForTimeout(QUIET_MS);
+  const listPolled = page.waitForResponse(
+    r => r.url().includes(`/api/v1/saved/${SCHEDULE.windowedNetId}/runs?`) && r.ok(),
+  );
+  await page.clock.runFor(QUIET_MS);
+  await listPolled;
+  await page.waitForLoadState('networkidle');
   expect(reads).toBe(1);
   await expect(preview.locator(SEL.runExhausted)).toBeVisible();
 

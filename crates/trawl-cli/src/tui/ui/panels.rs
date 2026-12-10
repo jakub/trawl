@@ -1087,48 +1087,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn relative_time_seconds() {
+    fn relative_time_formatting() {
         let now = chrono::Utc::now();
-        let recent = now - chrono::Duration::seconds(30);
-        let result = format_relative_time(&recent.to_rfc3339());
-        assert_eq!(result.len(), 4);
-        assert!(result.trim().ends_with('s'));
-    }
+        let recent = format_relative_time(&(now - chrono::Duration::seconds(30)).to_rfc3339());
+        assert_eq!(recent.len(), 4);
+        assert!(recent.trim().ends_with('s'));
 
-    #[test]
-    fn relative_time_minutes() {
-        let now = chrono::Utc::now();
-        let past = now - chrono::Duration::minutes(45);
-        let result = format_relative_time(&past.to_rfc3339());
-        assert_eq!(result, " 45m");
-    }
-
-    #[test]
-    fn relative_time_hours() {
-        let now = chrono::Utc::now();
-        let past = now - chrono::Duration::hours(4);
-        let result = format_relative_time(&past.to_rfc3339());
-        assert_eq!(result, "  4h");
-    }
-
-    #[test]
-    fn relative_time_days() {
-        let now = chrono::Utc::now();
-        let past = now - chrono::Duration::days(3);
-        let result = format_relative_time(&past.to_rfc3339());
-        assert_eq!(result, "  3d");
-    }
-
-    #[test]
-    fn relative_time_weeks() {
-        let now = chrono::Utc::now();
-        let past = now - chrono::Duration::weeks(2);
-        let result = format_relative_time(&past.to_rfc3339());
-        assert_eq!(result, "  2w");
-    }
-
-    #[test]
-    fn relative_time_invalid_fallback() {
+        for (delta, expected) in [
+            (chrono::Duration::minutes(5), "  5m"),
+            (chrono::Duration::minutes(45), " 45m"),
+            (chrono::Duration::hours(4), "  4h"),
+            (chrono::Duration::days(3), "  3d"),
+            (chrono::Duration::weeks(2), "  2w"),
+        ] {
+            assert_eq!(
+                format_relative_time(&(now - delta).to_rfc3339()),
+                expected,
+                "{delta}"
+            );
+        }
         assert_eq!(format_relative_time("garbage"), "????");
     }
 
@@ -1137,95 +1114,94 @@ mod tests {
     }
 
     #[test]
-    fn run_window_same_day_drops_the_end_date() {
-        assert_eq!(
-            format_run_window("2026-03-14T02:00:00Z", "2026-03-14T03:00:00Z", zone("UTC")),
-            "[2026-03-14 02:00:00 +00:00 .. 03:00:00 +00:00)"
-        );
-    }
-
-    #[test]
-    fn run_window_across_midnight_keeps_the_end_date() {
-        assert_eq!(
-            format_run_window("2026-03-14T23:30:00Z", "2026-03-15T00:30:00Z", zone("UTC")),
-            "[2026-03-14 23:30:00 +00:00 .. 2026-03-15 00:30:00 +00:00)"
-        );
-    }
-
-    #[test]
-    fn run_window_crossing_midnight_in_the_display_zone_keeps_both_dates() {
-        assert_eq!(
-            format_run_window(
-                "2026-03-14T18:00:00Z",
-                "2026-03-14T19:00:00Z",
-                zone("+05:30")
-            ),
-            "[2026-03-14 23:30:00 +05:30 .. 2026-03-15 00:30:00 +05:30)"
-        );
-    }
-
-    #[test]
-    fn run_window_on_one_displayed_day_drops_the_end_date() {
-        assert_eq!(
-            format_run_window(
+    fn run_window_and_instant_formatting() {
+        let cases = [
+            (
                 "2026-03-14T02:00:00Z",
                 "2026-03-14T03:00:00Z",
-                zone("+05:30")
+                "UTC",
+                "[2026-03-14 02:00:00 +00:00 .. 03:00:00 +00:00)",
             ),
-            "[2026-03-14 07:30:00 +05:30 .. 08:30:00 +05:30)"
-        );
-    }
-
-    #[test]
-    fn run_window_shows_an_offset_bound_in_the_display_zone() {
-        assert_eq!(
-            format_run_window(
+            (
+                "2026-03-14T23:30:00Z",
+                "2026-03-15T00:30:00Z",
+                "UTC",
+                "[2026-03-14 23:30:00 +00:00 .. 2026-03-15 00:30:00 +00:00)",
+            ),
+            (
+                "2026-03-14T18:00:00Z",
+                "2026-03-14T19:00:00Z",
+                "+05:30",
+                "[2026-03-14 23:30:00 +05:30 .. 2026-03-15 00:30:00 +05:30)",
+            ),
+            (
+                "2026-03-14T02:00:00Z",
+                "2026-03-14T03:00:00Z",
+                "+05:30",
+                "[2026-03-14 07:30:00 +05:30 .. 08:30:00 +05:30)",
+            ),
+            (
                 "2026-03-14T09:00:00+05:30",
                 "2026-03-14T10:00:00+05:30",
-                zone("UTC")
+                "UTC",
+                "[2026-03-14 03:30:00 +00:00 .. 04:30:00 +00:00)",
             ),
-            "[2026-03-14 03:30:00 +00:00 .. 04:30:00 +00:00)"
-        );
-    }
-
-    #[test]
-    fn schedule_bounds_preserve_subminute_precision() {
-        assert_eq!(
-            format_run_window(
+            (
                 "2026-03-14T02:00:17.123456Z",
                 "2026-03-14T03:00:17.123457Z",
-                zone("+05:30")
+                "+05:30",
+                "[2026-03-14 07:30:17.123456 +05:30 .. 08:30:17.123457 +05:30)",
             ),
-            "[2026-03-14 07:30:17.123456 +05:30 .. 08:30:17.123457 +05:30)"
-        );
-        assert_eq!(
-            format_instant("2026-03-14T04:00:17.123456+01:00", zone("+05:30")),
-            "2026-03-14 08:30:17.123456 +05:30"
-        );
-    }
+            (
+                "garbage",
+                "2026-03-14T03:00:00Z",
+                "UTC",
+                "[garbage .. 2026-03-14 03:00:00 +00:00)",
+            ),
+            (
+                "2026-03-14T02:00:00Z",
+                "",
+                "UTC",
+                "[2026-03-14 02:00:00 +00:00 .. )",
+            ),
+            (
+                "2026-03-14T02:00:00Z",
+                "2026-03-14 later",
+                "UTC",
+                "[2026-03-14 02:00:00 +00:00 .. 2026-03-14 later)",
+            ),
+            (
+                "2026-03-14\u{202E}T02",
+                "2026-03-14T03:00:00Z",
+                "UTC",
+                "[2026-03-14\u{FFFD}T02 .. 2026-03-14 03:00:00 +00:00)",
+            ),
+            (
+                "2026-03-14T02:00:00Z",
+                "\u{202E}soon",
+                "UTC",
+                "[2026-03-14 02:00:00 +00:00 .. \u{FFFD}soon)",
+            ),
+        ];
+        for (start, end, tz, expected) in cases {
+            assert_eq!(
+                format_run_window(start, end, zone(tz)),
+                expected,
+                "{start}..{end} ({tz})"
+            );
+        }
 
-    #[test]
-    fn run_window_passes_through_an_unparseable_bound() {
-        assert_eq!(
-            format_run_window("garbage", "2026-03-14T03:00:00Z", zone("UTC")),
-            "[garbage .. 2026-03-14 03:00:00 +00:00)"
-        );
-        assert_eq!(
-            format_run_window("2026-03-14T02:00:00Z", "", zone("UTC")),
-            "[2026-03-14 02:00:00 +00:00 .. )"
-        );
-        assert_eq!(
-            format_run_window("2026-03-14T02:00:00Z", "2026-03-14 later", zone("UTC")),
-            "[2026-03-14 02:00:00 +00:00 .. 2026-03-14 later)"
-        );
-        assert_eq!(
-            format_run_window("2026-03-14\u{202E}T02", "2026-03-14T03:00:00Z", zone("UTC")),
-            "[2026-03-14\u{FFFD}T02 .. 2026-03-14 03:00:00 +00:00)"
-        );
-        assert_eq!(
-            format_run_window("2026-03-14T02:00:00Z", "\u{202E}soon", zone("UTC")),
-            "[2026-03-14 02:00:00 +00:00 .. \u{FFFD}soon)"
-        );
+        for (raw, expected) in [
+            (
+                "2026-03-14T04:00:17.123456+01:00",
+                "2026-03-14 08:30:17.123456 +05:30",
+            ),
+            ("2026-03-14T04:00:00Z", "2026-03-14 09:30:00 +05:30"),
+            ("soon", "soon"),
+            ("\u{202E}soon", "\u{FFFD}soon"),
+        ] {
+            assert_eq!(format_instant(raw, zone("+05:30")), expected, "{raw}");
+        }
     }
 
     /// Set only in the child process, which reads the run window under the
@@ -1298,73 +1274,46 @@ mod tests {
     }
 
     #[test]
-    fn schedule_window_tiled_with_lag_and_watermark() {
-        let sched = schedule(
-            Some("since_last"),
-            Some(("5m", 300)),
-            Some("2026-03-14T03:00:00Z"),
-        );
-        assert_eq!(
-            format_schedule_window(&sched, zone("+05:30")).unwrap(),
-            "window since_last, lag 5m, covered through 2026-03-14 08:30:00 +05:30"
-        );
-    }
+    fn schedule_window_and_badge_formatting() {
+        let cases = [
+            (
+                schedule(
+                    Some("since_last"),
+                    Some(("5m", 300)),
+                    Some("2026-03-14T03:00:00Z"),
+                ),
+                "+05:30",
+                Some("window since_last, lag 5m, covered through 2026-03-14 08:30:00 +05:30"),
+            ),
+            (
+                schedule(Some("2h"), Some(("0s", 0)), None),
+                "UTC",
+                Some("window 2h"),
+            ),
+            (
+                schedule(Some("2h"), Some(("5m", 300)), None),
+                "UTC",
+                Some("window 2h, lag 5m"),
+            ),
+            (schedule(None, None, None), "UTC", None),
+        ];
+        for (sched, tz, expected) in cases {
+            assert_eq!(
+                format_schedule_window(&sched, zone(tz)).as_deref(),
+                expected
+            );
+        }
 
-    #[test]
-    fn schedule_window_omits_a_zero_lag() {
-        let sched = schedule(Some("2h"), Some(("0s", 0)), None);
-        assert_eq!(
-            format_schedule_window(&sched, zone("UTC")).unwrap(),
-            "window 2h"
-        );
-    }
-
-    #[test]
-    fn schedule_window_omits_an_absent_watermark() {
-        let sched = schedule(Some("2h"), Some(("5m", 300)), None);
-        assert_eq!(
-            format_schedule_window(&sched, zone("UTC")).unwrap(),
-            "window 2h, lag 5m"
-        );
-    }
-
-    #[test]
-    fn schedule_window_is_none_in_query_mode() {
-        assert!(format_schedule_window(&schedule(None, None, None), zone("UTC")).is_none());
-    }
-
-    #[test]
-    fn schedule_badge_names_the_window_mode() {
-        assert_eq!(format_schedule_badge(&schedule(None, None, None)), " [1h]");
-        assert_eq!(
-            format_schedule_badge(&schedule(Some("since_last"), None, None)),
-            " [1h since_last]"
-        );
-        assert_eq!(
-            format_schedule_badge(&schedule(Some("2h"), None, None)),
-            " [1h window 2h]"
-        );
-    }
-
-    #[test]
-    fn instant_passes_through_an_unparseable_value() {
-        assert_eq!(
-            format_instant("2026-03-14T04:00:00Z", zone("+05:30")),
-            "2026-03-14 09:30:00 +05:30"
-        );
-        assert_eq!(format_instant("soon", zone("+05:30")), "soon");
-        assert_eq!(
-            format_instant("\u{202E}soon", zone("+05:30")),
-            "\u{FFFD}soon"
-        );
-    }
-
-    #[test]
-    fn relative_time_right_justified() {
-        let now = chrono::Utc::now();
-        let past = now - chrono::Duration::minutes(5);
-        let result = format_relative_time(&past.to_rfc3339());
-        assert_eq!(result, "  5m");
+        for (window, expected) in [
+            (None, " [1h]"),
+            (Some("since_last"), " [1h since_last]"),
+            (Some("2h"), " [1h window 2h]"),
+        ] {
+            assert_eq!(
+                format_schedule_badge(&schedule(window, None, None)),
+                expected
+            );
+        }
     }
 }
 

@@ -170,126 +170,123 @@ mod tests {
     };
 
     #[test]
-    fn a_recovering_refusal_reads_recovering_not_error() {
-        assert_eq!(search_status(RECOVERING), StatusKind::Recovering);
-    }
-
-    #[test]
-    fn a_recovering_refusal_pending_its_retry_is_hauling() {
-        let inputs = StatusInputs {
-            snapshot_pending: true,
-            ..RECOVERING
+    fn search_status_truth_table() {
+        let mk = |unreadable,
+                  live,
+                  stream_failed,
+                  snapshot_failed,
+                  snapshot_recovering,
+                  snapshot_pending| {
+            StatusInputs {
+                unreadable,
+                live,
+                stream_failed,
+                snapshot_failed,
+                snapshot_recovering,
+                snapshot_pending,
+            }
         };
-        assert_eq!(search_status(inputs), StatusKind::Hauling);
-    }
-
-    #[test]
-    fn a_stale_recovering_refusal_does_not_reach_the_live_footer() {
-        let inputs = StatusInputs {
-            live: true,
-            ..RECOVERING
-        };
-        assert_eq!(search_status(inputs), StatusKind::Live);
-    }
-
-    #[test]
-    fn an_unreadable_link_is_connected_over_a_recovering_refusal() {
-        let inputs = StatusInputs {
-            unreadable: true,
-            ..RECOVERING
-        };
-        assert_eq!(search_status(inputs), StatusKind::Connected);
-    }
-
-    #[test]
-    fn an_idle_readable_snapshot_page_is_connected() {
-        assert_eq!(search_status(IDLE), StatusKind::Connected);
-    }
-
-    #[test]
-    fn an_unreadable_link_is_connected_even_with_a_failure_on_the_page() {
-        let inputs = StatusInputs {
-            unreadable: true,
-            live: true,
-            stream_failed: true,
-            snapshot_failed: true,
-            snapshot_recovering: false,
-            snapshot_pending: true,
-        };
-        assert_eq!(search_status(inputs), StatusKind::Connected);
-    }
-
-    #[test]
-    fn a_failed_stream_in_live_is_an_error() {
-        let inputs = StatusInputs {
-            live: true,
-            stream_failed: true,
-            ..IDLE
-        };
-        assert_eq!(search_status(inputs), StatusKind::Error);
-    }
-
-    #[test]
-    fn a_failed_snapshot_in_snapshot_mode_is_an_error() {
-        let inputs = StatusInputs {
-            snapshot_failed: true,
-            ..IDLE
-        };
-        assert_eq!(search_status(inputs), StatusKind::Error);
-    }
-
-    #[test]
-    fn a_failed_snapshot_still_pending_a_refetch_is_an_error_not_hauling() {
-        let inputs = StatusInputs {
-            snapshot_failed: true,
-            snapshot_pending: true,
-            ..IDLE
-        };
-        assert_eq!(search_status(inputs), StatusKind::Error);
-    }
-
-    #[test]
-    fn a_stale_snapshot_failure_does_not_reach_the_live_footer() {
-        let inputs = StatusInputs {
-            live: true,
-            snapshot_failed: true,
-            ..IDLE
-        };
-        assert_eq!(search_status(inputs), StatusKind::Live);
-    }
-
-    #[test]
-    fn a_stale_stream_failure_does_not_reach_the_snapshot_footer() {
-        let inputs = StatusInputs {
-            stream_failed: true,
-            ..IDLE
-        };
-        assert_eq!(search_status(inputs), StatusKind::Connected);
-    }
-
-    #[test]
-    fn a_pending_snapshot_request_is_hauling() {
-        let inputs = StatusInputs {
-            snapshot_pending: true,
-            ..IDLE
-        };
-        assert_eq!(search_status(inputs), StatusKind::Hauling);
-    }
-
-    #[test]
-    fn a_healthy_stream_is_live() {
-        let inputs = StatusInputs { live: true, ..IDLE };
-        assert_eq!(search_status(inputs), StatusKind::Live);
-    }
-
-    #[test]
-    fn a_pending_snapshot_underneath_live_does_not_read_hauling() {
-        let inputs = StatusInputs {
-            live: true,
-            snapshot_pending: true,
-            ..IDLE
-        };
-        assert_eq!(search_status(inputs), StatusKind::Live);
+        let cases = [
+            ("idle", IDLE, StatusKind::Connected),
+            ("recovering", RECOVERING, StatusKind::Recovering),
+            (
+                "recovering + pending retry",
+                StatusInputs {
+                    snapshot_pending: true,
+                    ..RECOVERING
+                },
+                StatusKind::Hauling,
+            ),
+            (
+                "stale recovering under live",
+                StatusInputs {
+                    live: true,
+                    ..RECOVERING
+                },
+                StatusKind::Live,
+            ),
+            (
+                "unreadable over recovering",
+                StatusInputs {
+                    unreadable: true,
+                    ..RECOVERING
+                },
+                StatusKind::Connected,
+            ),
+            (
+                "unreadable over all failures",
+                mk(true, true, true, true, false, true),
+                StatusKind::Connected,
+            ),
+            (
+                "failed stream in live",
+                StatusInputs {
+                    live: true,
+                    stream_failed: true,
+                    ..IDLE
+                },
+                StatusKind::Error,
+            ),
+            (
+                "failed snapshot",
+                StatusInputs {
+                    snapshot_failed: true,
+                    ..IDLE
+                },
+                StatusKind::Error,
+            ),
+            (
+                "failed snapshot still pending",
+                StatusInputs {
+                    snapshot_failed: true,
+                    snapshot_pending: true,
+                    ..IDLE
+                },
+                StatusKind::Error,
+            ),
+            (
+                "stale snapshot failure under live",
+                StatusInputs {
+                    live: true,
+                    snapshot_failed: true,
+                    ..IDLE
+                },
+                StatusKind::Live,
+            ),
+            (
+                "stale stream failure in snapshot",
+                StatusInputs {
+                    stream_failed: true,
+                    ..IDLE
+                },
+                StatusKind::Connected,
+            ),
+            (
+                "pending snapshot",
+                StatusInputs {
+                    snapshot_pending: true,
+                    ..IDLE
+                },
+                StatusKind::Hauling,
+            ),
+            (
+                "healthy stream",
+                StatusInputs { live: true, ..IDLE },
+                StatusKind::Live,
+            ),
+            (
+                "pending snapshot under live",
+                StatusInputs {
+                    live: true,
+                    snapshot_pending: true,
+                    ..IDLE
+                },
+                StatusKind::Live,
+            ),
+        ];
+        for (label, inputs, expected) in cases {
+            assert_eq!(search_status(inputs), expected, "{label}");
+        }
     }
 
     #[test]

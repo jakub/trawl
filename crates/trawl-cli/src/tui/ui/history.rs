@@ -92,61 +92,46 @@ mod tests {
     use super::*;
 
     #[test]
-    fn duration_ms_under_second() {
-        assert_eq!(format_duration_ms(0), "0ms");
-        assert_eq!(format_duration_ms(42), "42ms");
-        assert_eq!(format_duration_ms(999), "999ms");
+    fn duration_ms_formatting() {
+        for (ms, expected) in [
+            (0, "0ms"),
+            (42, "42ms"),
+            (999, "999ms"),
+            (1000, "1.0s"),
+            (1200, "1.2s"),
+            (59_999, "59.9s"),
+            (60_000, "1m 0s"),
+            (90_000, "1m 30s"),
+            (150_000, "2m 30s"),
+        ] {
+            assert_eq!(format_duration_ms(ms), expected, "{ms}");
+        }
     }
 
     #[test]
-    fn duration_ms_seconds() {
-        assert_eq!(format_duration_ms(1000), "1.0s");
-        assert_eq!(format_duration_ms(1200), "1.2s");
-        assert_eq!(format_duration_ms(59_999), "59.9s");
-    }
-
-    #[test]
-    fn duration_ms_minutes() {
-        assert_eq!(format_duration_ms(60_000), "1m 0s");
-        assert_eq!(format_duration_ms(90_000), "1m 30s");
-        assert_eq!(format_duration_ms(150_000), "2m 30s");
-    }
-
-    fn zone(text: &str) -> DisplayZone {
-        text.parse().unwrap()
-    }
-
-    #[test]
-    fn full_timestamp_valid() {
-        assert_eq!(
-            format_full_timestamp("2026-03-18T14:30:00Z", zone("UTC")),
-            "2026-03-18 14:30:00 +00:00"
-        );
-        assert_eq!(
-            format_full_timestamp("2026-03-18T14:30:00Z", zone("+05:30")),
-            "2026-03-18 20:00:00 +05:30"
-        );
-    }
-
-    #[test]
-    fn full_timestamp_with_fractional() {
-        let wire = "2026-03-18T14:30:00.123456Z";
-        assert_eq!(
-            format_full_timestamp(wire, zone("+05:30")),
-            "2026-03-18 20:00:00.123456 +05:30"
-        );
-        assert_eq!(
-            format_full_timestamp(wire, zone("UTC")),
-            "2026-03-18 14:30:00.123456 +00:00"
-        );
-    }
-
-    #[test]
-    fn full_timestamp_malformed_fallback() {
-        assert_eq!(format_full_timestamp("garbage", zone("+05:30")), "garbage");
-        assert_eq!(
-            format_full_timestamp("2026-03-18\u{202E}Z", zone("UTC")),
-            "2026-03-18\u{FFFD}Z"
-        );
+    fn full_timestamp_formatting() {
+        for (wire, tz, expected) in [
+            ("2026-03-18T14:30:00Z", "UTC", "2026-03-18 14:30:00 +00:00"),
+            (
+                "2026-03-18T14:30:00Z",
+                "+05:30",
+                "2026-03-18 20:00:00 +05:30",
+            ),
+            (
+                "2026-03-18T14:30:00.123456Z",
+                "+05:30",
+                "2026-03-18 20:00:00.123456 +05:30",
+            ),
+            (
+                "2026-03-18T14:30:00.123456Z",
+                "UTC",
+                "2026-03-18 14:30:00.123456 +00:00",
+            ),
+            ("garbage", "+05:30", "garbage"),
+            ("2026-03-18\u{202E}Z", "UTC", "2026-03-18\u{FFFD}Z"),
+        ] {
+            let zone: DisplayZone = tz.parse().unwrap();
+            assert_eq!(format_full_timestamp(wire, zone), expected, "{wire} ({tz})");
+        }
     }
 }

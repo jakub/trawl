@@ -220,29 +220,21 @@ mod tests {
     }
 
     #[test]
-    fn parse_perm_valid() {
+    fn parse_perm_cases() {
         let p = parse_perm("trawl:query").unwrap();
-        assert_eq!(p.app, "trawl");
-        assert_eq!(p.permission, "query");
-    }
+        assert_eq!((p.app.as_str(), p.permission.as_str()), ("trawl", "query"));
 
-    #[test]
-    fn parse_perm_missing_colon() {
-        assert!(parse_perm("trawlquery").is_err());
-    }
-
-    #[test]
-    fn parse_perm_empty_halves() {
-        assert!(parse_perm(":query").is_err());
-        assert!(parse_perm("trawl:").is_err());
-    }
-
-    #[test]
-    fn parse_perm_rejects_bad_charset() {
-        assert!(parse_perm("Trawl:query").is_err());
-        assert!(parse_perm("trawl:Query").is_err());
-        assert!(parse_perm("trawl:que ry").is_err());
-        assert!(parse_perm("trawl:sub:query").is_err());
+        for invalid in [
+            "trawlquery",
+            ":query",
+            "trawl:",
+            "Trawl:query",
+            "trawl:Query",
+            "trawl:que ry",
+            "trawl:sub:query",
+        ] {
+            assert!(parse_perm(invalid).is_err(), "should reject {invalid:?}");
+        }
     }
 
     #[test]

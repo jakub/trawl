@@ -4031,36 +4031,29 @@ mod tests {
     }
 
     #[test]
-    fn sanitize_csv_formula_prefixes_dangerous_chars() {
-        assert_eq!(
-            sanitize_csv_formula("=SUM(A1:A10)").as_ref(),
-            "'=SUM(A1:A10)"
-        );
-        assert_eq!(sanitize_csv_formula("+cmd").as_ref(), "'+cmd");
-        assert_eq!(sanitize_csv_formula("-cmd").as_ref(), "'-cmd");
-        assert_eq!(sanitize_csv_formula("@import").as_ref(), "'@import");
-        assert_eq!(sanitize_csv_formula("\tcmd").as_ref(), "'\tcmd");
-        assert_eq!(sanitize_csv_formula("|cmd").as_ref(), "'|cmd");
-    }
+    fn csv_formula_sanitization_and_value_to_string() {
+        for (raw, expected) in [
+            ("=SUM(A1:A10)", "'=SUM(A1:A10)"),
+            ("+cmd", "'+cmd"),
+            ("-cmd", "'-cmd"),
+            ("@import", "'@import"),
+            ("\tcmd", "'\tcmd"),
+            ("|cmd", "'|cmd"),
+            ("hello", "hello"),
+            ("200", "200"),
+            ("normal text", "normal text"),
+            ("", ""),
+        ] {
+            assert_eq!(sanitize_csv_formula(raw).as_ref(), expected, "{raw:?}");
+        }
 
-    #[test]
-    fn sanitize_csv_formula_passes_safe_strings() {
-        assert_eq!(sanitize_csv_formula("hello").as_ref(), "hello");
-        assert_eq!(sanitize_csv_formula("200").as_ref(), "200");
-        assert_eq!(sanitize_csv_formula("normal text").as_ref(), "normal text");
-        assert_eq!(sanitize_csv_formula("").as_ref(), "");
-    }
-
-    #[test]
-    fn value_to_string_sanitizes_strings() {
-        let val = Value::String("=DROP TABLE".to_owned());
-        assert_eq!(value_to_string(&val).as_ref(), "'=DROP TABLE");
-    }
-
-    #[test]
-    fn value_to_string_does_not_sanitize_numbers() {
-        assert_eq!(value_to_string(&Value::Integer(-42)).as_ref(), "-42");
-        assert_eq!(value_to_string(&Value::Float(-1.5)).as_ref(), "-1.5");
+        for (val, expected) in [
+            (Value::String("=DROP TABLE".to_owned()), "'=DROP TABLE"),
+            (Value::Integer(-42), "-42"),
+            (Value::Float(-1.5), "-1.5"),
+        ] {
+            assert_eq!(value_to_string(&val).as_ref(), expected, "{val:?}");
+        }
     }
 
     #[test]
@@ -4106,59 +4099,30 @@ mod tests {
     }
 
     #[test]
-    fn health_all_ok() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Ok, true, true, true, true, true),
-            HealthStatus::Ok
-        );
-    }
-
-    #[test]
-    fn health_auth_down_is_degraded() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Ok, false, true, true, true, true),
-            HealthStatus::Degraded
-        );
-    }
-
-    #[test]
-    fn health_storage_down_is_degraded() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Ok, true, false, true, true, true),
-            HealthStatus::Degraded
-        );
-    }
-
-    #[test]
-    fn health_data_path_down_is_degraded() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Ok, true, true, false, true, true),
-            HealthStatus::Degraded
-        );
-    }
-
-    #[test]
-    fn health_all_noncritical_down_is_degraded() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Ok, false, false, false, true, true),
-            HealthStatus::Degraded
-        );
-    }
-
-    #[test]
-    fn health_ingest_refusing_alone_is_degraded() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Ok, true, true, true, false, true),
-            HealthStatus::Degraded
-        );
-    }
-
-    #[test]
-    fn health_duckdb_down_while_ingest_refusing_is_unavailable() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Error, true, true, true, false, true),
-            HealthStatus::Unavailable
-        );
+    fn health_status_truth_table() {
+        for engine in [EngineCheck::Ok, EngineCheck::Slow, EngineCheck::Error] {
+            for mask in 0u8..32 {
+                let (auth, storage, data, ingest, corpus) = (
+                    mask & 1 != 0,
+                    mask & 2 != 0,
+                    mask & 4 != 0,
+                    mask & 8 != 0,
+                    mask & 16 != 0,
+                );
+                let expected = match engine {
+                    EngineCheck::Error => HealthStatus::Unavailable,
+                    EngineCheck::Ok if auth && storage && data && ingest && corpus => {
+                        HealthStatus::Ok
+                    }
+                    EngineCheck::Slow | EngineCheck::Ok => HealthStatus::Degraded,
+                };
+                assert_eq!(
+                    derive_health_status(engine, auth, storage, data, ingest, corpus),
+                    expected,
+                    "{engine:?} auth={auth} storage={storage} data={data} ingest={ingest} corpus={corpus}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -4219,22 +4183,6 @@ mod tests {
     }
 
     #[test]
-    fn health_corpus_unsettled_alone_is_degraded() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Ok, true, true, true, true, false),
-            HealthStatus::Degraded
-        );
-    }
-
-    #[test]
-    fn health_duckdb_down_while_corpus_unsettled_is_unavailable() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Error, true, true, true, true, false),
-            HealthStatus::Unavailable
-        );
-    }
-
-    #[test]
     fn corpus_check_reads_ok_restart_backlog_or_rollup_pending() {
         use crate::publication::PublicationGate;
 
@@ -4273,42 +4221,6 @@ mod tests {
 
         let _writer = gate.blocking_write();
         assert_eq!(corpus_check(&gate), "ok");
-    }
-
-    #[test]
-    fn health_duckdb_slow_is_degraded() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Slow, true, true, true, true, true),
-            HealthStatus::Degraded
-        );
-        assert_eq!(
-            derive_health_status(EngineCheck::Slow, false, true, true, false, false),
-            HealthStatus::Degraded
-        );
-    }
-
-    #[test]
-    fn health_duckdb_down_is_unavailable() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Error, true, true, true, true, true),
-            HealthStatus::Unavailable
-        );
-    }
-
-    #[test]
-    fn health_all_down_is_unavailable() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Error, false, false, false, true, true),
-            HealthStatus::Unavailable
-        );
-    }
-
-    #[test]
-    fn health_duckdb_and_noncritical_down_is_unavailable() {
-        assert_eq!(
-            derive_health_status(EngineCheck::Error, false, true, true, true, true),
-            HealthStatus::Unavailable
-        );
     }
 
     #[test]

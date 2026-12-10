@@ -2173,131 +2173,47 @@ mod tests {
             );
         }
 
-        /// `` `OR.a` `` printed bare re-lexes as the group separator `OR`
-        /// and a text search, and the filter disappears.
         #[test]
-        fn or_dot_a_keeps_its_filter() {
-            assert_faithful(r#"`OR.a`="""#);
-        }
-
-        #[test]
-        fn lowercase_or_dot_a_b_keeps_its_filter() {
-            assert_faithful("`or.a.b`=x");
-        }
-
-        /// A literal word claims the first dot segment in an expression:
-        /// bare, `true.a` is the literal `true` and then `.a`.
-        #[test]
-        fn true_dot_a_stays_a_field() {
-            assert_faithful("* | where `true.a` == 1");
-            assert_faithful("* | let x = `true.a`");
-        }
-
-        #[test]
-        fn false_dot_a_stays_a_field() {
-            assert_faithful("* | where `false.a` == 1");
-            assert_faithful("* | let x = `false.a`");
-        }
-
-        #[test]
-        fn null_dot_a_stays_a_field() {
-            assert_faithful("* | where `null.a` == 1");
-            assert_faithful("* | let x = `null.a`");
-        }
-
-        #[test]
-        fn not_dot_a_stays_a_field() {
-            assert_faithful("* | where `not.a` == 1");
-            assert_faithful("* | let x = `not.a`");
-        }
-
-        #[test]
-        fn not_keeps_a_backticked_at_name() {
-            assert_faithful("NOT `@x`=1");
-        }
-
-        #[test]
-        fn matches_a_string_holding_a_slash() {
-            assert_faithful(r#"* | where m matches "a/b""#);
-        }
-
-        /// `//` is not a regex literal: the body is empty.
-        #[test]
-        fn matches_the_empty_string() {
-            assert_faithful(r#"* | where m matches """#);
-        }
-
-        /// A `matches` string that is not regex syntax is a parse error in
-        /// either spelling (ADR-0063), so there is no query holding one
-        /// for the formatter to spell.
-        #[test]
-        fn matches_a_string_that_is_not_a_regex() {
-            for dsl in [r#"* | where m matches "[""#, "* | where m matches /[/"] {
-                assert!(crate::parser::parse(dsl).is_err(), "{dsl}");
+        fn regression_roundtrips() {
+            for dsl in [
+                r#"`OR.a`="""#,
+                "`or.a.b`=x",
+                "* | where `true.a` == 1",
+                "* | let x = `true.a`",
+                "* | where `false.a` == 1",
+                "* | let x = `false.a`",
+                "* | where `null.a` == 1",
+                "* | let x = `null.a`",
+                "* | where `not.a` == 1",
+                "* | let x = `not.a`",
+                "NOT `@x`=1",
+                r#"* | where m matches "a/b""#,
+                r#"* | where m matches """#,
+                "* | where (a == b) == c",
+                "* | where (a in (1)) == 1",
+                "* | where (a == b) in (1)",
+                "* | where (a + b) in (1)",
+                "* | where a + (b in (1))",
+                "* | where a == - -1",
+                "* | where a == - -1.5",
+                "* | where a == --1",
+                "last=1h NOT",
+                "(a OR msg=/x/ )",
+            ] {
+                assert_faithful(dsl);
             }
-        }
-
-        /// The grammar takes one comparison suffix per expression.
-        #[test]
-        fn a_comparison_under_a_comparison() {
-            assert_faithful("* | where (a == b) == c");
-        }
-
-        /// An `in` list is a comparison-level node, on either side of
-        /// another comparison.
-        #[test]
-        fn a_membership_test_beside_a_comparison() {
-            assert_faithful("* | where (a in (1)) == 1");
-            assert_faithful("* | where (a == b) in (1)");
-        }
-
-        /// `(a + b) in (1)` and `a + (b in (1))` emit different SQL, so
-        /// they must not format to the same text.
-        #[test]
-        fn a_membership_test_under_addition() {
-            assert_faithful("* | where (a + b) in (1)");
-            assert_faithful("* | where a + (b in (1))");
             assert_ne!(
                 formatted("* | where (a + b) in (1)"),
                 formatted("* | where a + (b in (1))")
             );
-        }
-
-        /// `- -1` is a minus over the literal `-1`; `--1` is two minuses
-        /// over `1`.
-        #[test]
-        fn a_minus_before_a_negative_literal() {
-            assert_faithful("* | where a == - -1");
-            assert_faithful("* | where a == - -1.5");
-            assert_faithful("* | where a == --1");
-        }
-
-        /// A search term `NOT` after a time clause: printed before the
-        /// clause, it negates the clause.
-        #[test]
-        fn a_trailing_not_after_a_time_clause() {
-            assert_faithful("last=1h NOT");
-        }
-
-        /// `*` and 8 000 `|head 1` stages, 56 001 bytes. Readable, each
-        /// stage gains a line break and a space, 72 001 bytes and past the
-        /// query limit, so the compact layout carries it.
-        #[test]
-        fn a_56_kb_head_chain() {
             assert_faithful(&format!("*{}", "|head 1".repeat(8000)));
-        }
-
-        /// A regex closes its group tight (ADR-0060).
-        #[test]
-        fn a_regex_before_a_closing_parenthesis() {
-            assert_faithful("(a OR msg=/x/ )");
-        }
-
-        /// A value that opens with `"` and never closes it has no faithful
-        /// spelling, so it does not parse.
-        #[test]
-        fn an_unclosed_quote_under_an_ordered_operator() {
-            assert!(parse(r#"host<"*"#).is_err());
+            for bad in [
+                r#"* | where m matches "[""#,
+                "* | where m matches /[/",
+                r#"host<"*"#,
+            ] {
+                assert!(crate::parser::parse(bad).is_err(), "{bad}");
+            }
         }
     }
 

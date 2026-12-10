@@ -585,34 +585,24 @@ mod tests {
     use trawl_api::{HISTOGRAM_BUCKETS, HistogramBucket};
 
     #[test]
-    fn tip_shift_leaves_a_tip_that_fits_centred() {
-        assert_eq!(tip_shift(500, 20, 100, 1000), 0);
-    }
-
-    #[test]
-    fn tip_shift_pushes_a_first_bar_tip_right_to_the_strip_edge() {
-        assert_eq!(tip_shift(40, 20, 300, 1000), 100);
-    }
-
-    #[test]
-    fn tip_shift_pulls_a_last_bar_tip_left_to_the_strip_edge() {
-        let shift = tip_shift(966, 20, 300, 1000);
-        assert_eq!(shift, -126);
-        assert_eq!(826 + shift + 300, 1000);
-    }
-
-    #[test]
-    fn tip_shift_aligns_a_tip_wider_than_the_strip_to_its_left_edge() {
+    fn tip_shift_cases() {
+        for (bar_left, bar_w, tip_w, strip_w, expected) in [
+            (500, 20, 100, 1000, 0),
+            (40, 20, 300, 1000, 100),
+            (966, 20, 300, 1000, -126),
+            (40, 20, 100, 1000, 0),
+            (940, 20, 100, 1000, 0),
+        ] {
+            assert_eq!(
+                tip_shift(bar_left, bar_w, tip_w, strip_w),
+                expected,
+                "({bar_left}, {bar_w}, {tip_w}, {strip_w})"
+            );
+        }
         for bar_left in [0, 190, 380] {
             let natural = bar_left + 10 - 250;
             assert_eq!(natural + tip_shift(bar_left, 20, 500, 400), 0, "{bar_left}");
         }
-    }
-
-    #[test]
-    fn tip_shift_touching_either_edge_is_inside() {
-        assert_eq!(tip_shift(40, 20, 100, 1000), 0);
-        assert_eq!(tip_shift(940, 20, 100, 1000), 0);
     }
 
     /// 2026-09-01T00:00:00Z, in microseconds.
@@ -1110,113 +1100,84 @@ mod tests {
     const HOUR: i64 = 3_600_000;
 
     #[test]
-    fn bucket_width_label_keeps_an_exact_width_unmarked() {
-        assert_eq!(bucket_width_label(0.5), "500ms");
-        assert_eq!(bucket_width_label(1.0), "1s");
-        assert_eq!(bucket_width_label(825.6 / 48.0), "17.2s");
-        assert_eq!(bucket_width_label(7200.0), "2h");
-    }
-
-    #[test]
-    fn bucket_width_label_marks_a_rounded_width() {
-        assert_eq!(bucket_width_label(1.0 / 48.0), "≈20.8ms");
-        assert_eq!(bucket_width_label(900.0 / 48.0), "≈18.8s");
-        assert_eq!(bucket_width_label(15.0 * 60.0 / 47.0), "≈19.1s");
-        assert_eq!(bucket_width_label(3.0 * 86_400.0 / 48.0), "1.5h");
-        assert_eq!(bucket_width_label(30.0 * 86_400.0 / 48.0), "15h");
-        assert_eq!(bucket_width_label(365.0 * 86_400.0 / 48.0), "≈7.6d");
-    }
-
-    #[test]
-    fn bucket_width_label_steps_up_when_rounding_reaches_the_next_unit() {
-        assert_eq!(bucket_width_label(59.97), "≈1min");
-        assert_eq!(bucket_width_label(0.999_96), "≈1s");
-        assert_eq!(bucket_width_label(23.99 * 3600.0), "≈1d");
-    }
-
-    #[test]
-    fn bucket_width_label_never_prints_zero() {
-        assert_eq!(bucket_width_label(0.000_01), "<0.1ms");
-        assert_eq!(bucket_width_label(0.0), "<0.1ms");
-        assert_eq!(bucket_width_label(0.000_1), "0.1ms");
-    }
-
-    #[test]
-    fn bucket_width_label_drops_decimals_from_100_up() {
-        assert_eq!(bucket_width_label(0.1234), "≈123ms");
-        assert_eq!(bucket_width_label(150.0 * 86_400.0), "150d");
-    }
-
-    #[test]
-    fn align_rejects_degenerate_input() {
-        assert!(align_buckets(&[], HOUR, 24).is_empty());
-        assert!(align_buckets(&[(0, 1)], HOUR, 0).is_empty());
-        assert!(align_buckets(&[(0, 1)], 0, 24).is_empty());
-        assert!(align_buckets(&[(0, 1)], -HOUR, 24).is_empty());
-    }
-
-    #[test]
-    fn align_always_returns_a_full_grid() {
-        let rows = [(100 * HOUR, 5), (103 * HOUR, 7)];
-        let out = align_buckets(&rows, HOUR, 24);
-        assert_eq!(out.len(), 24);
-        assert_eq!(out.iter().map(|s| s.count).sum::<u64>(), 12);
-        assert_eq!(out[23].start_ms, 103 * HOUR);
-        assert_eq!(out[23].count, 7);
-        assert_eq!(out[20].count, 5);
-        assert_eq!(out[21].count, 0);
-    }
-
-    #[test]
-    fn align_slots_are_contiguous_and_ascending() {
-        let out = align_buckets(&[(50 * HOUR, 1)], HOUR, 6);
-        assert_eq!(out.len(), 6);
-        for pair in out.windows(2) {
-            assert_eq!(pair[1].start_ms - pair[0].start_ms, HOUR);
+    fn bucket_width_label_cases() {
+        for (secs, expected) in [
+            (0.5, "500ms"),
+            (1.0, "1s"),
+            (825.6 / 48.0, "17.2s"),
+            (7200.0, "2h"),
+            (1.0 / 48.0, "≈20.8ms"),
+            (900.0 / 48.0, "≈18.8s"),
+            (15.0 * 60.0 / 47.0, "≈19.1s"),
+            (3.0 * 86_400.0 / 48.0, "1.5h"),
+            (30.0 * 86_400.0 / 48.0, "15h"),
+            (365.0 * 86_400.0 / 48.0, "≈7.6d"),
+            (59.97, "≈1min"),
+            (0.999_96, "≈1s"),
+            (23.99 * 3600.0, "≈1d"),
+            (0.000_01, "<0.1ms"),
+            (0.0, "<0.1ms"),
+            (0.000_1, "0.1ms"),
+            (0.1234, "≈123ms"),
+            (150.0 * 86_400.0, "150d"),
+        ] {
+            assert_eq!(bucket_width_label(secs), expected, "{secs}");
         }
     }
 
     #[test]
-    fn align_drops_rows_older_than_the_window() {
-        let rows = [(0, 99), (10 * HOUR, 3)];
-        let out = align_buckets(&rows, HOUR, 4);
-        assert_eq!(out.iter().map(|s| s.count).sum::<u64>(), 3);
-    }
+    fn align_buckets_cases() {
+        assert!(align_buckets(&[], HOUR, 24).is_empty());
+        assert!(align_buckets(&[(0, 1)], HOUR, 0).is_empty());
+        assert!(align_buckets(&[(0, 1)], 0, 24).is_empty());
+        assert!(align_buckets(&[(0, 1)], -HOUR, 24).is_empty());
 
-    #[test]
-    fn align_floors_unaligned_rows_and_sums_collisions() {
-        let rows = [(10 * HOUR + 60_000, 2), (10 * HOUR + 120_000, 3)];
-        let out = align_buckets(&rows, HOUR, 2);
-        assert_eq!(out[1].start_ms, 10 * HOUR);
-        assert_eq!(out[1].count, 5);
-    }
+        let grid = align_buckets(&[(100 * HOUR, 5), (103 * HOUR, 7)], HOUR, 24);
+        assert_eq!(grid.len(), 24);
+        assert_eq!(grid.iter().map(|s| s.count).sum::<u64>(), 12);
+        assert_eq!((grid[23].start_ms, grid[23].count), (103 * HOUR, 7));
+        assert_eq!((grid[20].count, grid[21].count), (5, 0));
+        for pair in grid.windows(2) {
+            assert_eq!(pair[1].start_ms - pair[0].start_ms, HOUR);
+        }
 
-    #[test]
-    fn parses_the_executor_display_format() {
-        assert_eq!(parse_bucket_ms("1970-01-01 00:00:00"), Some(0));
-        assert_eq!(parse_bucket_ms("1970-01-02 00:00:00"), Some(86_400_000));
-        assert_eq!(parse_bucket_ms("1970-01-01 01:30:00"), Some(5_400_000));
-    }
+        let trimmed = align_buckets(&[(0, 99), (10 * HOUR, 3)], HOUR, 4);
+        assert_eq!(trimmed.iter().map(|s| s.count).sum::<u64>(), 3);
 
-    #[test]
-    fn parses_rfc3339_and_ignores_fraction_and_zone() {
-        let plain = parse_bucket_ms("2026-07-28 13:00:00");
-        assert_eq!(parse_bucket_ms("2026-07-28T13:00:00Z"), plain);
-        assert_eq!(parse_bucket_ms("2026-07-28T13:00:00.123456Z"), plain);
-        assert_eq!(parse_bucket_ms("2026-07-28T13:00:00+02:00"), plain);
-    }
-
-    #[test]
-    fn parses_a_known_instant() {
-        // 2026-07-28T00:00:00Z
-        assert_eq!(
-            parse_bucket_ms("2026-07-28 00:00:00"),
-            Some(1_785_196_800_000)
+        let collided = align_buckets(
+            &[(10 * HOUR + 60_000, 2), (10 * HOUR + 120_000, 3)],
+            HOUR,
+            2,
         );
+        assert_eq!((collided[1].start_ms, collided[1].count), (10 * HOUR, 5));
     }
 
     #[test]
-    fn rejects_unparseable_timestamps() {
+    fn parse_bucket_ms_cases() {
+        for (input, expected) in [
+            ("1970-01-01 00:00:00", Some(0)),
+            ("1970-01-02 00:00:00", Some(86_400_000)),
+            ("1970-01-01 01:30:00", Some(5_400_000)),
+            ("2026-07-28 00:00:00", Some(1_785_196_800_000)),
+        ] {
+            assert_eq!(parse_bucket_ms(input), expected, "{input}");
+        }
+
+        let plain = parse_bucket_ms("2026-07-28 13:00:00");
+        for alias in [
+            "2026-07-28T13:00:00Z",
+            "2026-07-28T13:00:00.123456Z",
+            "2026-07-28T13:00:00+02:00",
+        ] {
+            assert_eq!(parse_bucket_ms(alias), plain, "{alias}");
+        }
+
+        let midnight = parse_bucket_ms("2026-07-28 00:00:00").unwrap();
+        let one_pm = plain.unwrap();
+        let last_minute = parse_bucket_ms("2026-07-28 23:59:00").unwrap();
+        assert_eq!(one_pm - midnight, 13 * 3_600_000);
+        assert_eq!(last_minute - midnight, 23 * 3_600_000 + 59 * 60_000);
+
         for bad in [
             "",
             "not a timestamp",
@@ -1229,14 +1190,5 @@ mod tests {
         ] {
             assert_eq!(parse_bucket_ms(bad), None, "should reject {bad:?}");
         }
-    }
-
-    #[test]
-    fn hours_within_a_day_are_distinct_and_ordered() {
-        let midnight = parse_bucket_ms("2026-07-28 00:00:00").unwrap();
-        let one_pm = parse_bucket_ms("2026-07-28 13:00:00").unwrap();
-        let last_minute = parse_bucket_ms("2026-07-28 23:59:00").unwrap();
-        assert_eq!(one_pm - midnight, 13 * 3_600_000);
-        assert_eq!(last_minute - midnight, 23 * 3_600_000 + 59 * 60_000);
     }
 }
