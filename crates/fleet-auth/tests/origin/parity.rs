@@ -5,8 +5,6 @@
 //! Drift guard: the configured allowlist and the `Origin` header go
 //! through the same parser (ADR-0016).
 
-#![cfg(feature = "session")]
-
 use fleet_auth::{Origin, OriginParseError, PublicOrigins, PublicOriginsError};
 
 fn config_error(entry: &str) -> OriginParseError {

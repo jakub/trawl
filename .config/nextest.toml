@@ -41,7 +41,7 @@ filter = '''
     | binary(ingest_preview_stores_nothing) | binary(request_limit) | binary(query_resources) | binary(stream_caps) | binary(stream_typed) | binary(typed_results) | binary(run_parquet_types)
     | binary(listener_timeouts) | binary(capabilities) | binary(multi_service_source)
     | binary(retained_event_redaction) | binary(retained_event_debug)))
-  | (package(fleet-auth) & kind(test))
+  | (package(fleet-auth) & binary(pg))
   | (package(fleet-auth) & kind(lib) & test(/^store::pg_tests::/))
   | (package(fleet-admin) & kind(test))
   | (package(trawl-cli) & (binary(preview_ingest) | binary(client_zone) | binary(cli_terminal_sinks) | binary(query_advice) | binary(tui_terminal_sinks) | binary(/^mcp_(conformance|investigation)$/)))

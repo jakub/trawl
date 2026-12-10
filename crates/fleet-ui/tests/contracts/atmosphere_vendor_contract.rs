@@ -5,8 +5,8 @@
 //! Native contract tests over the committed vendor artifacts
 //! (ADR-0012).
 
-const BUNDLE: &str = include_str!("../vendor/paper-shaders.js");
-const PACKAGE_JSON: &str = include_str!("../vendor/package.json");
+const BUNDLE: &str = include_str!("../../vendor/paper-shaders.js");
+const PACKAGE_JSON: &str = include_str!("../../vendor/package.json");
 
 fn pinned_version() -> String {
     let key = "\"@paper-design/shaders\":";
@@ -58,8 +58,8 @@ fn banner_version_matches_the_package_json_pin() {
     );
 }
 
-const INTEROP: &str = include_str!("../src/atmosphere/interop.rs");
-const WRAPPER_TS: &str = include_str!("../vendor/src/paper-shaders.ts");
+const INTEROP: &str = include_str!("../../src/atmosphere/interop.rs");
+const WRAPPER_TS: &str = include_str!("../../vendor/src/paper-shaders.ts");
 
 #[test]
 fn atmosphere_vendor_contract_dispose_removes_the_parent_style_marker() {
@@ -106,8 +106,8 @@ fn bundle_exports_the_wrapper_api() {
     }
 }
 
-const ATMOSPHERE_MOD: &str = include_str!("../src/atmosphere/mod.rs");
-const CARGO_TOML: &str = include_str!("../Cargo.toml");
+const ATMOSPHERE_MOD: &str = include_str!("../../src/atmosphere/mod.rs");
+const CARGO_TOML: &str = include_str!("../../Cargo.toml");
 
 #[test]
 fn the_snippet_binding_stays_behind_the_default_off_atmosphere_feature() {

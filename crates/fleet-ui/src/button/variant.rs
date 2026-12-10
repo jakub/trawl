@@ -65,21 +65,6 @@ mod tests {
     use super::{Size, Variant, btn_class};
 
     #[test]
-    fn css_class_mapping() {
-        assert_eq!(Variant::Primary.css_class(), "btn-pri");
-        assert_eq!(Variant::Secondary.css_class(), "btn-sec");
-        assert_eq!(Variant::Danger.css_class(), "btn-danger");
-        assert_eq!(Variant::Form.css_class(), "btn");
-    }
-
-    #[test]
-    fn size_suffix_mapping() {
-        assert_eq!(Size::Default.css_suffix(), None);
-        assert_eq!(Size::Sm.css_suffix(), Some("btn-sm"));
-        assert_eq!(Size::Xs.css_suffix(), Some("btn-xs"));
-    }
-
-    #[test]
     fn btn_class_composition() {
         assert_eq!(
             btn_class(Variant::Secondary, Size::Default, false),

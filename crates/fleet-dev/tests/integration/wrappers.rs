@@ -2,15 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-#![cfg(unix)]
-
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
-const DEV_WRAPPER: &str = include_str!("../../../bin/dev");
-const FLEET_WRAPPER: &str = include_str!("../../../bin/fleet-dev");
-const TRAWLD_DEV_WRAPPER: &str = include_str!("../../../bin/trawld-dev");
+const DEV_WRAPPER: &str = include_str!("../../../../bin/dev");
+const FLEET_WRAPPER: &str = include_str!("../../../../bin/fleet-dev");
+const TRAWLD_DEV_WRAPPER: &str = include_str!("../../../../bin/trawld-dev");
 
 fn trawl_root() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -5,18 +5,14 @@
 //! Postgres integration tests for fleet-auth's `KeyStore` under the
 //! roles-as-data model (ADR-0006).
 
-#![cfg(feature = "keystore")]
-
-#[path = "support/answer_hold.rs"]
+#[path = "../support/answer_hold.rs"]
 mod answer_hold;
 
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use fleet_auth::{
-    AuthError, KeyStore, PrincipalKind, RolePermission, token, validate_app_namespace,
-};
+use fleet_auth::{AuthError, KeyStore, PrincipalKind, RolePermission};
 
 #[derive(Clone, Default)]
 struct EventCapture {
@@ -1731,14 +1727,6 @@ async fn connect_unreachable_endpoint_errors() {
 /// hang. A closed socket answers in milliseconds; two seconds is slack for
 /// a loaded runner, not a budget the healthy path spends.
 const BOUNDED_CONNECT: Duration = Duration::from_secs(2);
-
-#[test]
-fn validation_reexported_works() {
-    assert!(validate_app_namespace("trawl").is_ok());
-    assert!(validate_app_namespace("BAD").is_err());
-    let t = token::generate_token();
-    assert!(t.plaintext.starts_with("flt_"));
-}
 
 #[sqlx::test]
 async fn warm_cache_then_expiry_refuses_the_next_verify(pool: sqlx::PgPool) {

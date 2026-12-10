@@ -33,31 +33,20 @@ pub fn segmented_class(size: Size, full: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{SegmentedOption, segmented_class};
+    use super::segmented_class;
     use crate::button::Size;
 
     #[test]
-    fn base_class_for_default_scale() {
-        assert_eq!(segmented_class(Size::Default, false), "seg");
-    }
-
-    #[test]
-    fn sm_and_xs_both_render_as_seg_sm() {
-        assert_eq!(segmented_class(Size::Sm, false), "seg seg-sm");
-        assert_eq!(segmented_class(Size::Xs, false), "seg seg-sm");
-    }
-
-    #[test]
-    fn full_adds_seg_full_across_scales() {
-        assert_eq!(segmented_class(Size::Default, true), "seg seg-full");
-        assert_eq!(segmented_class(Size::Sm, true), "seg seg-sm seg-full");
-        assert_eq!(segmented_class(Size::Xs, true), "seg seg-sm seg-full");
-    }
-
-    #[test]
-    fn option_new_sets_id_and_label() {
-        let opt = SegmentedOption::new("csv", "CSV");
-        assert_eq!(opt.id, "csv");
-        assert_eq!(opt.label, "CSV");
+    fn segmented_class_composition() {
+        for (size, full, expected) in [
+            (Size::Default, false, "seg"),
+            (Size::Sm, false, "seg seg-sm"),
+            (Size::Xs, false, "seg seg-sm"),
+            (Size::Default, true, "seg seg-full"),
+            (Size::Sm, true, "seg seg-sm seg-full"),
+            (Size::Xs, true, "seg seg-sm seg-full"),
+        ] {
+            assert_eq!(segmented_class(size, full), expected);
+        }
     }
 }

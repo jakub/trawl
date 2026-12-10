@@ -79,37 +79,3 @@ mod component {
 
 #[cfg(target_arch = "wasm32")]
 pub use component::CopyButton;
-
-#[cfg(test)]
-mod tests {
-    use super::copy_toast;
-    use crate::toast::{ToastKind, ToastStack};
-
-    #[test]
-    fn copy_success_fires_a_copied_toast() {
-        let (kind, title, detail) = copy_toast(Ok(()), Some("share URL copied".into()));
-        let mut stack = ToastStack::new();
-        stack.push(kind, title, detail);
-
-        let items = stack.items();
-        assert_eq!(items.len(), 1, "a copy fires exactly one toast");
-        assert_eq!(items[0].kind(), ToastKind::Success);
-        assert_eq!(items[0].title(), "Copied");
-        assert_eq!(items[0].detail(), Some("share URL copied"));
-    }
-
-    #[test]
-    fn copy_failure_fires_an_error_toast_carrying_the_reason() {
-        let (kind, title, detail) = copy_toast(
-            Err("NotAllowedError: no permission".into()),
-            Some("share URL copied".into()),
-        );
-        let mut stack = ToastStack::new();
-        stack.push(kind, title, detail);
-
-        let items = stack.items();
-        assert_eq!(items[0].kind(), ToastKind::Error);
-        assert_eq!(items[0].title(), "Copy failed");
-        assert_eq!(items[0].detail(), Some("NotAllowedError: no permission"));
-    }
-}

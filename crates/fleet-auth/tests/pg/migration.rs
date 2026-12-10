@@ -1,4 +1,3 @@
-#![cfg(feature = "keystore")]
 use fleet_auth::{SchemaError, migrate};
 use sqlx::PgPool;
 const BASELINE: i64 = fleet_auth::migrations::BASELINE_VERSION;
@@ -15,7 +14,7 @@ async fn seed_old(pool: &PgPool) {
     sqlx::query("INSERT INTO api_keys(prefix,name,hash,kind) VALUES ('oldkey01','retained key','$argon2id$fixture','service')")
         .execute(pool).await.unwrap();
 }
-#[path = "../../../scripts/schema-baseline/cases.rs"]
+#[path = "../../../../scripts/schema-baseline/cases.rs"]
 mod cases;
 
 #[sqlx::test(migrations = false)]

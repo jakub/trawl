@@ -9,8 +9,6 @@
 //! tell a planted header from a trusted one. So the table lives out here,
 //! where the scan does not reach.
 
-#![cfg(feature = "session")]
-
 use fleet_auth::{
     PublicOrigins, REASON_MULTIPLE_HEADERS, REASON_NON_UTF8, check_origin, origin_allowed,
 };
