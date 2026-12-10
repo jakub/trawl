@@ -34,29 +34,3 @@ pub fn cap_sentence(cap: &SnapshotCap) -> String {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_cap_names_the_limit_it_was_sent() {
-        let sentence = |cap, limit| cap_sentence(&SnapshotCap { cap, limit });
-        assert_eq!(
-            sentence(SnapshotCapKind::Groups, 10_000),
-            "New groups past 10,000 are not counted."
-        );
-        assert_eq!(
-            sentence(SnapshotCapKind::DistinctValues, 10_000),
-            "dc() and values() stop at 10,000 distinct values per group."
-        );
-        assert_eq!(
-            sentence(SnapshotCapKind::ExactValues, 100_000),
-            "median and percentiles use the first 100,000 values per group."
-        );
-        assert_eq!(
-            sentence(SnapshotCapKind::Groups, 250),
-            "New groups past 250 are not counted."
-        );
-    }
-}

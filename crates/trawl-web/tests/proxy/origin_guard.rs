@@ -32,10 +32,7 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, ResponseTemplate};
 use zeroize::Zeroizing;
 
-#[path = "../src/test_support.rs"]
-mod test_support;
-
-use test_support::TlsUpstream;
+use crate::test_support::TlsUpstream;
 
 const ALLOWED: [&str; 3] = [
     "https://trawl.example.com",

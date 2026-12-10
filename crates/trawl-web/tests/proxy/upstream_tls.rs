@@ -371,7 +371,7 @@ async fn pinned_ca_excludes_the_platform_roots() {
     child
         .args([
             "--exact",
-            "pinned_ca_excludes_the_platform_roots",
+            "upstream_tls::pinned_ca_excludes_the_platform_roots",
             "--nocapture",
         ])
         .env(CHILD_URL, format!("https://127.0.0.1:{}", upstream.port))

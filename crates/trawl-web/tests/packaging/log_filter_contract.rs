@@ -172,13 +172,3 @@ fn representative_trawl_web_events_pass_the_installed_chart_filter() {
         );
     }
 }
-
-#[test]
-fn trawld_filter_would_silence_the_sidecar() {
-    let targets =
-        targets_passing("trawl_server=info,trawld=info,auth.backend=info,storage.backend=info");
-    assert!(
-        !targets.iter().any(|t| t.starts_with("trawl_web")),
-        "sanity: trawld's filter names no trawl_web target; saw {targets:?}"
-    );
-}

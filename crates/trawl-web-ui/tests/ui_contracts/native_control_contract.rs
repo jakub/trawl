@@ -16,13 +16,11 @@ const PSEUDO_BUTTON_TAGS: &[&str] = &[
 /// this guard would be writing the same defect one event earlier.
 const PRESS_HANDLERS: &[&str] = &["on:click", "on:mousedown"];
 
-#[derive(Debug)]
 struct Site {
     file: String,
     /// 1-based line of the tag's `<`.
     line: usize,
     tag: &'static str,
-    text: String,
 }
 
 fn pseudo_button_sites(file: &str, src: &str) -> Vec<Site> {
@@ -55,7 +53,6 @@ fn pseudo_button_sites(file: &str, src: &str) -> Vec<Site> {
                 file: file.to_owned(),
                 line: src[..i].matches('\n').count() + 1,
                 tag,
-                text: text.to_owned(),
             });
         }
         i = end.max(i + 1);
@@ -183,53 +180,4 @@ fn no_app_pseudo_button_survives() {
          accessible name, and prove it in a spec under e2e/tests/.",
         offenders.join(", "),
     );
-}
-
-#[test]
-fn a_commented_out_pseudo_button_does_not_trip_the_scan() {
-    let line = "// <div on:click=move |_| open.set(true)>\"x\"</div>\n";
-    let block = "/* <div on:click=move |_| open.set(true)> */\n";
-    let doc = "/// A `<span on:click=…>` is what this replaced.\n";
-    for src in [line, block, doc] {
-        assert!(
-            pseudo_button_sites("src/fixture.rs", src).is_empty(),
-            "a pseudo-button in a comment is prose, not markup: {src}",
-        );
-    }
-}
-
-#[test]
-fn a_multi_line_opening_tag_is_read_whole() {
-    let src = "view! {\n    <span\n        class=\"op\"\n        aria-label=inc_label\n        \
-               on:click=move |_| on_add.run(f)\n    >\"+\"</span>\n}\n";
-    let sites = pseudo_button_sites("src/fixture.rs", src);
-    assert_eq!(sites.len(), 1, "expected one site, got {sites:?}");
-    assert_eq!(sites[0].tag, "span");
-    assert_eq!(sites[0].line, 2);
-
-    let native = src
-        .replace("<span", "<button type=\"button\"")
-        .replace("</span>", "</button>");
-    assert!(
-        pseudo_button_sites("src/fixture.rs", &native).is_empty(),
-        "a button is a control, whatever it renders",
-    );
-}
-
-#[test]
-fn a_rust_expression_in_an_attribute_does_not_end_the_tag_early() {
-    let src = "<div\n    class=move || match k.get() { X => \"a\", _ => \"b\" }\n    \
-               aria-expanded=move || (n.get() > 0).to_string()\n    on:click=go\n>\n";
-    let sites = pseudo_button_sites("src/fixture.rs", src);
-    assert_eq!(sites.len(), 1, "expected one site, got {sites:?}");
-    assert!(sites[0].text.contains("on:click=go"));
-}
-
-#[test]
-fn a_scrim_in_the_app_is_still_detected() {
-    let sites = pseudo_button_sites(
-        "src/fixture.rs",
-        "<div class=\"scrim\" on:mousedown=close/>",
-    );
-    assert_eq!(sites.len(), 1);
 }

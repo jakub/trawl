@@ -13,10 +13,7 @@ use trawl_web::state::AppState;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-#[path = "../src/test_support.rs"]
-mod test_support;
-
-use test_support::{TestCa, TlsUpstream};
+use crate::test_support::{TestCa, TlsUpstream};
 
 const ORIGIN: &str = "https://trawl.example.com";
 
