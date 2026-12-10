@@ -2150,27 +2150,20 @@ mod tests {
     }
 
     #[test]
-    fn resolve_log_filter_unset_uses_default() {
-        let resolved = resolve_log_filter(None);
-        assert_eq!(resolved.directives, DEFAULT_LOG_FILTER);
-        assert!(resolved.warning.is_none());
-        assert!(resolved.parse_error.is_none());
-    }
+    fn resolve_log_filter_cases() {
+        let unset = resolve_log_filter(None);
+        assert_eq!(unset.directives, DEFAULT_LOG_FILTER);
+        assert!(unset.warning.is_none());
+        assert!(unset.parse_error.is_none());
 
-    #[test]
-    fn resolve_log_filter_valid_value_is_authoritative() {
-        let resolved = resolve_log_filter(Some("trawl_server=debug,hyper=warn"));
-        assert_eq!(resolved.directives, "trawl_server=debug,hyper=warn");
-        assert!(resolved.warning.is_none());
-        assert!(resolved.parse_error.is_none());
-    }
+        let valid = resolve_log_filter(Some("trawl_server=debug,hyper=warn"));
+        assert_eq!(valid.directives, "trawl_server=debug,hyper=warn");
+        assert!(valid.warning.is_none());
+        assert!(valid.parse_error.is_none());
 
-    #[test]
-    fn resolve_log_filter_invalid_value_falls_back_with_one_warning() {
-        let raw = "sup3r_s3cret_password=notalevel";
-        let resolved = resolve_log_filter(Some(raw));
-        assert_eq!(resolved.directives, DEFAULT_LOG_FILTER);
-        let warning = resolved.warning.expect("invalid RUST_LOG must warn");
+        let invalid = resolve_log_filter(Some("sup3r_s3cret_password=notalevel"));
+        assert_eq!(invalid.directives, DEFAULT_LOG_FILTER);
+        let warning = invalid.warning.expect("invalid RUST_LOG must warn");
         assert_eq!(
             warning,
             format!(
@@ -2178,7 +2171,7 @@ mod tests {
                  filter \"{DEFAULT_LOG_FILTER}\""
             )
         );
-        let parse_error = resolved
+        let parse_error = invalid
             .parse_error
             .expect("the parse error is kept for DEBUG");
         assert!(
@@ -2188,37 +2181,19 @@ mod tests {
     }
 
     #[test]
-    fn message_to_event_type_simple() {
-        assert_eq!(message_to_event_type("query complete"), "query_complete");
-    }
-
-    #[test]
-    fn message_to_event_type_with_colon() {
-        assert_eq!(
-            message_to_event_type("query failed: bad request"),
-            "query_failed"
-        );
-    }
-
-    #[test]
-    fn message_to_event_type_auth() {
-        assert_eq!(
-            message_to_event_type("auth failed: missing or malformed Authorization header"),
-            "auth_failed"
-        );
-    }
-
-    #[test]
-    fn message_to_event_type_empty() {
-        assert_eq!(message_to_event_type(""), "");
-    }
-
-    #[test]
-    fn message_to_event_type_special_chars() {
-        assert_eq!(
-            message_to_event_type("TLS handshake failed"),
-            "tls_handshake_failed"
-        );
+    fn message_to_event_type_cases() {
+        for (input, expected) in [
+            ("query complete", "query_complete"),
+            ("query failed: bad request", "query_failed"),
+            (
+                "auth failed: missing or malformed Authorization header",
+                "auth_failed",
+            ),
+            ("", ""),
+            ("TLS handshake failed", "tls_handshake_failed"),
+        ] {
+            assert_eq!(message_to_event_type(input), expected, "{input:?}");
+        }
     }
 
     #[test]

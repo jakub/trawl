@@ -326,60 +326,29 @@ mod tests {
     }
 
     #[test]
-    fn parse_duration_days() {
-        assert_eq!(
-            parse_duration("90d").unwrap(),
-            Duration::from_hours(90 * 24)
-        );
-    }
+    fn parse_duration_cases() {
+        for (input, expected) in [
+            ("90d", Duration::from_hours(90 * 24)),
+            ("24h", Duration::from_hours(24)),
+            ("52w", Duration::from_hours(52 * 7 * 24)),
+        ] {
+            assert_eq!(parse_duration(input).unwrap(), expected, "{input}");
+        }
 
-    #[test]
-    fn parse_duration_hours() {
-        assert_eq!(parse_duration("24h").unwrap(), Duration::from_hours(24));
-    }
-
-    #[test]
-    fn parse_duration_weeks() {
-        assert_eq!(
-            parse_duration("52w").unwrap(),
-            Duration::from_hours(52 * 7 * 24)
-        );
-    }
-
-    #[test]
-    fn parse_duration_invalid_unit() {
-        assert!(parse_duration("5x").is_err());
-    }
-
-    #[test]
-    fn parse_duration_invalid_number() {
-        assert!(parse_duration("abcd").is_err());
-    }
-
-    #[test]
-    fn parse_duration_unit_only() {
-        let err = parse_duration("d").unwrap_err().to_string();
-        assert!(err.contains("missing numeric"), "got: {err}");
-    }
-
-    #[test]
-    fn parse_duration_rejects_overflow() {
-        let err = parse_duration("999999999999999999w")
-            .unwrap_err()
-            .to_string();
-        assert!(err.contains("too large"), "got: {err}");
-    }
-
-    #[test]
-    fn parse_duration_multibyte_trailing_char_doesnt_panic() {
-        let err = parse_duration("90日").unwrap_err().to_string();
-        assert!(err.contains("unknown duration unit"), "got: {err}");
-    }
-
-    #[test]
-    fn parse_duration_rejects_never_literal() {
-        let err = parse_duration("never").unwrap_err().to_string();
-        assert!(err.contains("omit --expires"), "got: {err}");
+        for (input, expected_substring) in [
+            ("5x", ""),
+            ("abcd", ""),
+            ("d", "missing numeric"),
+            ("999999999999999999w", "too large"),
+            ("90日", "unknown duration unit"),
+            ("never", "omit --expires"),
+        ] {
+            let err = parse_duration(input).unwrap_err().to_string();
+            assert!(
+                err.contains(expected_substring),
+                "{input}: expected {expected_substring:?} in {err:?}"
+            );
+        }
     }
 
     #[test]

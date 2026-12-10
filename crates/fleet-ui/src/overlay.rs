@@ -585,111 +585,68 @@ mod tests {
     }
 
     #[test]
-    fn focus_pos_empty_wins_over_every_other_bit() {
-        assert_eq!(focus_pos(true, false, false, false), FocusPos::Empty);
-        assert_eq!(focus_pos(true, true, true, true), FocusPos::Empty);
+    fn focus_pos_truth_table() {
+        for (empty, inside, at_first, at_last, expected) in [
+            (true, false, false, false, FocusPos::Empty),
+            (true, true, true, true, FocusPos::Empty),
+            (false, false, false, false, FocusPos::Outside),
+            (false, false, true, true, FocusPos::Outside),
+            (false, true, true, true, FocusPos::Only),
+            (false, true, true, false, FocusPos::First),
+            (false, true, false, true, FocusPos::Last),
+            (false, true, false, false, FocusPos::Interior),
+        ] {
+            assert_eq!(
+                focus_pos(empty, inside, at_first, at_last),
+                expected,
+                "({empty}, {inside}, {at_first}, {at_last})"
+            );
+        }
     }
 
     #[test]
-    fn focus_pos_escaped_focus_is_outside_before_edges() {
-        assert_eq!(focus_pos(false, false, false, false), FocusPos::Outside);
-        assert_eq!(focus_pos(false, false, true, true), FocusPos::Outside);
+    fn tab_wrap_truth_table() {
+        // `false` = Tab, `true` = Shift+Tab.
+        for (pos, shift, expected) in [
+            (FocusPos::Last, false, Some(TabWrap::First)),
+            (FocusPos::First, true, Some(TabWrap::Last)),
+            (FocusPos::Interior, false, None),
+            (FocusPos::Interior, true, None),
+            (FocusPos::First, false, None),
+            (FocusPos::Last, true, None),
+            (FocusPos::Outside, false, Some(TabWrap::First)),
+            (FocusPos::Outside, true, Some(TabWrap::First)),
+            (FocusPos::Empty, false, Some(TabWrap::Panel)),
+            (FocusPos::Empty, true, Some(TabWrap::Panel)),
+            (FocusPos::Only, false, Some(TabWrap::First)),
+            (FocusPos::Only, true, Some(TabWrap::Last)),
+        ] {
+            assert_eq!(tab_wrap(pos, shift), expected, "{pos:?}, shift={shift}");
+        }
     }
 
     #[test]
-    fn focus_pos_maps_the_inside_edge_pairs() {
-        assert_eq!(focus_pos(false, true, true, true), FocusPos::Only);
-        assert_eq!(focus_pos(false, true, true, false), FocusPos::First);
-        assert_eq!(focus_pos(false, true, false, true), FocusPos::Last);
-        assert_eq!(focus_pos(false, true, false, false), FocusPos::Interior);
-    }
-
-    // `false` = Tab, `true` = Shift+Tab.
-
-    #[test]
-    fn tab_forward_at_last_wraps_to_first() {
-        assert_eq!(tab_wrap(FocusPos::Last, false), Some(TabWrap::First));
-    }
-
-    #[test]
-    fn tab_backward_at_first_wraps_to_last() {
-        assert_eq!(tab_wrap(FocusPos::First, true), Some(TabWrap::Last));
-    }
-
-    #[test]
-    fn tab_in_the_interior_passes_through() {
-        assert_eq!(tab_wrap(FocusPos::Interior, false), None);
-        assert_eq!(tab_wrap(FocusPos::Interior, true), None);
-    }
-
-    #[test]
-    fn tab_toward_the_far_edge_passes_through() {
-        assert_eq!(tab_wrap(FocusPos::First, false), None);
-        assert_eq!(tab_wrap(FocusPos::Last, true), None);
-    }
-
-    #[test]
-    fn tab_recaptures_focus_that_escaped_the_panel() {
-        assert_eq!(tab_wrap(FocusPos::Outside, false), Some(TabWrap::First));
-        assert_eq!(tab_wrap(FocusPos::Outside, true), Some(TabWrap::First));
-    }
-
-    #[test]
-    fn tab_in_an_empty_panel_parks_on_the_panel() {
-        assert_eq!(tab_wrap(FocusPos::Empty, false), Some(TabWrap::Panel));
-        assert_eq!(tab_wrap(FocusPos::Empty, true), Some(TabWrap::Panel));
-    }
-
-    #[test]
-    fn a_single_focusable_wraps_to_itself_both_directions() {
-        assert_eq!(tab_wrap(FocusPos::Only, false), Some(TabWrap::First));
-        assert_eq!(tab_wrap(FocusPos::Only, true), Some(TabWrap::Last));
-    }
-
-    #[test]
-    fn initial_focus_prefers_the_first_focusable() {
+    fn initial_focus_restore_and_rendered_rules() {
         assert_eq!(initial_focus(true), InitialFocus::First);
-    }
-
-    #[test]
-    fn initial_focus_falls_back_to_the_panel_when_empty() {
         assert_eq!(initial_focus(false), InitialFocus::Panel);
-    }
 
-    #[test]
-    fn owner_with_a_connected_opener_restores() {
-        assert!(should_restore(true, FocusPolicy::Trap, true));
-        assert!(should_restore(true, FocusPolicy::Capture, true));
-    }
+        for (owns, policy, connected, expected) in [
+            (true, FocusPolicy::Trap, true, true),
+            (true, FocusPolicy::Capture, true, true),
+            (false, FocusPolicy::Capture, true, false),
+            (false, FocusPolicy::Trap, true, false),
+            (true, FocusPolicy::Trap, false, false),
+            (true, FocusPolicy::None, true, false),
+        ] {
+            assert_eq!(
+                should_restore(owns, policy, connected),
+                expected,
+                "owns={owns}, {policy:?}, connected={connected}"
+            );
+        }
 
-    #[test]
-    fn shadowed_layer_does_not_restore() {
-        assert!(!should_restore(false, FocusPolicy::Capture, true));
-        assert!(!should_restore(false, FocusPolicy::Trap, true));
-    }
-
-    #[test]
-    fn a_disconnected_opener_is_not_refocused() {
-        assert!(!should_restore(true, FocusPolicy::Trap, false));
-    }
-
-    #[test]
-    fn none_policy_never_restores() {
-        assert!(!should_restore(true, FocusPolicy::None, true));
-    }
-
-    #[test]
-    fn display_none_candidates_are_not_rendered() {
         assert!(!is_rendered(0, 0, 0));
-    }
-
-    #[test]
-    fn boxed_candidates_are_rendered() {
         assert!(is_rendered(120, 32, 1));
-    }
-
-    #[test]
-    fn zero_box_but_rect_bearing_candidates_stay_tabbable() {
         assert!(is_rendered(0, 0, 2));
     }
 }

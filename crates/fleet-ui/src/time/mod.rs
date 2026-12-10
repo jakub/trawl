@@ -118,94 +118,55 @@ mod tests {
     }
 
     #[test]
-    fn just_now_under_minute() {
-        assert_eq!(time_ago("2026-04-18T11:59:30Z", now()), "just now");
+    fn time_ago_cases() {
+        let now = now();
+        for (input, expected) in [
+            ("2026-04-18T11:59:30Z", "just now"),
+            ("2026-04-18T12:00:30Z", "just now"),
+            ("2026-04-18T11:55:00Z", "5m ago"),
+            ("2026-04-18T11:01:00Z", "59m ago"),
+            ("2026-04-18T10:00:00Z", "2h ago"),
+            ("2026-04-17T13:00:00Z", "23h ago"),
+            ("2026-04-16T12:00:00Z", "2d ago"),
+            ("2026-04-13T12:00:01Z", "4d ago"),
+            ("2026-04-08T12:00:00Z", "Apr 8"),
+            ("not a date", "not a date"),
+        ] {
+            assert_eq!(time_ago(input, now), expected, "{input}");
+        }
     }
 
     #[test]
-    fn future_clock_skew_is_just_now() {
-        assert_eq!(time_ago("2026-04-18T12:00:30Z", now()), "just now");
-    }
-
-    #[test]
-    fn minutes_bucket() {
-        assert_eq!(time_ago("2026-04-18T11:55:00Z", now()), "5m ago");
-        assert_eq!(time_ago("2026-04-18T11:01:00Z", now()), "59m ago");
-    }
-
-    #[test]
-    fn hours_bucket() {
-        assert_eq!(time_ago("2026-04-18T10:00:00Z", now()), "2h ago");
-        assert_eq!(time_ago("2026-04-17T13:00:00Z", now()), "23h ago");
-    }
-
-    #[test]
-    fn days_bucket() {
-        assert_eq!(time_ago("2026-04-16T12:00:00Z", now()), "2d ago");
-        assert_eq!(time_ago("2026-04-13T12:00:01Z", now()), "4d ago");
-    }
-
-    #[test]
-    fn calendar_fallback_beyond_week() {
-        assert_eq!(time_ago("2026-04-08T12:00:00Z", now()), "Apr 8");
-    }
-
-    #[test]
-    fn malformed_input_passthrough() {
-        assert_eq!(time_ago("not a date", now()), "not a date");
-    }
-
-    #[test]
-    fn parse_timestamp_rfc3339() {
-        let dt = parse_timestamp("2026-04-18T12:00:00Z").unwrap();
-        assert_eq!(dt, Utc.with_ymd_and_hms(2026, 4, 18, 12, 0, 0).unwrap());
-    }
-
-    #[test]
-    fn parse_timestamp_rfc3339_with_offset() {
-        let dt = parse_timestamp("2026-04-18T14:00:00+02:00").unwrap();
-        assert_eq!(dt, Utc.with_ymd_and_hms(2026, 4, 18, 12, 0, 0).unwrap());
-    }
-
-    #[test]
-    fn parse_timestamp_duckdb_no_frac() {
-        let dt = parse_timestamp("2026-04-18 12:00:00").unwrap();
-        assert_eq!(dt, Utc.with_ymd_and_hms(2026, 4, 18, 12, 0, 0).unwrap());
-    }
-
-    #[test]
-    fn parse_timestamp_duckdb_with_frac() {
-        let dt = parse_timestamp("2026-04-18 12:00:00.123456").unwrap();
-        assert_eq!(dt.timestamp(), 1_776_513_600);
-        assert_eq!(dt.timestamp_subsec_micros(), 123_456);
-    }
-
-    #[test]
-    fn parse_timestamp_garbage_returns_none() {
+    fn parse_timestamp_cases() {
+        let noon = Utc.with_ymd_and_hms(2026, 4, 18, 12, 0, 0).unwrap();
+        for input in [
+            "2026-04-18T12:00:00Z",
+            "2026-04-18T14:00:00+02:00",
+            "2026-04-18 12:00:00",
+        ] {
+            assert_eq!(parse_timestamp(input), Some(noon), "{input}");
+        }
+        let frac = parse_timestamp("2026-04-18 12:00:00.123456").unwrap();
+        assert_eq!(frac.timestamp(), 1_776_513_600);
+        assert_eq!(frac.timestamp_subsec_micros(), 123_456);
         assert!(parse_timestamp("not a date").is_none());
         assert!(parse_timestamp("").is_none());
     }
 
     #[test]
-    fn time_until_future() {
+    fn time_until_cases() {
         let now = now();
-        assert_eq!(time_until(now + 30_000, now), "in <1m");
-        assert_eq!(time_until(now + 5 * 60_000, now), "in 5m");
-        assert_eq!(time_until(now + 90 * 60_000, now), "in 1h");
-        assert_eq!(time_until(now + 25 * 3_600_000, now), "in 1d");
-    }
-
-    #[test]
-    fn time_until_past_is_overdue() {
-        let now = now();
-        assert_eq!(time_until(now - 1_000, now), "overdue");
-        assert_eq!(time_until(now - 3_600_000, now), "overdue");
-    }
-
-    #[test]
-    fn time_until_exact_now_is_overdue() {
-        let now = now();
-        assert_eq!(time_until(now, now), "overdue");
+        for (delta_ms, expected) in [
+            (30_000, "in <1m"),
+            (5 * 60_000, "in 5m"),
+            (90 * 60_000, "in 1h"),
+            (25 * 3_600_000, "in 1d"),
+            (0, "overdue"),
+            (-1_000, "overdue"),
+            (-3_600_000, "overdue"),
+        ] {
+            assert_eq!(time_until(now + delta_ms, now), expected, "{delta_ms}");
+        }
     }
 
     #[test]
