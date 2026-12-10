@@ -1125,72 +1125,25 @@ mod tests {
     }
 
     #[test]
-    fn csv_negative_number_not_prefixed() {
-        assert_eq!(
-            csv_escape_value(&Value::Integer(-42), Destination::Data),
-            "-42"
-        );
-    }
-
-    #[test]
-    fn csv_negative_float_not_prefixed() {
-        assert_eq!(
-            csv_escape_value(&Value::Float(-1.5), Destination::Data),
-            "-1.5"
-        );
-    }
-
-    #[test]
-    fn csv_formula_string_prefixed() {
-        assert_eq!(
-            csv_escape_value(&Value::String("=cmd".into()), Destination::Data),
-            "'=cmd"
-        );
-    }
-
-    #[test]
-    fn csv_tab_prefixed() {
-        assert_eq!(
-            csv_escape_value(&Value::String("\tfoo".into()), Destination::Data),
-            "'\tfoo"
-        );
-    }
-
-    #[test]
-    fn csv_at_sign_prefixed() {
-        assert_eq!(
-            csv_escape_value(&Value::String("@sum".into()), Destination::Data),
-            "'@sum"
-        );
-    }
-
-    #[test]
-    fn csv_pipe_prefixed() {
-        assert_eq!(
-            csv_escape_value(&Value::String("|cmd".into()), Destination::Data),
-            "'|cmd"
-        );
-    }
-
-    #[test]
-    fn csv_null_empty() {
-        assert_eq!(csv_escape_value(&Value::Null, Destination::Data), "");
-    }
-
-    #[test]
-    fn csv_string_with_comma() {
-        assert_eq!(
-            csv_escape_value(&Value::String("a,b".into()), Destination::Data),
-            "\"a,b\""
-        );
-    }
-
-    #[test]
-    fn csv_string_with_quotes() {
-        assert_eq!(
-            csv_escape_value(&Value::String(r#"say "hi""#.into()), Destination::Data),
-            r#""say ""hi""""#
-        );
+    fn csv_escape_value_cases() {
+        let cases = [
+            (Value::Integer(-42), "-42"),
+            (Value::Float(-1.5), "-1.5"),
+            (Value::String("=cmd".into()), "'=cmd"),
+            (Value::String("\tfoo".into()), "'\tfoo"),
+            (Value::String("@sum".into()), "'@sum"),
+            (Value::String("|cmd".into()), "'|cmd"),
+            (Value::Null, ""),
+            (Value::String("a,b".into()), "\"a,b\""),
+            (Value::String(r#"say "hi""#.into()), r#""say ""hi""""#),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(
+                csv_escape_value(&value, Destination::Data),
+                expected,
+                "{value:?}"
+            );
+        }
     }
 
     #[tokio::test]
