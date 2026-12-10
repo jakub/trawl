@@ -53,13 +53,14 @@ test('jobs refresh retains dirty drafts across remote edits, tabs and deletion',
 
 test('net run polling keeps expanded preview and its current page', async ({ page, request }) => {
   await resetScenario(request, 'schedule');
+  await page.clock.install();
   await page.goto(`/jobs/nets?net=${SCHEDULE.windowedNetId}&ntab=runs`);
   await expect(page.locator(SEL.netRunRow)).toHaveCount(3);
   await page.locator(SEL.netRunRow).first().locator(SEL.rowStretch).click();
   const preview = page.locator(SEL.netRunPreview);
   await preview.getByRole('button', { name: 'Next' }).click();
   await expect(preview.locator(SEL.resultsSummary)).toHaveText(`21–40 of ${SCHEDULE.pagedRunRows}`);
-  await page.waitForTimeout(5500);
+  await page.clock.runFor(5_500);
   await expect(preview.locator(SEL.resultsSummary)).toHaveText(`21–40 of ${SCHEDULE.pagedRunRows}`);
 });
 
@@ -96,6 +97,7 @@ test('global runs refresh new rows and status while retaining data on failures',
 
 test('hidden jobs pause polling, visible jobs refresh immediately, and cleanup ignores a late read', async ({ page, request }) => {
   await resetScenario(request, 'corpus');
+  await page.clock.install();
   await page.addInitScript(() => {
     const intervals = new Map<number, number>();
     (window as any).jobIntervals = intervals;
@@ -126,7 +128,7 @@ test('hidden jobs pause polling, visible jobs refresh immediately, and cleanup i
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.waitForTimeout(5500);
+  await page.clock.runFor(5_500);
   expect(reads).toBe(1);
   expect(await timerCount()).toBe(0);
   hold = true;
@@ -139,7 +141,7 @@ test('hidden jobs pause polling, visible jobs refresh immediately, and cleanup i
   await expect.poll(() => Boolean(release)).toBe(true);
   await page.getByRole('link', { name: 'Nets', exact: true }).click();
   release!();
-  await page.waitForTimeout(5500);
+  await page.clock.runFor(5_500);
   expect(reads).toBe(2);
   expect(await timerCount()).toBe(1);
   expect(errors).toEqual([]);
@@ -187,6 +189,7 @@ test('reordering keeps the expanded run when it moves outside the current page',
 
 test('a local mutation supersedes an in-flight read without overlapping requests', async ({ page, request }) => {
   await resetScenario(request, 'schedule');
+  await page.clock.install();
   let reads = 0;
   let release: (() => void) | undefined;
   let saved: any;
@@ -208,8 +211,10 @@ test('a local mutation supersedes an in-flight read without overlapping requests
     await route.fulfill({ json: { ...saved, query: '* | limit 19', name: 'current-read' } });
   });
   await page.goto(`/jobs/nets?net=${SCHEDULE.windowedNetId}&ntab=query`);
-  await expect.poll(() => Boolean(release), { timeout: 8000 }).toBe(true);
-  await page.waitForTimeout(5100);
+  await expect.poll(() => reads).toBe(1);
+  await page.clock.runFor(5_100);
+  await expect.poll(() => Boolean(release)).toBe(true);
+  await page.clock.runFor(5_100);
   expect(reads).toBe(2);
   const drawer = page.locator(SEL.drawerPanel);
   await drawer.getByRole('button', { name: 'Edit', exact: true }).click();

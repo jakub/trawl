@@ -33,6 +33,7 @@ const SUCCEEDED = 'Succeeded';
 test('unavailable result names the run', async ({ page, request }) => {
   await resetScenario(request, 'schedule');
   await armRunUnavailable(request, SCHEDULE.pagedRunId);
+  await page.clock.install();
 
   await page.goto(`/jobs/nets?net=${SCHEDULE.windowedNetId}&ntab=runs`);
   await expect(page.locator(SEL.netRunRow)).toHaveCount(3);
@@ -52,7 +53,7 @@ test('unavailable result names the run', async ({ page, request }) => {
   // cannot change on its own.
   await page.waitForLoadState('networkidle');
   const before = await runDetailReadCount(request);
-  await page.waitForTimeout(6000);
+  await page.clock.runFor(6_000);
   expect(await runDetailReadCount(request)).toBe(before);
 
   await preview.getByRole('button', { name: 'Check again' }).click();
