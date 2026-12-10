@@ -28,6 +28,19 @@ insta = { workspace = true }
 
 [features]
 test-support = []
+evidence-harness = []
+
+[[test]]
+name = "bind_calibration"
+required-features = ["evidence-harness"]
+
+[[test]]
+name = "re2_memory"
+required-features = ["evidence-harness"]
+
+[[test]]
+name = "regex_cost"
+required-features = ["evidence-harness"]
 
 [lints]
 workspace = true

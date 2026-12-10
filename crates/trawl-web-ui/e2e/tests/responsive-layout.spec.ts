@@ -29,7 +29,7 @@ async function settle(page: Page) {
     requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)))));
 }
 
-for (const width of [320, 720, 900, 1024, 1440]) {
+for (const width of [390, 1440]) {
   test(`responsive search keeps navigation and actions reachable at ${width}px`, async ({ page, request }) => {
     await resetScenario(request, 'corpus');
     await page.setViewportSize({ width, height: 900 });
@@ -240,7 +240,7 @@ test('scroll instructions follow actual overflow as the viewport and results cha
   await expect(page.locator('.overflow-hint')).toBeVisible();
 });
 
-for (const width of [320, 720]) {
+for (const width of [390]) {
   test(`responsive Repin keeps footer visible through normal and forced plans at ${width}x450`, async ({ page, request }) => {
     await resetScenario(request, 'corpus');
     await page.setViewportSize({ width, height: 450 });

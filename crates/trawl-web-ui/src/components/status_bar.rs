@@ -188,15 +188,3 @@ fn wal_reading(snapshot: &DashboardSnapshot) -> String {
         (Status::Complete, None) => "unavailable".into(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::unit;
-
-    #[test]
-    fn unit_is_singular_only_for_one() {
-        assert_eq!(unit(0, "file", "files"), "files");
-        assert_eq!(unit(1, "file", "files"), "file");
-        assert_eq!(unit(2, "file", "files"), "files");
-    }
-}

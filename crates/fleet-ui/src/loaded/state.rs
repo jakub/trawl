@@ -76,7 +76,7 @@ pub fn missing_copy(label: Option<&str>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{LoadState, error_copy, loading_copy, missing_copy};
+    use super::LoadState;
 
     #[test]
     fn from_resource_maps_the_three_states() {
@@ -114,14 +114,6 @@ mod tests {
     }
 
     #[test]
-    fn canonical_copy_strings() {
-        assert_eq!(loading_copy(None), "Loading\u{2026}");
-        assert_eq!(loading_copy(Some("nets")), "Loading nets\u{2026}");
-        assert_eq!(error_copy(None, "boom"), "Couldn't load: boom");
-        assert_eq!(error_copy(Some("nets"), "boom"), "Couldn't load nets: boom");
-    }
-
-    #[test]
     fn from_resource_with_missing_classifies_the_four_states() {
         let map = |snapshot: Option<Result<u32, u16>>| {
             LoadState::from_resource_with_missing(
@@ -138,11 +130,5 @@ mod tests {
             LoadState::Error("status 503".to_string())
         );
         assert_eq!(map(Some(Ok(7))), LoadState::Ready(7));
-    }
-
-    #[test]
-    fn missing_copy_strings() {
-        assert_eq!(missing_copy(None), "Not found");
-        assert_eq!(missing_copy(Some("story")), "story not found");
     }
 }

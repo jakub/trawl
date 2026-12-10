@@ -1,0 +1,61 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+//! The telemetry loop guard: `canonicalize` never calls `tracing`
+//! (ADR-0013 slice 2, ruling 4).
+//! This is a source-level assertion rather than a runtime one: the failure
+//! mode is unbounded recursion, so a test that provoked it would be the
+//! outage.
+
+/// The door, the profile types it reaches on every event, and the metric label
+/// helpers the per-event counters call into.
+const GUARDED: [(&str, &str); 3] = [
+    ("metrics.rs", include_str!("../../src/metrics.rs")),
+    (
+        "ingest/envelope.rs",
+        include_str!("../../src/ingest/envelope.rs"),
+    ),
+    (
+        "ingest/producer.rs",
+        include_str!("../../src/ingest/producer.rs"),
+    ),
+];
+
+/// Everything from the `#[cfg(test)]` module to the end of file. Unit
+/// tests may log freely — they run under no telemetry layer.
+const TEST_MODULE_MARKER: &str = "#[cfg(test)]";
+
+/// Strip whole-line comments: the two ingest modules state the rule in their
+/// headers, which takes naming `tracing`.
+fn code_only(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn canonicalize_never_calls_tracing() {
+    for (name, source) in GUARDED {
+        let production = match source.find(TEST_MODULE_MARKER) {
+            Some(at) => &source[..at],
+            None => source,
+        };
+        let code = code_only(production);
+        assert!(
+            !code.contains("tracing"),
+            "{name} names `tracing` outside its test module — telemetry's own \
+             events pass through here, so a log line from inside is an \
+             ingestion loop (ADR-0013 slice 2, ruling 4). Count it in \
+             `crate::metrics` instead."
+        );
+        for macro_name in ["info!", "warn!", "error!", "debug!", "trace!", "event!"] {
+            assert!(
+                !code.contains(macro_name),
+                "{name} calls {macro_name} outside its test module — see above"
+            );
+        }
+    }
+}

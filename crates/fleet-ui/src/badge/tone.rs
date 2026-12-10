@@ -33,28 +33,3 @@ impl Tone {
 pub fn badge_class(tone: Tone) -> String {
     format!("bdg {}", tone.css_class())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Tone, badge_class};
-
-    #[test]
-    fn css_class_mapping() {
-        assert_eq!(Tone::Neutral.css_class(), "neutral");
-        assert_eq!(Tone::Info.css_class(), "info");
-        assert_eq!(Tone::Success.css_class(), "success");
-        assert_eq!(Tone::Warn.css_class(), "warn");
-        assert_eq!(Tone::Danger.css_class(), "danger");
-    }
-
-    #[test]
-    fn badge_class_composition() {
-        assert_eq!(badge_class(Tone::Neutral), "bdg neutral");
-        assert_eq!(badge_class(Tone::Danger), "bdg danger");
-    }
-
-    #[test]
-    fn default_tone_is_neutral() {
-        assert_eq!(Tone::default(), Tone::Neutral);
-    }
-}

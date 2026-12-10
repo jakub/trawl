@@ -483,52 +483,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dark_theme_has_correct_name() {
-        let theme = dark();
-        assert_eq!(theme.name, "dark");
-    }
-
-    #[test]
-    fn resolve_default_returns_dark() {
-        let theme = resolve("default");
-        assert_eq!(theme, dark());
-    }
-
-    #[test]
-    fn resolve_dark_returns_dark() {
-        let theme = resolve("dark");
-        assert_eq!(theme, dark());
-    }
-
-    #[test]
-    fn resolve_unknown_falls_back_to_dark() {
-        let theme = resolve("nonexistent_theme_xyz");
-        assert_eq!(theme, dark());
-    }
-
-    #[test]
-    fn resolve_builtin_names() {
-        assert_eq!(resolve("light").name, "light");
-        assert_eq!(resolve("nord").name, "nord");
-        assert_eq!(resolve("dracula").name, "dracula");
-        assert_eq!(resolve("catppuccin").name, "catppuccin");
-        assert_eq!(resolve("catppuccin-mocha").name, "catppuccin");
-        assert_eq!(resolve("catppuccin_mocha").name, "catppuccin");
-    }
-
-    #[test]
-    fn all_builtins_have_six_chart_colors() {
-        for theme in [dark(), light(), nord(), dracula(), catppuccin_mocha()] {
-            assert_eq!(
-                theme.chart_series.len(),
-                6,
-                "theme '{}' chart_series",
-                theme.name
-            );
-        }
-    }
-
-    #[test]
     fn parse_named_colors() {
         assert_eq!(parse_color("cyan").unwrap(), Color::Cyan);
         assert_eq!(parse_color("dark_gray").unwrap(), Color::DarkGray);

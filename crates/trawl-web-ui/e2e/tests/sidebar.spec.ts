@@ -29,15 +29,15 @@ test('collapse is a preference that survives a reload', async ({ page }) => {
     .toBe('expanded');
 });
 
-for (const [route, label] of [
-  ['/search', 'Search'],
-  ['/search/history', 'History'],
-  ['/search/schema', 'Schema'],
-  ['/jobs/nets', 'Nets'],
-  ['/jobs/runs', 'Runs'],
-  ['/settings/health', 'Health'],
-] as const) {
-  test(`the current destination is marked and named in the crumb at ${route}`, async ({ page, request }) => {
+test('the current destination is marked and named in the crumb across routes', async ({ page, request }) => {
+  for (const [route, label] of [
+    ['/search', 'Search'],
+    ['/search/history', 'History'],
+    ['/search/schema', 'Schema'],
+    ['/jobs/nets', 'Nets'],
+    ['/jobs/runs', 'Runs'],
+    ['/settings/health', 'Health'],
+  ] as const) {
     await resetScenario(request, route === '/settings/health' ? 'health-viewer' : 'corpus');
     await page.goto(route);
     const current = page.locator('nav.rail .grp > a[aria-current="page"]');
@@ -45,8 +45,8 @@ for (const [route, label] of [
     await expect(current).toHaveAttribute('title', label);
     await expect(current).toHaveClass(/active/);
     await expect(page.locator(SEL.topbarCrumb)).toHaveText(label);
-  });
-}
+  }
+});
 
 test('the narrow overlay owns the layer, so the palette chord stays inert until it closes', async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 900 });

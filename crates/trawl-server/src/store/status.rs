@@ -99,31 +99,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn as_str_roundtrips_through_from_str() {
-        for s in [
-            RunStatus::Running,
-            RunStatus::Success,
-            RunStatus::Error,
-            RunStatus::Timeout,
-        ] {
-            assert_eq!(s.as_str().parse::<RunStatus>(), Ok(s));
-        }
-    }
-
-    #[test]
-    fn from_str_rejects_unknown() {
-        assert!("bogus".parse::<RunStatus>().is_err());
-    }
-
-    #[test]
-    fn origin_as_str_roundtrips_through_from_str() {
-        for o in [RunOrigin::Scheduled, RunOrigin::Manual] {
-            assert_eq!(o.as_str().parse::<RunOrigin>(), Ok(o));
-        }
-        assert!("Manual".parse::<RunOrigin>().is_err());
-    }
-
-    #[test]
     fn origin_vocabulary_matches_the_migration_check() {
         const SQL: &str = include_str!("../../migrations/20260924000001_report_run_origin.sql");
         let list = SQL

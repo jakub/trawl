@@ -179,7 +179,7 @@ if [[ ! -d "$CARGO_TARGET_DIR/duckdb-runtime-cache" && -d "$ROOT_DIR/target/duck
 fi
 
 echo "re2: building the harness at ${SHA:0:12} (outside the measured run)…" >&2
-binary="$(cd "$CHECKOUT" && cargo test -p trawl-engine --test re2_memory --release --no-run \
+binary="$(cd "$CHECKOUT" && cargo test -p trawl-engine --features evidence-harness --test re2_memory --release --no-run \
   --message-format=json-render-diagnostics |
   jq -r 'select(.target.name == "re2_memory") | .executable | select(. != null)' |
   tail -1)"

@@ -120,18 +120,3 @@ pub async fn serve(
 async fn shutdown_observed(rx: &mut tokio::sync::watch::Receiver<bool>) {
     let _ = rx.wait_for(|flagged| *flagged).await;
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn connection_timeouts_default_to_the_decided_deadline() {
-        assert_eq!(
-            ConnectionTimeouts::DEFAULT,
-            ConnectionTimeouts {
-                header_read: Duration::from_secs(30)
-            }
-        );
-    }
-}

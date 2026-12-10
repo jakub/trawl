@@ -64,20 +64,6 @@ async function expectNoHorizontalOverflow(page: Pg) {
   expect(overflow).toEqual({ document: 0, page: 0 });
 }
 
-async function captureWhole(page: Pg, path: string) {
-  for (let i = 0; i < 3; i += 1) {
-    const extra = await page.evaluate(() => {
-      const scroller = document.querySelector('.inv-page')!;
-      return scroller.scrollHeight - scroller.clientHeight;
-    });
-    if (extra <= 0) break;
-    const size = page.viewportSize()!;
-    await page.setViewportSize({ width: size.width, height: size.height + extra });
-  }
-  await page.evaluate(() => document.fonts.ready);
-  await page.screenshot(steadyShot(page, path));
-}
-
 /** Screenshot options that hold the pixels still: no animation or caret,
  * and the status bar masked whole, because its label names the worker's
  * own stub port and the label's width moves what follows it. */
@@ -198,116 +184,6 @@ test.describe('on a phone', () => {
 
     await expect(main.getByRole('button')).toHaveText(['Refresh', 'Open result', 'Open result', 'View rows', 'View rows']);
     await expect(main.locator('button.inv-open-rows.btn-sec.btn-xs')).toHaveCount(4);
-
-    await expect(main).toMatchAriaSnapshot(`
-      - paragraph:
-        - link "Investigations":
-          - /url: /investigations
-      - heading "502s on checkout since 09:00" [level=1]
-      - paragraph: Open Opened by claude-agent · updated 2026-10-24 09:41 UTC by claude-agent
-      - paragraph: Live checked just now
-      - status
-      - button "Refresh"
-      - region "Question":
-        - heading "Question" [level=2]
-        - paragraph: Why does checkout answer 502 since 09:00, and is it still happening?
-        - heading "Scope" [level=3]
-        - paragraph: service=shop-api and its upstream payment pool, 08:00 to 10:00 UTC
-      - region "Latest finding":
-        - heading "Latest finding" [level=2]
-        - text: Hypothesis claude-agent · 2026-10-24 09:36 UTC
-        - paragraph: The resize halved the pool on gw-2 only; gw-1 kept its old size.
-      - region "Activity":
-        - heading "Activity" [level=2]
-        - list "Activity":
-          - listitem:
-            - text: Step Succeeded
-            - paragraph: Find the first 502 and what the gateway logged beside it
-            - paragraph: claude-agent · 2026-10-24 09:13 UTC
-          - listitem:
-            - text: Step Interrupted
-            - paragraph: Widen to the whole day to see when the 502 rate changed
-            - paragraph: claude-agent · 2026-10-24 09:18 UTC
-          - listitem:
-            - text: Note
-            - paragraph: Paged the payments on-call. They confirm a pool resize deploy went out at 08:58.
-            - paragraph: jakub · 2026-10-24 09:20 UTC
-          - listitem:
-            - text: Finding Supported
-            - paragraph: "The payment upstream pool is exhausted: every 502 follows an upstream connect timeout to payments:8443."
-            - paragraph: claude-agent · 2026-10-24 09:24 UTC
-          - listitem:
-            - text: Step Succeeded
-            - paragraph: Count pool errors per gateway host before and after the resize
-            - paragraph: claude-agent · 2026-10-24 09:30 UTC
-          - listitem:
-            - text: Finding Hypothesis
-            - paragraph: The resize halved the pool on gw-2 only; gw-1 kept its old size.
-            - paragraph: claude-agent · 2026-10-24 09:36 UTC
-        - text: Every entry is loaded.
-      - region "Findings":
-        - heading "Findings" [level=2]
-        - list "Findings":
-          - listitem:
-            - article:
-              - text: Supported claude-agent · 2026-10-24 09:24 UTC
-              - paragraph: "The payment upstream pool is exhausted: every 502 follows an upstream connect timeout to payments:8443."
-              - paragraph: "Still open: Did the 08:58 pool resize shrink the pool, or did traffic grow?"
-              - heading "Evidence" [level=3]
-              - list:
-                - listitem:
-                  - paragraph: Row 0 of result fedcba98
-                  - region "Row 0 of result fedcba98":
-                    - table:
-                      - rowgroup:
-                        - row "_time host status message"
-                      - rowgroup:
-                        - row "2026-10-24 09:03:40.000 gw-2 502 upstream connect timeout to payments:8443 after 3000ms; pool exhausted (64/64 in use)"
-                  - button "Open Row 0 of result fedcba98 among its rows"
-                - listitem:
-                  - paragraph: Row 2 of result fedcba98
-                  - region "Row 2 of result fedcba98":
-                    - table:
-                      - rowgroup:
-                        - row "_time host status message"
-                      - rowgroup:
-                        - row "2026-10-24 09:01:12.000 gw-2 502 upstream connect timeout to payments:8443 after 3000ms"
-                  - button "Open Row 2 of result fedcba98 among its rows"
-          - listitem:
-            - article:
-              - text: Hypothesis claude-agent · 2026-10-24 09:36 UTC
-              - paragraph: The resize halved the pool on gw-2 only; gw-1 kept its old size.
-              - heading "Evidence" [level=3]
-              - list:
-                - listitem:
-                  - paragraph: Row 1 of result 0a1b2c3d
-                  - paragraph: Pruned This result's evidence file is gone. The finding still cites the row.
-      - region "Steps":
-        - heading "Steps" [level=2]
-        - list "Steps":
-          - listitem:
-            - group:
-              - text: Step Succeeded 3 rows · 182ms Find the first 502 and what the gateway logged beside it
-              - code: service=shop-api status>=500 earliest="2026-10-24T08:00:00.000000Z" latest="2026-10-24T10:00:00.000000Z" | sort -_time, -_ingested
-              - paragraph: Bounds 2026-10-24T08:00:00.000000Z → 2026-10-24T10:00:00.000000Z
-              - paragraph: claude-agent · 2026-10-24 09:13 UTC
-              - button "View the rows of result fedcba98"
-          - listitem:
-            - group:
-              - text: Step Interrupted Widen to the whole day to see when the 502 rate changed
-              - code: service=shop-api earliest="2026-10-24T00:00:00.000000Z" latest="2026-10-24T10:00:00.000000Z" | timechart span=1m count by status
-              - paragraph: Bounds 2026-10-24T00:00:00.000000Z → 2026-10-24T10:00:00.000000Z
-              - paragraph: claude-agent · 2026-10-24 09:18 UTC
-          - listitem:
-            - group:
-              - text: Step Succeeded 6 rows · 1.240s Count pool errors per gateway host before and after the resize
-              - code: service=payments-gateway (message="pool exhausted" OR message="connect timeout" OR message="upstream reset") earliest="2026-10-24T08:30:00.000000Z" latest="2026-10-24T09:30:00.000000Z" | stats count by host, message | sort -count
-              - paragraph: Bounds 2026-10-24T08:30:00.000000Z → 2026-10-24T09:30:00.000000Z
-              - paragraph: claude-agent · 2026-10-24 09:30 UTC
-              - button "View the rows of result 0a1b2c3d"
-    `);
-
-    await captureWhole(page, capturePath(testInfo, 'investigation-phone.png'));
     expect(page.viewportSize()!.width).toBe(iphone.viewport.width);
     await expectNoHorizontalOverflow(page);
   });

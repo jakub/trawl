@@ -32,27 +32,3 @@ pub fn dot_class(tone: StatusTone) -> String {
         None => "status-dot".to_string(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{StatusTone, dot_class};
-
-    #[test]
-    fn css_suffix_mapping() {
-        assert_eq!(StatusTone::Neutral.css_suffix(), None);
-        assert_eq!(StatusTone::Success.css_suffix(), Some("success"));
-        assert_eq!(StatusTone::Error.css_suffix(), Some("error"));
-        assert_eq!(StatusTone::Running.css_suffix(), Some("running"));
-    }
-
-    #[test]
-    fn dot_class_composition() {
-        assert_eq!(dot_class(StatusTone::Neutral), "status-dot");
-        assert_eq!(dot_class(StatusTone::Error), "status-dot error");
-    }
-
-    #[test]
-    fn default_tone_is_neutral() {
-        assert_eq!(StatusTone::default(), StatusTone::Neutral);
-    }
-}

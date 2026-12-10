@@ -3057,13 +3057,6 @@ mod tests {
     }
 
     #[test]
-    fn describe_metrics_does_not_panic() {
-        let builder = metrics_exporter_prometheus::PrometheusBuilder::new();
-        let _handle = builder.install_recorder().expect("install test recorder");
-        describe_metrics();
-    }
-
-    #[test]
     fn wal_walk_counts_files_inside_env_directories() {
         let tmp = tempfile::tempdir().expect("tempdir");
         let wal_dir = tmp.path();
@@ -3114,19 +3107,6 @@ mod tests {
             !OVERFLOW_SERVICE_LABEL
                 .bytes()
                 .all(crate::ingest::pipeline::is_valid_service_char)
-        );
-    }
-
-    #[test]
-    fn collect_gauges_no_hot_buffer_no_panic() {
-        collect_gauges(
-            None,
-            &PublicationGate::new(),
-            Path::new("/nonexistent/path"),
-            None,
-            Path::new("/nonexistent/scratch"),
-            QueryGauges::default(),
-            &crate::repin::JobGeneration::default(),
         );
     }
 

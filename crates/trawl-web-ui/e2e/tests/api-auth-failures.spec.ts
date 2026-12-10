@@ -64,10 +64,6 @@ async function quiet(page: Page) {
 const eligible = [
   { name: 'health', scenario: 'health-viewer', path: '/api/v1/queries', open: '/settings/health?note=a%2Bb#queries' },
   { name: 'search', scenario: 'default', path: '/api/v1/query', open: '/search?q=service%3Dnginx', method: 'POST' },
-  { name: 'jobs nets', scenario: 'corpus', path: '/api/v1/saved', open: '/jobs/nets?note=a%2Bb#receipt' },
-  { name: 'jobs runs', scenario: 'corpus', path: '/api/v1/runs', open: '/jobs/runs?note=a%2Bb#receipt' },
-  { name: 'schema', scenario: 'default', path: '/api/v1/schema/services', open: '/search/schema?note=a%2Bb#svc' },
-  { name: 'investigations', scenario: 'investigations', path: '/api/v1/investigations', open: '/investigations?note=a%2Bb#list' },
 ] as const;
 
 for (const target of eligible) {

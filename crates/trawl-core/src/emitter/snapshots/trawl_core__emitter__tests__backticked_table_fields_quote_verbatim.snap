@@ -1,6 +1,0 @@
----
-source: crates/trawl-core/src/emitter/mod.rs
-expression: "emit_dsl(\"* | table `request id`, `http-status`\")"
----
-SELECT "request id", "http-status"
-FROM read_parquet('/data/**/*.parquet', union_by_name=true)

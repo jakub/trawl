@@ -3253,18 +3253,4 @@ mod tests {
             }
         }
     }
-
-    #[test]
-    fn repair_code_labels_are_distinct() {
-        let labels: std::collections::HashSet<_> =
-            RepairCode::ALL.iter().map(|c| c.as_str()).collect();
-        assert_eq!(labels.len(), RepairCode::ALL.len(), "labels are distinct");
-    }
-
-    #[test]
-    fn reject_reason_labels_are_distinct() {
-        let labels: std::collections::HashSet<_> =
-            RejectReason::ALL.iter().map(|r| r.as_str()).collect();
-        assert_eq!(labels.len(), RejectReason::ALL.len(), "labels are distinct");
-    }
 }

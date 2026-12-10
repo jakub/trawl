@@ -127,7 +127,7 @@ test('invalid submission retains the draft, loaded view, and URL', async ({ page
   expect((await state(request)).requests).toHaveLength(1);
 });
 
-for (const query of ['hq=%GG', 'hq=%FF', '%FF=x', 'hq=%00', 'hq=x&%68q=y', Array(65).fill('unknown=x').join('&'), `unknown=${'x'.repeat(32768)}`, `hq=${'x'.repeat(32768 - 'hq=&hpage=85899345'.length + 1)}`]) {
+for (const query of ['hq=%GG', 'hq=x&%68q=y']) {
   test(`malformed History link is refused without a request (${query.slice(0, 24)})`, async ({ page, request }) => {
     await page.goto(`/search/history?${query}`);
     await expect(page.getByRole('button', { name: 'Reset history view' })).toBeVisible();

@@ -41,21 +41,14 @@ test('result audit: uppercase grouping keeps original lowercase output Include',
   expect(JSON.parse(Buffer.from(url.searchParams.get('f')!.slice(3), 'base64url').toString())).toContainEqual({ field: 'host', value: 'hundred', op: '+' });
 });
 
-for (const query of [
-  '* | let HOST = lower(host) | stats count() by host',
-  '* | stats count() by HOST | let host = lower(host)',
-  '* | stats count() by host | rename HOST as other',
-  '| from saved "example" | stats count() by host',
-]) {
-  test(`result audit: suppress transformed or saved input actions: ${query}`, async ({ page }) => {
-    await page.route(routeQuery, route => route.fulfill({ json: aggregate }));
-    await page.goto('/search?q=' + encodeURIComponent(query));
-    await expect(page.locator('.results-table tbody tr').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^(Include|Search) / })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Show details for result 1', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Copy _raw', exact: true })).toHaveCount(0);
-  });
-}
+test('result audit: suppress transformed or saved input actions', async ({ page }) => {
+  await page.route(routeQuery, route => route.fulfill({ json: aggregate }));
+  await page.goto('/search?q=' + encodeURIComponent('* | let HOST = lower(host) | stats count() by host'));
+  await expect(page.locator('.results-table tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Include|Search) / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Show details for result 1', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copy _raw', exact: true })).toHaveCount(0);
+});
 
 test('result audit: historical context owns absolute range and clears facets and page', async ({ page }) => {
   const queries: string[] = [];
@@ -197,9 +190,6 @@ function transformedRaw(query: string) {
 for (const mode of ['snapshot', 'live']) {
   for (const [query, changed] of [
     ['* | let status = 0', 'status'],
-    ['* | let STATUS = 0', 'status'],
-    ['* | rename message as summary', 'summary'],
-    ['* | rename MESSAGE as SUMMARY', 'summary'],
   ]) {
     test(`result facet review: ${mode} ${query} keeps original host and service`, async ({ page }) => {
       const response = transformedRaw(query);

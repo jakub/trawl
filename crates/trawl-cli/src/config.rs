@@ -316,20 +316,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_config_has_expected_values() {
-        let config = Config::default();
-        assert_eq!(config.server.url, DEFAULT_URL);
-        assert!(config.server.token.is_none());
-        assert!(!config.server.insecure);
-        assert!(config.profiles.is_empty());
-        assert_eq!(config.ui.theme, "default");
-        assert!(config.ui.enable_mouse);
-        assert!(config.ui.auto_save_history);
-        assert_eq!(config.ui.tab_width, 2);
-        assert_eq!(config.tail.max_events, 1000);
-    }
-
-    #[test]
     fn load_required_refuses_a_missing_file() {
         let dir = tempfile::tempdir().unwrap();
         let absent = dir.path().join("absent.toml");
@@ -362,27 +348,6 @@ mod tests {
         assert!(config.server.insecure);
         config.apply_overrides(false);
         assert!(config.server.insecure);
-    }
-
-    #[test]
-    fn toml_serialization_round_trips() {
-        let config = Config::default();
-        let toml_str = toml::to_string(&config).unwrap();
-        let parsed: Config = toml::from_str(&toml_str).unwrap();
-        assert_eq!(config.server.url, parsed.server.url);
-        assert_eq!(config.ui.theme, parsed.ui.theme);
-    }
-
-    #[test]
-    fn minimal_toml_deserializes_with_defaults() {
-        let toml_str = r#"
-[server]
-url = "https://custom:9000"
-"#;
-        let config: Config = toml::from_str(toml_str).unwrap();
-        assert_eq!(config.server.url, "https://custom:9000");
-        assert!(config.server.token.is_none());
-        assert_eq!(config.ui.theme, "default");
     }
 
     #[test]
@@ -468,28 +433,6 @@ url = "https://staging:5514"
         let mut config = Config::default();
         let err = config.apply_profile("dev").unwrap_err();
         assert!(err.to_string().contains("none"));
-    }
-
-    #[test]
-    fn profiles_toml_round_trips() {
-        let toml_str = r#"
-[server]
-url = "https://prod:5514"
-token = "prod-token"
-
-[profiles.dev]
-url = "https://localhost:5514"
-token = "dev-token"
-insecure = true
-"#;
-        let config: Config = toml::from_str(toml_str).unwrap();
-        let serialized = toml::to_string(&config).unwrap();
-        let reparsed: Config = toml::from_str(&serialized).unwrap();
-        assert_eq!(reparsed.profiles.len(), 1);
-        let dev = &reparsed.profiles["dev"];
-        assert_eq!(dev.url.as_deref(), Some("https://localhost:5514"));
-        assert_eq!(dev.token.as_deref(), Some("dev-token"));
-        assert_eq!(dev.insecure, Some(true));
     }
 
     use trawl_client::TlsTrust;

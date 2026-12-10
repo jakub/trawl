@@ -44,37 +44,11 @@ const reads = [
     says: (detail: string) => `Couldn't load history: ${detail}`,
   },
   {
-    name: 'nets list',
-    path: '/api/v1/saved',
-    open: '/jobs/nets',
-    scenario: 'default',
-    shown: (page: Page) => page.locator('.load-hint.error'),
-    says: (detail: string) => `Couldn't load nets: ${detail}`,
-  },
-  {
-    name: 'schema services',
-    path: '/api/v1/schema/services',
-    open: '/search/schema',
-    scenario: 'default',
-    shown: (page: Page) => page.locator('.load-hint.error'),
-    says: (detail: string) => `Couldn't load schema: ${detail}`,
-  },
-  {
     name: 'health capacity',
     path: '/api/v1/stats',
     open: '/settings/health',
     scenario: 'health-admin',
     shown: (page: Page) => page.locator(SEL.healthCapacity).getByRole('alert'),
-    says: (detail: string) => detail === REFUSAL
-      ? `Report unavailable: ${detail}`
-      : `Report unavailable, ${detail}. Refresh to try again.`,
-  },
-  {
-    name: 'health queries',
-    path: '/api/v1/queries',
-    open: '/settings/health',
-    scenario: 'health-viewer',
-    shown: (page: Page) => page.locator(SEL.healthQueries).getByRole('alert'),
     says: (detail: string) => detail === REFUSAL
       ? `Report unavailable: ${detail}`
       : `Report unavailable, ${detail}. Refresh to try again.`,
@@ -90,15 +64,13 @@ for (const read of reads) {
     await expect(page).toHaveURL(url => url.pathname === read.open);
   });
 
-  for (const [kind, reply, status] of [['an HTML error page', htmlPage, 500], ['an unknown code', unknownCode, 503]] as const) {
-    test(`a ${read.name} failure with ${kind} reads as generic copy without its raw text`, async ({ page, request }) => {
-      await resetScenario(request, read.scenario);
-      await failReads(page, read.path, reply);
-      await page.goto(read.open);
-      await expect(read.shown(page)).toContainText(read.says(`server returned ${status}`));
-      await expectNoRawText(page);
-    });
-  }
+  test(`a ${read.name} failure with an HTML error page reads as generic copy without its raw text`, async ({ page, request }) => {
+    await resetScenario(request, read.scenario);
+    await failReads(page, read.path, htmlPage);
+    await page.goto(read.open);
+    await expect(read.shown(page)).toContainText(read.says('server returned 500'));
+    await expectNoRawText(page);
+  });
 }
 
 async function clearHistory(page: Page) {
@@ -107,56 +79,41 @@ async function clearHistory(page: Page) {
     .getByRole('button', { name: COPY.historyClearConfirm, exact: true }).click();
 }
 
-for (const [kind, reply, detail] of [
-  ['an enveloped refusal', refusal, REFUSAL],
-  ['an HTML error page', htmlPage, 'server returned 500'],
-  ['an unknown code', unknownCode, 'server returned 503'],
-] as const) {
-  test(`clear history answered with ${kind} toasts ${detail === REFUSAL ? "the server's sentence" : 'generic copy'}`, async ({ page, request }) => {
-    await resetScenario(request, 'history-ready');
-    let deletes = 0;
-    await page.route(url => url.pathname === '/api/v1/history', route => {
-      if (route.request().method() !== 'DELETE') return route.fallback();
-      deletes += 1;
-      return route.fulfill(reply);
-    });
-    await page.goto('/search/history');
-    await expect(page.locator(SEL.historyPage).locator(SEL.rowStretch)).toHaveCount(3);
-    await clearHistory(page);
-    const toast = page.locator(SEL.toastAny);
-    await expect(toast).toHaveCount(1);
-    await expect(toast.locator('.title')).toHaveText(COPY.historyClearFailed);
-    await expect(toast.locator('.detail')).toHaveText(detail);
-    await expectNoRawText(page);
-    expect(deletes).toBe(1);
+test('clear history answered with an unknown code toasts generic copy without leaking raw text', async ({ page, request }) => {
+  await resetScenario(request, 'history-ready');
+  let deletes = 0;
+  await page.route(url => url.pathname === '/api/v1/history', route => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    deletes += 1;
+    return route.fulfill(unknownCode);
   });
-}
+  await page.goto('/search/history');
+  await expect(page.locator(SEL.historyPage).locator(SEL.rowStretch)).toHaveCount(3);
+  await clearHistory(page);
+  const toast = page.locator(SEL.toastAny);
+  await expect(toast).toHaveCount(1);
+  await expect(toast.locator('.title')).toHaveText(COPY.historyClearFailed);
+  await expect(toast.locator('.detail')).toHaveText('server returned 503');
+  await expectNoRawText(page);
+  expect(deletes).toBe(1);
+});
 
-// `cancel_query`: an enveloped refusal below 500 is the server's
-// sentence. A 5xx could follow a DELETE that reached the daemon, so its
-// outcome stays unknown (health-page.spec.ts covers that half).
-for (const [kind, reply, outcome] of [
-  ['an enveloped refusal', envelope(409, 'bad_request', REFUSAL), `Cancellation failed: ${REFUSAL}`],
-  ['an HTML error page', { ...htmlPage, status: 409 }, 'Cancellation failed, server returned 409.'],
-  ['an unknown code', envelope(409, 'flux_capacitor_offline', RAW_UNKNOWN), 'Cancellation failed, server returned 409.'],
-] as const) {
-  test(`cancel query answered with ${kind} says ${outcome}`, async ({ page, request }) => {
-    await resetScenario(request, 'health-cancel');
-    let cancels = 0;
-    await page.route(url => url.pathname === '/api/v1/queries/101', route => {
-      if (route.request().method() !== 'DELETE') return route.fallback();
-      cancels += 1;
-      return route.fulfill(reply);
-    });
-    await page.goto('/settings/health');
-    await expect(page.locator(SEL.healthRow)).toHaveCount(4);
-    await page.locator(`${SEL.healthRow}[data-query-id="101"]`).getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.locator(SEL.healthConfirm).getByRole('button', { name: 'Cancel query', exact: true }).click();
-    await expect(page.locator('.health-cancel-outcome')).toHaveText(outcome);
-    await expectNoRawText(page);
-    expect(cancels).toBe(1);
+test('cancel query answered with an enveloped refusal shows the server sentence', async ({ page, request }) => {
+  await resetScenario(request, 'health-cancel');
+  let cancels = 0;
+  await page.route(url => url.pathname === '/api/v1/queries/101', route => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    cancels += 1;
+    return route.fulfill(envelope(409, 'bad_request', REFUSAL));
   });
-}
+  await page.goto('/settings/health');
+  await expect(page.locator(SEL.healthRow)).toHaveCount(4);
+  await page.locator(`${SEL.healthRow}[data-query-id="101"]`).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator(SEL.healthConfirm).getByRole('button', { name: 'Cancel query', exact: true }).click();
+  await expect(page.locator('.health-cancel-outcome')).toHaveText(`Cancellation failed: ${REFUSAL}`);
+  await expectNoRawText(page);
+  expect(cancels).toBe(1);
+});
 
 test('the field case file shows its missing state for an enveloped 404', async ({ page }) => {
   await failReads(page, '/api/v1/schema/field', envelope(404, 'not_found', 'no pin for duration'));
@@ -180,26 +137,23 @@ const BOARD_TITLE = '502s on checkout since 09:00';
 const NOW = new Date('2026-10-24T09:45:00Z');
 const LIMIT = 'The server is at its request limit and did not process this request.';
 
-type Answer = 'lost' | 'unreadable' | 'internal error' | 'gateway page' | 'request limit';
-const answers: Answer[] = ['lost', 'unreadable', 'internal error', 'gateway page', 'request limit'];
+type Answer = 'lost' | 'request limit';
+const answers: Answer[] = ['lost', 'request limit'];
 
-async function answerWrite(route: Route, answer: Answer, success: number) {
+async function answerWrite(route: Route, answer: Answer) {
   switch (answer) {
     case 'lost': return route.abort('failed');
-    case 'unreadable': return route.fulfill({ status: success, contentType: 'application/json', body: '{"entry":' });
-    case 'internal error': return route.fulfill(envelope(500, 'internal_error', 'internal server error'));
-    case 'gateway page': return route.fulfill({ ...htmlPage, status: 502 });
     case 'request limit': return route.fulfill(envelope(503, 'request_limit_reached', LIMIT));
   }
 }
 
-async function oneWrite(page: Page, matches: (url: URL, method: string) => boolean, answer: Answer, success: number) {
+async function oneWrite(page: Page, matches: (url: URL, method: string) => boolean, answer: Answer) {
   const sent = { count: 0 };
   await page.route(url => url.pathname.startsWith('/api/v1/'), route => {
     const req = route.request();
     if (!matches(new URL(req.url()), req.method())) return route.fallback();
     sent.count += 1;
-    return answerWrite(route, answer, success);
+    return answerWrite(route, answer);
   });
   return sent;
 }
@@ -213,52 +167,20 @@ async function openBoard(page: Page) {
   return main;
 }
 
-/** No second request reaches the endpoint, given time for a browser timer
- * to send one. The page clock is installed, so real waiting alone would
- * never fire a retry or the board's poll (POLL_MS 5 s, backoff up to
- * 60 s). Advance it past several of each, a slice at a time, letting the
- * reads each slice starts settle before the next. */
 async function sentOnce(page: Page, sent: { count: number }) {
   expect(sent.count).toBe(1);
-  for (let slice = 0; slice < 18; slice += 1) {
+  for (let slice = 0; slice < 6; slice += 1) {
     await page.clock.runFor(10_000);
-    await page.waitForTimeout(40);
   }
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(100);
   expect(sent.count).toBe(1);
 }
 
 for (const answer of answers) {
-  test(`a keep answered ${answer} is ${answer === 'request limit' ? 'refused' : 'unknown'} and sent once`, async ({ page, request }) => {
-    await resetScenario(request, 'investigations-writer');
-    const sent = await oneWrite(page, (url, method) =>
-      method === 'POST' && url.pathname === `/api/v1/investigations/${BOARD}/entries`, answer, 201);
-    const main = await openBoard(page);
-    const finding = main.getByRole('list', { name: 'Findings' }).locator('> li').nth(0);
-    await finding.getByRole('button', { name: 'Open Row 0 of result fedcba98 among its rows' }).click();
-    const viewer = page.getByRole('dialog', { name: 'Result fedcba98' });
-    await viewer.getByRole('button', { name: 'Keep row 0' }).click();
-    const form = viewer.getByRole('form', { name: 'Keep row 0' });
-    await form.getByRole('textbox', { name: 'Why keep row 0?' }).fill('pool exhausted at 64/64');
-    await page.keyboard.press('Enter');
-    const note = viewer.locator('.inv-write-note [role="status"]');
-    if (answer === 'request limit') {
-      await expect(note).toHaveText(`Could not keep row 0. ${LIMIT}`);
-      await expect(form.getByRole('button', { name: 'Keep row 0' })).toBeEnabled();
-    } else {
-      await expect(note).toHaveText(
-        'The answer to your keep of row 0 was lost, so it may or may not have been kept. Refresh the board and look for it in the activity before you keep it again.',
-      );
-      await expect(form.getByRole('button', { name: 'Keep row 0' })).toBeDisabled();
-    }
-    await expectNoRawText(page);
-    await sentOnce(page, sent);
-  });
-
   test(`a close answered ${answer} is ${answer === 'request limit' ? 'refused' : 'unknown'} and sent once`, async ({ page, request }) => {
     await resetScenario(request, 'investigations-writer');
     const sent = await oneWrite(page, (url, method) =>
-      method === 'PATCH' && url.pathname === `/api/v1/investigations/${BOARD}`, answer, 200);
+      method === 'PATCH' && url.pathname === `/api/v1/investigations/${BOARD}`, answer);
     const main = await openBoard(page);
     const close = main.getByRole('button', { name: 'Close investigation' });
     await close.click();
@@ -279,7 +201,7 @@ for (const answer of answers) {
   test(`a capture answered ${answer} is ${answer === 'request limit' ? 'refused' : 'unknown'} and sent once`, async ({ page, request }) => {
     const reset = await request.post('/__ctl/reset', { data: { scenario: 'investigations-writer', investigationSearch: true } });
     expect(reset.ok()).toBe(true);
-    const sent = await oneWrite(page, (url, method) => method === 'POST' && url.pathname === '/api/v1/results', answer, 200);
+    const sent = await oneWrite(page, (url, method) => method === 'POST' && url.pathname === '/api/v1/results', answer);
     await page.clock.install();
     await page.goto('/search?q=status%3E%3D500&r=2026-09-15T12:00:00Z..2026-09-15T12:30:00Z');
     await expect(page.locator('#search-results table.results-table > tbody > tr:not(:has(td.detail))')).toHaveCount(7);

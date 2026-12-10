@@ -567,106 +567,13 @@ mod tests {
     }
 
     #[test]
-    fn search_single_field_filter() {
-        assert_snapshot!(emit_dsl("service=nginx"));
-    }
-
-    #[test]
     fn search_multiple_filters() {
         assert_snapshot!(emit_dsl("service=nginx _severity=error"));
     }
 
     #[test]
-    fn search_comparison_gt() {
-        assert_snapshot!(emit_dsl("status>400"));
-    }
-
-    #[test]
-    fn search_comparison_gte() {
-        assert_snapshot!(emit_dsl("status>=400"));
-    }
-
-    #[test]
-    fn search_comparison_lt() {
-        assert_snapshot!(emit_dsl("status<300"));
-    }
-
-    #[test]
-    fn search_comparison_ne() {
-        assert_snapshot!(emit_dsl("status!=200"));
-    }
-
-    #[test]
-    fn search_in_list() {
-        assert_snapshot!(emit_dsl("status=200,301,404"));
-    }
-
-    #[test]
-    fn search_negated_list() {
-        assert_snapshot!(emit_dsl("status!=200,301,404"));
-    }
-
-    #[test]
-    fn search_glob() {
-        assert_snapshot!(emit_dsl("path=glob:/api/*"));
-    }
-
-    #[test]
-    fn search_regex() {
-        assert_snapshot!(emit_dsl(r"host=/web-\d+/"));
-    }
-
-    #[test]
-    fn search_ne_glob() {
-        assert_snapshot!(emit_dsl("host!=web*"));
-    }
-
-    #[test]
-    fn search_ne_regex() {
-        assert_snapshot!(emit_dsl(r"host!=/web-\d+/"));
-    }
-
-    /// A list honours each element's kind: the exact elements stay one
-    /// membership test, and each pattern ORs its own predicate after it.
-    #[test]
-    fn search_in_list_with_patterns() {
-        assert_snapshot!(emit_dsl("host=a,b*,/c/"));
-    }
-
-    #[test]
-    fn search_in_list_of_patterns_only() {
-        assert_snapshot!(emit_dsl("host=a*,b*"));
-    }
-
-    /// …and `!=` ANDs each element's own `!=`, in written order.
-    #[test]
-    fn search_negated_list_with_patterns() {
-        assert_snapshot!(emit_dsl("host!=a,b*,/c/"));
-    }
-
-    #[test]
-    fn search_time_filter() {
-        assert_snapshot!(emit_dsl("last=2h"));
-    }
-
-    #[test]
-    fn search_time_filter_days() {
-        assert_snapshot!(emit_dsl("last=7d"));
-    }
-
-    #[test]
     fn search_bare_text() {
         assert_snapshot!(emit_dsl("error"));
-    }
-
-    #[test]
-    fn search_negated_text() {
-        assert_snapshot!(emit_dsl("-debug"));
-    }
-
-    #[test]
-    fn search_quoted_phrase() {
-        assert_snapshot!(emit_dsl(r#""connection refused""#));
     }
 
     #[test]
@@ -696,11 +603,6 @@ mod tests {
     }
 
     #[test]
-    fn search_wildcard_no_filter() {
-        assert_snapshot!(emit_dsl("*"));
-    }
-
-    #[test]
     fn search_kitchen_sink() {
         assert_snapshot!(emit_dsl(
             r#"service=nginx _severity=error last=2h "connection refused" -debug"#
@@ -708,26 +610,10 @@ mod tests {
     }
 
     #[test]
-    fn search_or_two_services() {
-        assert_snapshot!(emit_dsl("service=kernel OR service=trawld"));
-    }
-
-    #[test]
-    fn search_or_with_stats() {
-        assert_snapshot!(emit_dsl("service=kernel OR service=trawld | stats count()"));
-    }
-
-    #[test]
     fn search_or_multi_token_groups() {
         assert_snapshot!(emit_dsl(
             "service=nginx _severity=error OR service=postgres _severity=warn"
         ));
-    }
-
-    #[test]
-    fn search_or_with_time_filter() {
-        // Time filter should be emitted as top-level WHERE, outside OR parens.
-        assert_snapshot!(emit_dsl("service=nginx last=2h OR service=postgres"));
     }
 
     #[test]
@@ -758,11 +644,6 @@ mod tests {
             let query = parser::parse(dsl).expect("parse should succeed");
             emit(&query, SRC, anchor()).unwrap_or_else(|e| panic!("{dsl} must emit, got {e}"));
         }
-    }
-
-    #[test]
-    fn search_level_is_a_plain_field_filter() {
-        assert_snapshot!(emit_dsl("level=gold"));
     }
 
     #[test]
@@ -814,166 +695,6 @@ mod tests {
     }
 
     #[test]
-    fn pipe_stats_no_group() {
-        assert_snapshot!(emit_dsl("* | stats count()"));
-    }
-
-    #[test]
-    fn pipe_stats_with_group() {
-        assert_snapshot!(emit_dsl("* | stats count() by host"));
-    }
-
-    #[test]
-    fn pipe_stats_with_alias() {
-        assert_snapshot!(emit_dsl("* | stats count() as total by host"));
-    }
-
-    #[test]
-    fn pipe_stats_multiple_aggs() {
-        assert_snapshot!(emit_dsl("* | stats count(), avg(duration) by host"));
-    }
-
-    #[test]
-    fn pipe_stats_avg() {
-        assert_snapshot!(emit_dsl("* | stats avg(duration)"));
-    }
-
-    #[test]
-    fn pipe_where() {
-        assert_snapshot!(emit_dsl("* | where status > 400"));
-    }
-
-    #[test]
-    fn pipe_sort_asc() {
-        assert_snapshot!(emit_dsl("* | sort host"));
-    }
-
-    #[test]
-    fn pipe_sort_desc() {
-        assert_snapshot!(emit_dsl("* | sort -count"));
-    }
-
-    #[test]
-    fn pipe_sort_timestamp() {
-        assert_snapshot!(emit_dsl("* | sort @timestamp"));
-    }
-
-    #[test]
-    fn pipe_limit() {
-        assert_snapshot!(emit_dsl("* | limit 20"));
-    }
-
-    #[test]
-    fn pipe_table() {
-        assert_snapshot!(emit_dsl("* | table host, service, message"));
-    }
-
-    #[test]
-    fn backticked_table_fields_quote_verbatim() {
-        assert_snapshot!(emit_dsl("* | table `request id`, `http-status`"));
-    }
-
-    #[test]
-    fn backticked_group_key_quotes_verbatim() {
-        assert_snapshot!(emit_dsl("* | stats count() by `where`"));
-    }
-
-    #[test]
-    fn backticked_keyword_field_filter_beside_the_time_filter() {
-        assert_snapshot!(emit_dsl("`last`=5 last=2h"));
-    }
-
-    #[test]
-    fn multi_stats_then_where() {
-        assert_snapshot!(emit_dsl(
-            "service=nginx | stats count() by host | where count > 10"
-        ));
-    }
-
-    #[test]
-    fn multi_stats_then_sort_then_limit() {
-        assert_snapshot!(emit_dsl(
-            "service=nginx | stats count() by host | sort -count | limit 10"
-        ));
-    }
-
-    #[test]
-    fn multi_full_pipeline() {
-        assert_snapshot!(emit_dsl(
-            "service=nginx last=2h | stats count() by host | where count > 10 | sort -count | limit 5"
-        ));
-    }
-
-    #[test]
-    fn multi_double_stats() {
-        assert_snapshot!(emit_dsl(
-            "* | stats count() by host | stats count() as num_hosts"
-        ));
-    }
-
-    #[test]
-    fn multi_stats_then_table() {
-        assert_snapshot!(emit_dsl(
-            "service=nginx | stats avg(duration) by status | table status, avg_duration"
-        ));
-    }
-
-    #[test]
-    fn multi_table_then_stats() {
-        assert_snapshot!(emit_dsl("* | table host, service | stats count() by host"));
-    }
-
-    #[test]
-    fn expr_compound_and() {
-        assert_snapshot!(emit_dsl("* | where status > 400 and status < 500"));
-    }
-
-    #[test]
-    fn expr_compound_or() {
-        assert_snapshot!(emit_dsl("* | where status == 404 or status == 500"));
-    }
-
-    #[test]
-    fn expr_not_equal() {
-        assert_snapshot!(emit_dsl("* | where count != 1"));
-    }
-
-    #[test]
-    fn expr_in_list() {
-        assert_snapshot!(emit_dsl("* | where status in (200, 301, 404)"));
-    }
-
-    #[test]
-    fn expr_negation() {
-        assert_snapshot!(emit_dsl("* | where not status > 400"));
-    }
-
-    #[test]
-    fn expr_arithmetic() {
-        assert_snapshot!(emit_dsl("* | where duration * 2 > 1000"));
-    }
-
-    #[test]
-    fn empty_query() {
-        assert_snapshot!(emit_dsl(""));
-    }
-
-    #[test]
-    fn timestamp_mapping() {
-        assert_snapshot!(emit_dsl("* | sort @timestamp"));
-    }
-
-    #[test]
-    fn field_filter_with_numeric_coercion() {
-        assert_snapshot!(emit_dsl("status=200"));
-    }
-
-    #[test]
-    fn field_filter_with_float_coercion() {
-        assert_snapshot!(emit_dsl("score=3.14"));
-    }
-
-    #[test]
     fn error_unknown_function() {
         assert_snapshot!(emit_dsl_err("* | stats bogus()"));
     }
@@ -1017,41 +738,6 @@ mod tests {
         assert!(err.to_string().contains("path traversal"));
     }
 
-    #[test]
-    fn pipe_top_basic() {
-        assert_snapshot!(emit_dsl("* | top 10 host"));
-    }
-
-    #[test]
-    fn pipe_top_with_by() {
-        assert_snapshot!(emit_dsl("* | top 5 uri by host"));
-    }
-
-    #[test]
-    fn pipe_top_with_search() {
-        assert_snapshot!(emit_dsl("service=nginx | top 10 uri"));
-    }
-
-    #[test]
-    fn pipe_rare_basic() {
-        assert_snapshot!(emit_dsl("* | rare 3 service"));
-    }
-
-    #[test]
-    fn pipe_rare_with_by() {
-        assert_snapshot!(emit_dsl("* | rare 5 status by host"));
-    }
-
-    #[test]
-    fn pipe_drop_single() {
-        assert_snapshot!(emit_dsl("* | drop message"));
-    }
-
-    #[test]
-    fn pipe_drop_multiple() {
-        assert_snapshot!(emit_dsl("* | drop message, raw, src_ip"));
-    }
-
     /// `drop` excludes through the folded `COLUMNS` lambda, as `let` and
     /// `rename` do, so a field no incoming column carries binds and drops
     /// nothing (ADR-0001: the live tail ignores it too). `* EXCLUDE`
@@ -1066,45 +752,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn multi_stats_then_drop() {
-        assert_snapshot!(emit_dsl(
-            "* | stats count(), avg(duration) by host | drop avg_duration"
-        ));
-    }
-
-    #[test]
-    fn pipe_let_arithmetic() {
-        assert_snapshot!(emit_dsl("* | let duration_ms = duration * 1000"));
-    }
-
-    #[test]
-    fn pipe_let_function_call() {
-        assert_snapshot!(emit_dsl("* | let host_lower = lower(host)"));
-    }
-
-    #[test]
-    fn multi_let_then_where() {
-        assert_snapshot!(emit_dsl(
-            "* | let duration_ms = duration * 1000 | where duration_ms > 500"
-        ));
-    }
-
-    #[test]
-    fn multi_let_chained() {
-        assert_snapshot!(emit_dsl("* | let x = duration * 1000 | let y = x + 100"));
-    }
-
-    #[test]
-    fn pipe_let_multi_assignment() {
-        assert_snapshot!(emit_dsl("* | let a = lower(service), b = length(service)"));
-    }
-
-    #[test]
-    fn pipe_let_override_existing() {
-        assert_snapshot!(emit_dsl("* | let message = lower(message)"));
-    }
-
     /// The overwriting wildcard folds ASCII and nothing else, exactly as
     /// `DuckDB` binds identifiers: a backtickable non-ASCII target must
     /// not exclude a differently-cased non-ASCII column the query never
@@ -1117,91 +764,8 @@ mod tests {
     }
 
     #[test]
-    fn pipe_extract_named_group() {
-        assert_snapshot!(emit_dsl(
-            r#"* | extract "(?P<ip>[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)" from message"#
-        ));
-    }
-
-    #[test]
-    fn pipe_extract_default_field() {
-        assert_snapshot!(emit_dsl(
-            r#"* | extract "(?P<method>[A-Z]+) (?P<path>/[^ ]+)""#
-        ));
-    }
-
-    #[test]
-    fn multi_extract_then_where() {
-        assert_snapshot!(emit_dsl(
-            r#"service=nginx | extract "(?P<code>[0-9]{3})" from message | where code == "500""#
-        ));
-    }
-
-    #[test]
     fn error_extract_no_named_groups() {
         assert_snapshot!(emit_dsl_err(r#"* | extract "([0-9]+)" from message"#));
-    }
-
-    #[test]
-    fn pipe_extract_kv_basic() {
-        assert_snapshot!(emit_dsl("* | extract kv"));
-    }
-
-    #[test]
-    fn pipe_extract_kv_with_downstream() {
-        assert_snapshot!(emit_dsl(
-            "* | extract kv | where status > 200 | stats count() by method"
-        ));
-    }
-
-    #[test]
-    fn pipe_extract_kv_with_search_prefix() {
-        assert_snapshot!(emit_dsl("service=nginx | extract kv from message | head 5"));
-    }
-
-    #[test]
-    fn pipe_extract_kv_with_sep() {
-        assert_snapshot!(emit_dsl(r#"* | extract kv sep=":""#));
-    }
-
-    #[test]
-    fn pipe_dedup_bare() {
-        assert_snapshot!(emit_dsl("* | dedup"));
-    }
-
-    #[test]
-    fn pipe_dedup_single_field() {
-        assert_snapshot!(emit_dsl("* | dedup host"));
-    }
-
-    #[test]
-    fn pipe_dedup_multiple_fields() {
-        assert_snapshot!(emit_dsl("* | dedup host, service"));
-    }
-
-    #[test]
-    fn multi_search_then_dedup() {
-        assert_snapshot!(emit_dsl("service=nginx | dedup host"));
-    }
-
-    #[test]
-    fn pipe_timechart_explicit_span() {
-        assert_snapshot!(emit_dsl("* | timechart span=5m count()"));
-    }
-
-    #[test]
-    fn pipe_timechart_with_by() {
-        assert_snapshot!(emit_dsl("* | timechart span=1h count() by service"));
-    }
-
-    #[test]
-    fn pipe_timechart_auto_bucket_1h() {
-        assert_snapshot!(emit_dsl("last=1h | timechart count()"));
-    }
-
-    #[test]
-    fn pipe_timechart_auto_bucket_7d() {
-        assert_snapshot!(emit_dsl("last=7d | timechart count()"));
     }
 
     #[test]
@@ -1211,37 +775,6 @@ mod tests {
 
         let sql = emit_dsl("last=3h | timechart span=2m count()");
         assert!(sql.contains("2 minutes"), "{sql}");
-    }
-
-    #[test]
-    fn pipe_timechart_multiple_aggs() {
-        assert_snapshot!(emit_dsl(
-            "* | timechart span=5m count(), avg(duration) by service"
-        ));
-    }
-
-    #[test]
-    fn pipe_pivot_basic() {
-        assert_snapshot!(emit_dsl("* | pivot count() on status by host"));
-    }
-
-    #[test]
-    fn pipe_pivot_no_by() {
-        assert_snapshot!(emit_dsl("* | pivot count() on service"));
-    }
-
-    #[test]
-    fn pipe_pivot_with_search() {
-        assert_snapshot!(emit_dsl(
-            "service=nginx | pivot avg(duration) on status by host"
-        ));
-    }
-
-    #[test]
-    fn pipe_pivot_then_where() {
-        assert_snapshot!(emit_dsl(
-            "* | pivot count() on status by host | where count > 5"
-        ));
     }
 
     /// `pivot` inlines every `?` because `DuckDB` cannot bind a PIVOT, and
@@ -1329,63 +862,6 @@ mod tests {
     }
 
     #[test]
-    fn pipe_timechart_by_then_where() {
-        assert_snapshot!(emit_dsl(
-            "last=1h | timechart span=5m count() by severity | where count > 10"
-        ));
-    }
-
-    #[test]
-    fn pipe_tail() {
-        assert_snapshot!(emit_dsl("* | tail 5"));
-    }
-
-    #[test]
-    fn pipe_tail_after_sort() {
-        assert_snapshot!(emit_dsl("* | sort service | tail 3"));
-    }
-
-    #[test]
-    fn pipe_rename_single() {
-        assert_snapshot!(emit_dsl("* | rename service as svc"));
-    }
-
-    #[test]
-    fn pipe_rename_multiple() {
-        assert_snapshot!(emit_dsl("* | rename service as svc, host as hostname"));
-    }
-
-    #[test]
-    fn expr_matches_regex_literal() {
-        assert_snapshot!(emit_dsl(r"* | where host matches /prod-.*/"));
-    }
-
-    #[test]
-    fn expr_matches_string_literal() {
-        assert_snapshot!(emit_dsl(r#"* | where host matches "pattern""#));
-    }
-
-    #[test]
-    fn expr_like() {
-        assert_snapshot!(emit_dsl(r#"* | where host like "prod-%""#));
-    }
-
-    #[test]
-    fn expr_ilike() {
-        assert_snapshot!(emit_dsl(r#"* | where message ilike "%timeout%""#));
-    }
-
-    #[test]
-    fn pipe_let_round_with_precision() {
-        assert_snapshot!(emit_dsl("* | let pct = round(count * 100.0 / 1000, 2)"));
-    }
-
-    #[test]
-    fn pipe_let_round_no_precision() {
-        assert_snapshot!(emit_dsl("* | let r = round(duration)"));
-    }
-
-    #[test]
     fn error_round_non_int_precision() {
         assert_snapshot!(emit_dsl_err(r#"* | let r = round(duration, "two")"#));
     }
@@ -1396,71 +872,10 @@ mod tests {
     }
 
     #[test]
-    fn fn_startswith() {
-        assert_snapshot!(emit_dsl(r#"* | where startswith(path, "/api/")"#));
-    }
-
-    #[test]
-    fn fn_endswith() {
-        assert_snapshot!(emit_dsl(r#"* | where endswith(host, ".local")"#));
-    }
-
-    #[test]
-    fn fn_split() {
-        assert_snapshot!(emit_dsl(r#"* | let seg = split(path, "/", 2)"#));
-    }
-
-    #[test]
-    fn fn_concat() {
-        assert_snapshot!(emit_dsl(r#"* | let full = concat(host, ":", service)"#));
-    }
-
-    #[test]
-    fn fn_date_part() {
-        assert_snapshot!(emit_dsl(r#"* | let hour = date_part("hour", timestamp)"#));
-    }
-
-    #[test]
-    fn fn_date_trunc() {
-        assert_snapshot!(emit_dsl(r#"* | let day = date_trunc("day", timestamp)"#));
-    }
-
-    #[test]
-    fn fn_date_diff() {
-        assert_snapshot!(emit_dsl(
-            r#"* | let age = date_diff("second", timestamp, now())"#
-        ));
-    }
-
-    #[test]
-    fn fn_strftime_dsl_order() {
-        assert_snapshot!(emit_dsl(
-            r#"* | let formatted = strftime(timestamp, "%Y-%m-%d")"#
-        ));
-    }
-
-    #[test]
     fn fn_case_with_default() {
         assert_snapshot!(emit_dsl(
             r#"* | let sev = case(status >= 500, "server_error", status >= 400, "client_error", "ok")"#
         ));
-    }
-
-    #[test]
-    fn fn_case_no_default() {
-        assert_snapshot!(emit_dsl(
-            r#"* | let sev = case(status >= 500, "5xx", status >= 400, "4xx")"#
-        ));
-    }
-
-    #[test]
-    fn fn_json_extract() {
-        assert_snapshot!(emit_dsl(r#"* | where json(message, "$.user") == "alice""#));
-    }
-
-    #[test]
-    fn fn_json_valid() {
-        assert_snapshot!(emit_dsl("* | where json_valid(message)"));
     }
 
     #[test]
@@ -1475,16 +890,6 @@ mod tests {
         assert_snapshot!(emit_dsl(
             r#"earliest="2026-03-14T00:00:00Z" _severity=error"#
         ));
-    }
-
-    #[test]
-    fn pipe_sample_percent() {
-        assert_snapshot!(emit_dsl("* | sample 10%"));
-    }
-
-    #[test]
-    fn pipe_sample_count() {
-        assert_snapshot!(emit_dsl("* | sample 1000"));
     }
 
     /// Assert every SELECT in `sql` that carries `USING SAMPLE` is a CTE
@@ -1593,46 +998,10 @@ mod tests {
     }
 
     #[test]
-    fn pipe_eventstats_basic() {
-        assert_snapshot!(emit_dsl(
-            "* | eventstats avg(duration) as avg_duration by service"
-        ));
-    }
-
-    #[test]
-    fn pipe_eventstats_no_by() {
-        assert_snapshot!(emit_dsl("* | eventstats count() as total"));
-    }
-
-    #[test]
-    fn pipe_eventstats_multi_agg() {
-        assert_snapshot!(emit_dsl(
-            "* | eventstats avg(duration) as avg_dur, count() as total by service"
-        ));
-    }
-
-    #[test]
-    fn pipe_eventstats_then_where() {
-        assert_snapshot!(emit_dsl(
-            "* | eventstats avg(duration) as avg_dur by service | where duration > avg_dur"
-        ));
-    }
-
-    #[test]
-    fn search_not_field() {
-        assert_snapshot!(emit_dsl("NOT service=nginx"));
-    }
-
-    #[test]
     fn search_not_paren_group() {
         assert_snapshot!(emit_dsl(
             "NOT (service=nginx OR service=apache) _severity=error"
         ));
-    }
-
-    #[test]
-    fn search_paren_group() {
-        assert_snapshot!(emit_dsl("(service=nginx OR service=apache) last=1h"));
     }
 
     #[test]

@@ -32,7 +32,7 @@ cases=(
 )
 
 echo "building the calibration harness (outside every watchdog window)…" >&2
-if ! binary=$(cargo test -p trawl-engine --test bind_calibration --no-run \
+if ! binary=$(cargo test -p trawl-engine --features evidence-harness --test bind_calibration --no-run \
   --message-format=json-render-diagnostics |
   jq -r 'select(.target.name == "bind_calibration") | .executable | select(. != null)' |
   tail -1); then
