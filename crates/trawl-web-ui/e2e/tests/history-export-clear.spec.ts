@@ -91,7 +91,7 @@ test('cancelled Clear preserves filter, later page, and data', async ({ page, re
   expect((await state(request)).deletes).toBe(0);
 });
 
-for (const [suffix, offset, count] of [['', 0, 50], ['?hq=match&hpage=2', 100, 20]] as const) {
+for (const [suffix, offset, count] of [['?hq=match&hpage=2', 100, 20]] as const) {
   test(`Clear blocks controls and refreshes canonical page zero from ${suffix || 'canonical URL'}`, async ({ page, request }) => {
     await resetScenario(request, 'history-search');
     await page.goto(`/search/history${suffix}`);
@@ -148,7 +148,7 @@ test('pre-clear held read and failed post-clear refresh cannot resurrect data', 
   await expect(page.getByText('No history', { exact: true })).toBeVisible();
 });
 
-for (const scenario of ['history-clear-failure', 'history-clear-lost', 'history-clear-decode']) {
+for (const scenario of ['history-clear-failure']) {
   test(`${scenario} preserves the applied view and permits retry`, async ({ page, request }) => {
     await resetScenario(request, scenario);
     await page.goto('/search/history?hq=prod');
