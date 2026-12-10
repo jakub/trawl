@@ -1328,86 +1328,53 @@ mod tests {
     }
 
     #[test]
-    fn parse_timestamp_rfc3339() {
-        let ts = parse_timestamp("2026-02-15T12:00:00Z");
-        assert!(ts.is_some());
-    }
+    fn parse_timestamp_and_epoch_formats() {
+        let base_2026 = chrono::DateTime::parse_from_rfc3339("2026-02-15T12:00:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let offset_2026 = chrono::DateTime::parse_from_rfc3339("2026-02-15T06:30:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
 
-    #[test]
-    fn parse_timestamp_rfc3339_fractional() {
-        let ts = parse_timestamp("2026-02-15T12:00:00.123456Z");
-        assert!(ts.is_some());
-    }
+        for (input, expected_secs, expected_nanos) in [
+            ("2026-02-15T12:00:00Z", base_2026.timestamp(), 0),
+            (
+                "2026-02-15T12:00:00.123456Z",
+                base_2026.timestamp(),
+                123_456_000,
+            ),
+            ("2026-02-15T12:00:00+05:30", offset_2026.timestamp(), 0),
+            ("2026-02-15T12:00:00", base_2026.timestamp(), 0),
+            ("2026-02-15T12:00:00.5", base_2026.timestamp(), 500_000_000),
+            ("2026-02-15 12:00:00", base_2026.timestamp(), 0),
+            (
+                "2026-02-15 12:00:00.999",
+                base_2026.timestamp(),
+                999_000_000,
+            ),
+            ("1739620800", 1_739_620_800, 0),
+            ("1739620800000", 1_739_620_800, 0),
+        ] {
+            let dt = parse_timestamp(input).unwrap_or_else(|| panic!("should parse {input:?}"));
+            assert_eq!(dt.timestamp(), expected_secs, "{input:?}");
+            assert_eq!(dt.timestamp_subsec_nanos(), expected_nanos, "{input:?}");
+        }
 
-    #[test]
-    fn parse_timestamp_iso_with_offset() {
-        let ts = parse_timestamp("2026-02-15T12:00:00+05:30");
-        assert!(ts.is_some());
-    }
+        assert_eq!(
+            parse_epoch_i64(1_739_620_800).unwrap().timestamp(),
+            1_739_620_800
+        );
+        assert_eq!(
+            parse_epoch_i64(1_739_620_800_000).unwrap().timestamp(),
+            1_739_620_800
+        );
+        let frac = parse_epoch_f64(1_739_620_800.5).unwrap();
+        assert_eq!(frac.timestamp(), 1_739_620_800);
+        assert_eq!(frac.timestamp_subsec_nanos(), 500_000_000);
 
-    #[test]
-    fn parse_timestamp_naive_t_separator() {
-        let ts = parse_timestamp("2026-02-15T12:00:00");
-        assert!(ts.is_some());
-    }
-
-    #[test]
-    fn parse_timestamp_naive_fractional() {
-        let ts = parse_timestamp("2026-02-15T12:00:00.5");
-        assert!(ts.is_some());
-    }
-
-    #[test]
-    fn parse_timestamp_space_separator() {
-        let ts = parse_timestamp("2026-02-15 12:00:00");
-        assert!(ts.is_some());
-    }
-
-    #[test]
-    fn parse_timestamp_space_fractional() {
-        let ts = parse_timestamp("2026-02-15 12:00:00.999");
-        assert!(ts.is_some());
-    }
-
-    #[test]
-    fn parse_timestamp_epoch_seconds_string() {
-        let ts = parse_timestamp("1739620800");
-        assert!(ts.is_some());
-    }
-
-    #[test]
-    fn parse_timestamp_epoch_millis_string() {
-        let ts = parse_timestamp("1739620800000");
-        assert!(ts.is_some());
-    }
-
-    #[test]
-    fn parse_epoch_i64_seconds() {
-        let ts = parse_epoch_i64(1_739_620_800);
-        assert!(ts.is_some());
-    }
-
-    #[test]
-    fn parse_epoch_i64_millis() {
-        let ts = parse_epoch_i64(1_739_620_800_000);
-        assert!(ts.is_some());
-        let secs_ts = parse_epoch_i64(1_739_620_800).unwrap();
-        assert_eq!(ts.unwrap().timestamp(), secs_ts.timestamp());
-    }
-
-    #[test]
-    fn parse_epoch_f64_fractional() {
-        let ts = parse_epoch_f64(1_739_620_800.5);
-        assert!(ts.is_some());
-        let dt = ts.unwrap();
-        assert_eq!(dt.timestamp(), 1_739_620_800);
-        assert!(dt.timestamp_subsec_nanos() > 0);
-    }
-
-    #[test]
-    fn parse_timestamp_rejects_malformed() {
-        assert!(parse_timestamp("not-a-date").is_none());
-        assert!(parse_timestamp("").is_none());
+        for bad in ["not-a-date", ""] {
+            assert!(parse_timestamp(bad).is_none(), "{bad:?}");
+        }
     }
 
     fn event_with_timestamp(ts: &str) -> serde_json::Map<String, Value> {

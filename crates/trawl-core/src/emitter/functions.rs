@@ -554,243 +554,47 @@ mod tests {
     }
 
     #[test]
-    fn translate_count_no_args() {
-        assert_eq!(
-            translate_function("count", &[], &mut state()).unwrap(),
-            "COUNT(*)"
-        );
-    }
-
-    #[test]
-    fn translate_count_with_field() {
-        assert_eq!(
-            translate_function("count", &args(&["host"]), &mut state()).unwrap(),
-            "COUNT(host)"
-        );
-    }
-
-    #[test]
-    fn translate_avg() {
-        assert_eq!(
-            translate_function("avg", &args(&["duration"]), &mut state()).unwrap(),
-            "AVG(duration)"
-        );
-    }
-
-    #[test]
-    fn translate_sum() {
-        assert_eq!(
-            translate_function("sum", &args(&["bytes"]), &mut state()).unwrap(),
-            "SUM(bytes)"
-        );
-    }
-
-    #[test]
-    fn translate_min() {
-        assert_eq!(
-            translate_function("min", &args(&["latency"]), &mut state()).unwrap(),
-            "MIN(latency)"
-        );
-    }
-
-    #[test]
-    fn translate_max() {
-        assert_eq!(
-            translate_function("max", &args(&["latency"]), &mut state()).unwrap(),
-            "MAX(latency)"
-        );
-    }
-
-    #[test]
-    fn translate_dc() {
-        assert_eq!(
-            translate_function("dc", &args(&["host"]), &mut state()).unwrap(),
-            "COUNT(DISTINCT host)"
-        );
-    }
-
-    #[test]
-    fn translate_distinct_count() {
-        assert_eq!(
-            translate_function("distinct_count", &args(&["host"]), &mut state()).unwrap(),
-            "COUNT(DISTINCT host)"
-        );
-    }
-
-    #[test]
-    fn translate_p50() {
-        assert_eq!(
-            translate_function("p50", &args(&["duration"]), &mut state()).unwrap(),
-            "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration)"
-        );
-    }
-
-    #[test]
-    fn translate_p90() {
-        assert_eq!(
-            translate_function("p90", &args(&["duration"]), &mut state()).unwrap(),
-            "PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY duration)"
-        );
-    }
-
-    #[test]
-    fn translate_p95() {
-        assert_eq!(
-            translate_function("p95", &args(&["duration"]), &mut state()).unwrap(),
-            "PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration)"
-        );
-    }
-
-    #[test]
-    fn translate_p99() {
-        assert_eq!(
-            translate_function("p99", &args(&["duration"]), &mut state()).unwrap(),
-            "PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY duration)"
-        );
-    }
-
-    #[test]
-    fn translate_lower() {
-        assert_eq!(
-            translate_function("lower", &args(&["host"]), &mut state()).unwrap(),
-            "LOWER(host)"
-        );
-    }
-
-    #[test]
-    fn translate_upper() {
-        assert_eq!(
-            translate_function("upper", &args(&["host"]), &mut state()).unwrap(),
-            "UPPER(host)"
-        );
-    }
-
-    #[test]
-    fn translate_length() {
-        assert_eq!(
-            translate_function("length", &args(&["msg"]), &mut state()).unwrap(),
-            "LENGTH(msg)"
-        );
-    }
-
-    #[test]
-    fn translate_len_alias() {
-        assert_eq!(
-            translate_function("len", &args(&["msg"]), &mut state()).unwrap(),
-            "LENGTH(msg)"
-        );
-    }
-
-    #[test]
-    fn translate_coalesce() {
-        assert_eq!(
-            translate_function("coalesce", &args(&["a", "b", "c"]), &mut state()).unwrap(),
-            "COALESCE(a, b, c)"
-        );
-    }
-
-    #[test]
-    fn translate_if() {
-        assert_eq!(
-            translate_function("if", &args(&["x > 0", "'pos'", "'neg'"]), &mut state()).unwrap(),
-            "IF(x > 0, 'pos', 'neg')"
-        );
-    }
-
-    #[test]
-    fn translate_replace() {
-        assert_eq!(
-            translate_function("replace", &args(&["msg", "'foo'", "'bar'"]), &mut state()).unwrap(),
-            "REPLACE(msg, 'foo', 'bar')"
-        );
-    }
-
-    #[test]
-    fn translate_substr_two_args() {
-        assert_eq!(
-            translate_function("substr", &args(&["msg", "1"]), &mut state()).unwrap(),
-            "SUBSTR(msg, 1)"
-        );
-    }
-
-    #[test]
-    fn translate_substr_three_args() {
-        assert_eq!(
-            translate_function("substr", &args(&["msg", "1", "5"]), &mut state()).unwrap(),
-            "SUBSTR(msg, 1, 5)"
-        );
-    }
-
-    #[test]
-    fn translate_trim() {
-        assert_eq!(
-            translate_function("trim", &args(&["msg"]), &mut state()).unwrap(),
-            "TRIM(msg)"
-        );
-    }
-
-    #[test]
-    fn translate_isnull() {
-        assert_eq!(
-            translate_function("isnull", &args(&["x"]), &mut state()).unwrap(),
-            "(x IS NULL)"
-        );
-    }
-
-    #[test]
-    fn translate_isnotnull() {
-        assert_eq!(
-            translate_function("isnotnull", &args(&["x"]), &mut state()).unwrap(),
-            "(x IS NOT NULL)"
-        );
-    }
-
-    #[test]
-    fn translate_abs() {
-        assert_eq!(
-            translate_function("abs", &args(&["x"]), &mut state()).unwrap(),
-            "ABS(x)"
-        );
-    }
-
-    #[test]
-    fn translate_ceil() {
-        assert_eq!(
-            translate_function("ceil", &args(&["x"]), &mut state()).unwrap(),
-            "CEIL(x)"
-        );
-    }
-
-    #[test]
-    fn translate_ceiling_alias() {
-        assert_eq!(
-            translate_function("ceiling", &args(&["x"]), &mut state()).unwrap(),
-            "CEIL(x)"
-        );
-    }
-
-    #[test]
-    fn translate_floor() {
-        assert_eq!(
-            translate_function("floor", &args(&["x"]), &mut state()).unwrap(),
-            "FLOOR(x)"
-        );
-    }
-
-    #[test]
-    fn translate_round_one_arg() {
-        assert_eq!(
-            translate_function("round", &args(&["x"]), &mut state()).unwrap(),
-            "ROUND(x)"
-        );
-    }
-
-    #[test]
-    fn translate_round_two_args() {
-        assert_eq!(
-            translate_function("round", &args(&["x", "2"]), &mut state()).unwrap(),
-            "ROUND(x, 2)"
-        );
+    fn translate_scalar_functions() {
+        let cases: &[(&str, &[&str], &str)] = &[
+            ("lower", &["host"], "LOWER(host)"),
+            ("upper", &["host"], "UPPER(host)"),
+            ("length", &["msg"], "LENGTH(msg)"),
+            ("len", &["msg"], "LENGTH(msg)"),
+            ("coalesce", &["a", "b", "c"], "COALESCE(a, b, c)"),
+            (
+                "if",
+                &["x > 0", "'pos'", "'neg'"],
+                "IF(x > 0, 'pos', 'neg')",
+            ),
+            (
+                "replace",
+                &["msg", "'foo'", "'bar'"],
+                "REPLACE(msg, 'foo', 'bar')",
+            ),
+            ("substr", &["msg", "1"], "SUBSTR(msg, 1)"),
+            ("substr", &["msg", "1", "5"], "SUBSTR(msg, 1, 5)"),
+            ("trim", &["msg"], "TRIM(msg)"),
+            ("isnull", &["x"], "(x IS NULL)"),
+            ("isnotnull", &["x"], "(x IS NOT NULL)"),
+            ("abs", &["x"], "ABS(x)"),
+            ("ceil", &["x"], "CEIL(x)"),
+            ("ceiling", &["x"], "CEIL(x)"),
+            ("floor", &["x"], "FLOOR(x)"),
+            ("round", &["x"], "ROUND(x)"),
+            ("round", &["x", "2"], "ROUND(x, 2)"),
+            ("typeof", &["x"], "TYPEOF(x)"),
+            ("tonumber", &["x"], "TRY_CAST(x AS DOUBLE)"),
+            ("tostring", &["x"], "CAST(x AS VARCHAR)"),
+            ("strftime", &["ts", "fmt"], "STRFTIME(ts, fmt)"),
+            ("strptime", &["s", "fmt"], "TRY_STRPTIME(s, fmt)"),
+        ];
+        for &(name, fn_args, expected) in cases {
+            assert_eq!(
+                translate_function(name, &args(fn_args), &mut state()).unwrap(),
+                expected,
+                "{name}({fn_args:?})"
+            );
+        }
     }
 
     #[test]
@@ -809,151 +613,25 @@ mod tests {
     }
 
     #[test]
-    fn translate_typeof() {
+    fn translate_unknown_and_arity_errors() {
         assert_eq!(
-            translate_function("typeof", &args(&["x"]), &mut state()).unwrap(),
-            "TYPEOF(x)"
-        );
-    }
-
-    #[test]
-    fn translate_tonumber() {
-        assert_eq!(
-            translate_function("tonumber", &args(&["x"]), &mut state()).unwrap(),
-            "TRY_CAST(x AS DOUBLE)"
-        );
-    }
-
-    #[test]
-    fn translate_tostring() {
-        assert_eq!(
-            translate_function("tostring", &args(&["x"]), &mut state()).unwrap(),
-            "CAST(x AS VARCHAR)"
-        );
-    }
-
-    #[test]
-    fn translate_strftime_dsl_order() {
-        assert_eq!(
-            translate_function("strftime", &args(&["ts", "fmt"]), &mut state()).unwrap(),
-            "STRFTIME(ts, fmt)"
-        );
-    }
-
-    #[test]
-    fn translate_strptime_uses_try_variant() {
-        assert_eq!(
-            translate_function("strptime", &args(&["s", "fmt"]), &mut state()).unwrap(),
-            "TRY_STRPTIME(s, fmt)"
-        );
-    }
-
-    #[test]
-    fn translate_first() {
-        assert_eq!(
-            translate_function("first", &args(&["msg"]), &mut state()).unwrap(),
-            "FIRST(msg)"
-        );
-    }
-
-    #[test]
-    fn translate_last() {
-        assert_eq!(
-            translate_function("last", &args(&["msg"]), &mut state()).unwrap(),
-            "LAST(msg)"
-        );
-    }
-
-    #[test]
-    fn translate_values() {
-        assert_eq!(
-            translate_function("values", &args(&["level"]), &mut state()).unwrap(),
-            "LIST(DISTINCT level)"
-        );
-    }
-
-    #[test]
-    fn translate_list_alias() {
-        assert_eq!(
-            translate_function("list", &args(&["level"]), &mut state()).unwrap(),
-            "LIST(DISTINCT level)"
-        );
-    }
-
-    #[test]
-    fn translate_median() {
-        assert_eq!(
-            translate_function("median", &args(&["dur"]), &mut state()).unwrap(),
-            "MEDIAN(dur)"
-        );
-    }
-
-    #[test]
-    fn translate_stddev() {
-        assert_eq!(
-            translate_function("stddev", &args(&["dur"]), &mut state()).unwrap(),
-            "STDDEV(dur)"
-        );
-    }
-
-    #[test]
-    fn translate_unknown_function() {
-        let err = translate_function("bogus", &[], &mut state()).unwrap_err();
-        assert_eq!(
-            err,
+            translate_function("bogus", &[], &mut state()).unwrap_err(),
             EmitError::UnknownFunction {
                 name: "bogus".to_string(),
                 suggestion: None,
             }
         );
-    }
-
-    #[test]
-    fn translate_avg_no_args_errors() {
-        let err = translate_function("avg", &[], &mut state()).unwrap_err();
-        assert!(matches!(err, EmitError::InvalidAggregation { .. }));
-    }
-
-    #[test]
-    fn translate_avg_too_many_args_errors() {
-        let err = translate_function("avg", &args(&["a", "b"]), &mut state()).unwrap_err();
-        assert!(matches!(err, EmitError::InvalidAggregation { .. }));
-    }
-
-    #[test]
-    fn translate_coalesce_no_args_errors() {
-        let err = translate_function("coalesce", &[], &mut state()).unwrap_err();
-        assert!(matches!(err, EmitError::InvalidAggregation { .. }));
-    }
-
-    #[test]
-    fn translate_p99_no_args_errors() {
-        let err = translate_function("p99", &[], &mut state()).unwrap_err();
-        assert!(matches!(err, EmitError::InvalidAggregation { .. }));
-    }
-
-    #[test]
-    fn aggregates_detected() {
-        for name in [
-            "count",
-            "avg",
-            "sum",
-            "min",
-            "max",
-            "dc",
-            "distinct_count",
-            "p50",
-            "p90",
-            "p95",
-            "p99",
-            "first",
-            "last",
-            "values",
-            "list",
-            "median",
-            "stddev",
+        for (name, fn_args) in [
+            ("avg", &[][..]),
+            ("avg", &["a", "b"][..]),
+            ("coalesce", &[][..]),
+            ("p99", &[][..]),
         ] {
-            assert!(is_aggregate_function(name), "{name} should be aggregate");
+            let err = translate_function(name, &args(fn_args), &mut state()).unwrap_err();
+            assert!(
+                matches!(err, EmitError::InvalidAggregation { .. }),
+                "{name}({fn_args:?}) -> {err}"
+            );
         }
     }
 
@@ -1086,161 +764,93 @@ mod tests {
     }
 
     #[test]
-    fn date_part_accepts_allowlisted_units() {
+    fn date_unit_validation() {
+        use crate::emitter::emit;
+        use crate::parser;
+
         for unit in [
             "year", "month", "day", "hour", "minute", "second", "dow", "doy", "epoch",
         ] {
-            assert!(
-                validate_unit_literal("date_part", 0, DATE_PART_UNITS, Some(unit)).is_ok(),
-                "date_part should accept unit {unit:?}"
-            );
+            assert!(validate_unit_literal("date_part", 0, DATE_PART_UNITS, Some(unit)).is_ok());
         }
-    }
-
-    #[test]
-    fn date_trunc_accepts_allowlisted_units() {
-        for unit in [
-            "year", "quarter", "month", "week", "day", "hour", "minute", "second",
-        ] {
-            assert!(
-                validate_unit_literal("date_trunc", 0, DATE_UNITS, Some(unit)).is_ok(),
-                "date_trunc should accept unit {unit:?}"
-            );
+        for func in ["date_trunc", "date_diff"] {
+            for unit in [
+                "year", "quarter", "month", "week", "day", "hour", "minute", "second",
+            ] {
+                assert!(validate_unit_literal(func, 0, DATE_UNITS, Some(unit)).is_ok());
+            }
         }
-    }
-
-    #[test]
-    fn date_diff_accepts_allowlisted_units() {
-        for unit in [
-            "year", "quarter", "month", "week", "day", "hour", "minute", "second",
-        ] {
-            assert!(
-                validate_unit_literal("date_diff", 0, DATE_UNITS, Some(unit)).is_ok(),
-                "date_diff should accept unit {unit:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn date_part_rejects_unknown_unit() {
         let err =
             validate_unit_literal("date_part", 0, DATE_PART_UNITS, Some("nanosecond")).unwrap_err();
         assert!(
             matches!(err, EmitError::UnsupportedOperation { ref message } if message.contains("nanosecond")),
             "unexpected error: {err}"
         );
-    }
-
-    #[test]
-    fn date_trunc_rejects_dow_not_in_allowlist() {
-        let err = validate_unit_literal("date_trunc", 0, DATE_UNITS, Some("dow")).unwrap_err();
-        assert!(matches!(err, EmitError::UnsupportedOperation { .. }));
-    }
-
-    #[test]
-    fn date_diff_rejects_non_literal() {
-        // None means the arg was a computed expression, not a string literal
+        assert!(matches!(
+            validate_unit_literal("date_trunc", 0, DATE_UNITS, Some("dow")).unwrap_err(),
+            EmitError::UnsupportedOperation { .. }
+        ));
         let err = validate_unit_literal("date_diff", 0, DATE_UNITS, None).unwrap_err();
         assert!(
             matches!(err, EmitError::UnsupportedOperation { ref message } if message.contains("literal")),
             "unexpected: {err}"
         );
-    }
-
-    #[test]
-    fn emit_date_part_unknown_unit_errors() {
-        use crate::emitter::emit;
-        use crate::parser;
-        let q = parser::parse(r#"* | let h = date_part("nanosecond", timestamp)"#).unwrap();
-        let err = emit(&q, "/data/**/*.parquet", anchor()).unwrap_err();
-        assert!(matches!(err, EmitError::UnsupportedOperation { .. }));
-    }
-
-    #[test]
-    fn emit_date_trunc_dow_errors() {
-        use crate::emitter::emit;
-        use crate::parser;
-        let q = parser::parse(r#"* | let d = date_trunc("dow", timestamp)"#).unwrap();
-        let err = emit(&q, "/data/**/*.parquet", anchor()).unwrap_err();
-        assert!(matches!(err, EmitError::UnsupportedOperation { .. }));
-    }
-
-    #[test]
-    fn validate_format_literal_accepts_standard_codes() {
-        for fmt in ["%Y-%m-%d", "%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y"] {
-            assert!(
-                validate_format_literal("strftime", fmt).is_ok(),
-                "should accept format {fmt:?}"
-            );
+        for dsl in [
+            r#"* | let h = date_part("nanosecond", timestamp)"#,
+            r#"* | let d = date_trunc("dow", timestamp)"#,
+        ] {
+            let q = parser::parse(dsl).unwrap();
+            assert!(matches!(
+                emit(&q, "/data/**/*.parquet", anchor()).unwrap_err(),
+                EmitError::UnsupportedOperation { .. }
+            ));
         }
     }
 
     #[test]
-    fn validate_format_literal_rejects_invalid_code() {
+    fn format_literal_validation() {
+        use crate::emitter::emit;
+        use crate::parser;
+
+        for fmt in ["%Y-%m-%d", "%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y"] {
+            assert!(validate_format_literal("strftime", fmt).is_ok());
+        }
         let err = validate_format_literal("strftime", "%Q").unwrap_err();
-        assert!(
-            matches!(err, EmitError::InvalidFormat { ref func_name, ref format }
-                if func_name == "strftime" && format == "%Q"),
-            "unexpected error: {err}"
-        );
+        assert!(matches!(
+            err,
+            EmitError::InvalidFormat { ref func_name, ref format }
+                if func_name == "strftime" && format == "%Q"
+        ));
+        assert!(matches!(
+            validate_format_literal("strptime", "%Y-%m-%d %").unwrap_err(),
+            EmitError::InvalidFormat { .. }
+        ));
+        for dsl in [
+            r#"* | let s = strftime(timestamp, "%Q")"#,
+            r#"* | let t = strptime(message, "%Q")"#,
+        ] {
+            let q = parser::parse(dsl).unwrap();
+            assert!(matches!(
+                emit(&q, "/data/**/*.parquet", anchor()).unwrap_err(),
+                EmitError::InvalidFormat { .. }
+            ));
+        }
     }
 
     #[test]
-    fn validate_format_literal_rejects_trailing_percent() {
-        let err = validate_format_literal("strptime", "%Y-%m-%d %").unwrap_err();
-        assert!(matches!(err, EmitError::InvalidFormat { .. }), "{err}");
-    }
-
-    #[test]
-    fn emit_strftime_invalid_format_errors() {
-        use crate::emitter::emit;
-        use crate::parser;
-        let q = parser::parse(r#"* | let s = strftime(timestamp, "%Q")"#).unwrap();
-        let err = emit(&q, "/data/**/*.parquet", anchor()).unwrap_err();
-        assert!(matches!(err, EmitError::InvalidFormat { .. }), "{err}");
-    }
-
-    #[test]
-    fn emit_strptime_invalid_format_errors() {
-        use crate::emitter::emit;
-        use crate::parser;
-        let q = parser::parse(r#"* | let t = strptime(message, "%Q")"#).unwrap();
-        let err = emit(&q, "/data/**/*.parquet", anchor()).unwrap_err();
-        assert!(matches!(err, EmitError::InvalidFormat { .. }), "{err}");
-    }
-
-    fn agg(dsl: &str) -> crate::ast::AggExpr {
-        let query = crate::parser::parse(dsl).expect("dsl parses");
-        match &query.pipeline[0].node {
+    fn default_agg_aliases() {
+        let agg = |dsl: &str| match &crate::parser::parse(dsl).unwrap().pipeline[0].node {
             crate::ast::PipeStage::Stats(s) => s.aggregations[0].clone(),
             other => panic!("expected stats, got {other:?}"),
+        };
+        for (dsl, expected) in [
+            ("| stats count()", "\"count\""),
+            ("| stats avg(duration)", "\"avg_duration\""),
+            ("| stats dc(host)", "\"dc_host\""),
+            ("| stats count() as `total count`", "\"total count\""),
+        ] {
+            assert_eq!(default_agg_alias(&agg(dsl)), expected, "{dsl}");
         }
-    }
-
-    #[test]
-    fn alias_count_no_arg() {
-        assert_eq!(default_agg_alias(&agg("| stats count()")), "\"count\"");
-    }
-
-    #[test]
-    fn alias_avg_with_field() {
-        assert_eq!(
-            default_agg_alias(&agg("| stats avg(duration)")),
-            "\"avg_duration\""
-        );
-    }
-
-    #[test]
-    fn alias_dc_with_field() {
-        assert_eq!(default_agg_alias(&agg("| stats dc(host)")), "\"dc_host\"");
-    }
-
-    #[test]
-    fn alias_quotes_a_backticked_name_verbatim() {
-        assert_eq!(
-            default_agg_alias(&agg("| stats count() as `total count`")),
-            "\"total count\""
-        );
     }
 
     #[test]

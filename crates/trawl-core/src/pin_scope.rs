@@ -239,7 +239,17 @@ mod tests {
         scope
     }
 
-    const ROOT: &[(&str, CT)] = &[
+    type RootPins<'a> = &'a [(&'a str, CT)];
+    type ExpectedPins<'a> = &'a [(&'a str, Option<CT>)];
+
+    fn assert_walk(dsl: &str, root: RootPins<'_>, expected: ExpectedPins<'_>) {
+        let scope = walk(dsl, root);
+        for (field, pin) in expected {
+            assert_eq!(scope.pin_for(field), *pin, "{dsl} -> {field}");
+        }
+    }
+
+    const ROOT: RootPins<'_> = &[
         ("status", CT::Varchar),
         ("dur", CT::BigInt),
         ("service", CT::Varchar),
@@ -264,216 +274,145 @@ mod tests {
     }
 
     #[test]
-    fn rename_remaps_the_pin_to_the_new_name() {
-        let scope = walk("* | rename status as st", ROOT);
-        assert_eq!(scope.pin_for("st"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn rename_of_unpinned_source_scrubs_the_target_pin() {
-        let scope = walk("* | rename unpinned as status", ROOT);
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn rename_onto_pinned_target_takes_the_source_pin() {
-        let scope = walk("* | rename dur as status", ROOT);
-        assert_eq!(scope.pin_for("status"), Some(CT::BigInt));
-        assert_eq!(scope.pin_for("dur"), None);
-    }
-
-    #[test]
-    fn rename_chain_resolves_against_the_pre_stage_scope() {
-        let scope = walk("* | rename status as dur, dur as d2", ROOT);
-        assert_eq!(scope.pin_for("dur"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("d2"), Some(CT::BigInt));
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn rename_swap_exchanges_the_pins() {
-        let scope = walk("* | rename status as dur, dur as status", ROOT);
-        assert_eq!(scope.pin_for("status"), Some(CT::BigInt));
-        assert_eq!(scope.pin_for("dur"), Some(CT::Varchar));
-    }
-
-    #[test]
-    fn rename_onto_one_target_is_refused_before_any_scope_walk() {
+    fn rename_scope_transitions() {
         assert!(parser::parse("* | rename status as x, dur as x").is_err());
         assert!(parser::parse("* | rename status as X, dur as x").is_err());
 
-        let scope = walk("* | rename status as x, dur as y", ROOT);
-        assert_eq!(scope.pin_for("x"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("y"), Some(CT::BigInt));
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn rename_folds_case_like_the_catalog() {
-        let scope = walk("* | rename Status as St", ROOT);
-        assert_eq!(scope.pin_for("st"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("ST"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn let_bare_alias_copies_the_pin() {
-        let scope = walk("* | let s2 = status", ROOT);
-        assert_eq!(scope.pin_for("s2"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-    }
-
-    #[test]
-    fn let_computed_expression_kills_the_target_pin() {
-        let scope = walk("* | let status = dur * 2", ROOT);
-        assert_eq!(scope.pin_for("status"), None);
-        assert_eq!(scope.pin_for("dur"), Some(CT::BigInt));
-    }
-
-    #[test]
-    fn let_function_wrapped_kills_the_target_pin() {
-        let scope = walk("* | let status = lower(status)", ROOT);
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn let_sibling_reference_resolves_against_the_pre_stage_scope() {
-        let scope = walk("* | let a = status, b = a", ROOT);
-        assert_eq!(scope.pin_for("a"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("b"), None);
-    }
-
-    #[test]
-    fn let_overwrite_and_alias_resolve_in_parallel() {
-        let scope = walk("* | let status = 1, x = status", ROOT);
-        assert_eq!(scope.pin_for("status"), None);
-        assert_eq!(scope.pin_for("x"), Some(CT::Varchar));
-    }
-
-    #[test]
-    fn let_alias_copies_the_named_columns_pin() {
-        let scope = walk("* | let t = _time", ROOT);
-        assert_eq!(scope.pin_for("t"), Some(CT::Timestamp));
-        let scope = walk("* | let t = timestamp", ROOT);
-        assert_eq!(scope.pin_for("t"), None);
-    }
-
-    #[test]
-    fn table_restricts_the_scope() {
-        let scope = walk("* | table status, host", ROOT);
-        assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("dur"), None);
-        assert_eq!(scope.pin_for("service"), None);
-    }
-
-    #[test]
-    fn fields_alias_restricts_like_table() {
-        let scope = walk("* | fields dur", ROOT);
-        assert_eq!(scope.pin_for("dur"), Some(CT::BigInt));
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn drop_removes_named_pins() {
-        let scope = walk("* | drop status", ROOT);
-        assert_eq!(scope.pin_for("status"), None);
-        assert_eq!(scope.pin_for("dur"), Some(CT::BigInt));
-    }
-
-    #[test]
-    fn stats_keeps_group_by_keys_and_kills_everything_else() {
-        let scope = walk("* | stats count() by status", ROOT);
-        assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("dur"), None);
-        assert_eq!(scope.pin_for("count"), None);
-    }
-
-    #[test]
-    fn stats_alias_matching_a_pinned_name_is_killed() {
-        let scope = walk("* | stats avg(x) as dur by status", ROOT);
-        assert_eq!(scope.pin_for("dur"), None);
-        assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-    }
-
-    #[test]
-    fn timechart_kills_the_time_bucket_and_keeps_by_keys() {
-        let scope = walk("* | timechart span=5m count() by service", ROOT);
-        assert_eq!(scope.pin_for("service"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("_time"), None);
-        assert_eq!(scope.pin_for("timestamp"), None);
-        assert_eq!(scope.pin_for("status"), None);
-    }
-
-    #[test]
-    fn top_and_rare_keep_field_and_by_keys() {
-        for dsl in [
-            "* | top 5 status by service",
-            "* | rare 5 status by service",
-        ] {
-            let scope = walk(dsl, ROOT);
-            assert_eq!(scope.pin_for("status"), Some(CT::Varchar), "{dsl}");
-            assert_eq!(scope.pin_for("service"), Some(CT::Varchar), "{dsl}");
-            assert_eq!(scope.pin_for("dur"), None, "{dsl}");
-            assert_eq!(scope.pin_for("count"), None, "{dsl}");
+        let cases: &[(&str, ExpectedPins<'_>)] = &[
+            (
+                "* | rename status as st",
+                &[("st", Some(CT::Varchar)), ("status", None)],
+            ),
+            ("* | rename unpinned as status", &[("status", None)]),
+            (
+                "* | rename dur as status",
+                &[("status", Some(CT::BigInt)), ("dur", None)],
+            ),
+            (
+                "* | rename status as dur, dur as d2",
+                &[
+                    ("dur", Some(CT::Varchar)),
+                    ("d2", Some(CT::BigInt)),
+                    ("status", None),
+                ],
+            ),
+            (
+                "* | rename status as dur, dur as status",
+                &[("status", Some(CT::BigInt)), ("dur", Some(CT::Varchar))],
+            ),
+            (
+                "* | rename status as x, dur as y",
+                &[
+                    ("x", Some(CT::Varchar)),
+                    ("y", Some(CT::BigInt)),
+                    ("status", None),
+                ],
+            ),
+            (
+                "* | rename Status as St",
+                &[
+                    ("st", Some(CT::Varchar)),
+                    ("ST", Some(CT::Varchar)),
+                    ("status", None),
+                ],
+            ),
+        ];
+        for (dsl, expected) in cases {
+            assert_walk(dsl, ROOT, expected);
         }
     }
 
     #[test]
-    fn top_over_a_pinned_field_named_count_still_kills_count() {
-        let scope = walk(
-            "* | top 5 status",
-            &[("status", CT::Varchar), ("count", CT::BigInt)],
-        );
-        assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("count"), None);
+    fn let_and_declared_pin_transitions() {
+        let cases: &[(&str, RootPins<'_>, ExpectedPins<'_>)] = &[
+            (
+                "* | let s2 = status",
+                ROOT,
+                &[("s2", Some(CT::Varchar)), ("status", Some(CT::Varchar))],
+            ),
+            (
+                "* | let status = dur * 2",
+                ROOT,
+                &[("status", None), ("dur", Some(CT::BigInt))],
+            ),
+            ("* | let status = lower(status)", ROOT, &[("status", None)]),
+            (
+                "* | let a = status, b = a",
+                ROOT,
+                &[("a", Some(CT::Varchar)), ("b", None)],
+            ),
+            (
+                "* | let status = 1, x = status",
+                ROOT,
+                &[("status", None), ("x", Some(CT::Varchar))],
+            ),
+            ("* | let t = _time", ROOT, &[("t", Some(CT::Timestamp))]),
+            ("* | let t = timestamp", ROOT, &[("t", None)]),
+            ("* | let s = sev(level)", ROOT, &[("s", Some(CT::Severity))]),
+            (
+                r#"* | let s = sev(level, "syslog")"#,
+                &[],
+                &[("s", Some(CT::Severity))],
+            ),
+            ("* | let s = lower(level)", ROOT, &[("s", None)]),
+            (
+                "* | let s = sev(level) | stats count() by s",
+                ROOT,
+                &[("s", Some(CT::Severity)), ("count", None)],
+            ),
+            (
+                "* | let s = sev(level) | stats max(s) as s",
+                ROOT,
+                &[("s", None)],
+            ),
+            (
+                "* | let s = sev(level) | rename s as sv",
+                ROOT,
+                &[("sv", Some(CT::Severity)), ("s", None)],
+            ),
+        ];
+        for (dsl, root, expected) in cases {
+            assert_walk(dsl, root, expected);
+        }
     }
 
     #[test]
-    fn pivot_keeps_by_keys_only() {
-        let scope = walk("* | pivot count() on status by service", ROOT);
-        assert_eq!(scope.pin_for("service"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("status"), None);
-        assert_eq!(scope.pin_for("dur"), None);
-    }
+    fn projection_and_extract_transitions() {
+        let cases: &[(&str, RootPins<'_>, ExpectedPins<'_>)] = &[
+            (
+                "* | table status, host",
+                ROOT,
+                &[
+                    ("status", Some(CT::Varchar)),
+                    ("dur", None),
+                    ("service", None),
+                ],
+            ),
+            (
+                "* | fields dur",
+                ROOT,
+                &[("dur", Some(CT::BigInt)), ("status", None)],
+            ),
+            (
+                "* | drop status",
+                ROOT,
+                &[("status", None), ("dur", Some(CT::BigInt))],
+            ),
+            (
+                r#"* | extract "(?P<status>\d+)" from message"#,
+                ROOT,
+                &[("status", None), ("dur", Some(CT::BigInt))],
+            ),
+            (
+                "* | extract kv",
+                ROOT,
+                &[("status", Some(CT::Varchar)), ("dur", Some(CT::BigInt))],
+            ),
+        ];
+        for (dsl, root, expected) in cases {
+            assert_walk(dsl, root, expected);
+        }
 
-    #[test]
-    fn eventstats_keeps_inputs_and_kills_aggregate_outputs() {
-        let scope = walk(
-            "* | eventstats avg(dur) as avg_dur by service",
-            &[
-                ("dur", CT::BigInt),
-                ("service", CT::Varchar),
-                ("avg_dur", CT::Double),
-            ],
-        );
-        assert_eq!(scope.pin_for("dur"), Some(CT::BigInt));
-        assert_eq!(scope.pin_for("service"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("avg_dur"), None);
-    }
-
-    #[test]
-    fn eventstats_alias_kills_the_alias() {
-        let scope = walk("* | eventstats avg(x) as dur", &[("dur", CT::BigInt)]);
-        assert_eq!(scope.pin_for("dur"), None);
-    }
-
-    #[test]
-    fn extract_regex_kills_capture_group_names() {
-        let scope = walk(r#"* | extract "(?P<status>\d+)" from message"#, ROOT);
-        assert_eq!(scope.pin_for("status"), None);
-        assert_eq!(scope.pin_for("dur"), Some(CT::BigInt));
-    }
-
-    #[test]
-    fn extract_kv_passes_the_scope_through() {
-        let scope = walk("* | extract kv", ROOT);
-        assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("dur"), Some(CT::BigInt));
-    }
-
-    #[test]
-    fn from_saved_clears_the_scope() {
         let mut scope = PinScope::root(&pins(ROOT));
         scope.advance(&PipeStage::FromSaved(FromSavedStage {
             name: "daily".into(),
@@ -484,25 +423,88 @@ mod tests {
     }
 
     #[test]
-    fn let_adopts_a_declared_function_result_pin() {
-        let scope = walk("* | let s = sev(level)", ROOT);
-        assert_eq!(scope.pin_for("s"), Some(CT::Severity));
-        let scope = walk(r#"* | let s = sev(level, "syslog")"#, &[]);
-        assert_eq!(scope.pin_for("s"), Some(CT::Severity));
-        let scope = walk("* | let s = lower(level)", ROOT);
-        assert_eq!(scope.pin_for("s"), None);
-    }
-
-    #[test]
-    fn a_declared_pin_survives_as_a_group_by_key() {
-        let scope = walk("* | let s = sev(level) | stats count() by s", ROOT);
-        assert_eq!(scope.pin_for("s"), Some(CT::Severity));
-        assert_eq!(scope.pin_for("count"), None);
-        let scope = walk("* | let s = sev(level) | stats max(s) as s", ROOT);
-        assert_eq!(scope.pin_for("s"), None);
-        let scope = walk("* | let s = sev(level) | rename s as sv", ROOT);
-        assert_eq!(scope.pin_for("sv"), Some(CT::Severity));
-        assert_eq!(scope.pin_for("s"), None);
+    fn aggregation_scope_transitions() {
+        let cases: &[(&str, RootPins<'_>, ExpectedPins<'_>)] = &[
+            (
+                "* | stats count() by status",
+                ROOT,
+                &[
+                    ("status", Some(CT::Varchar)),
+                    ("dur", None),
+                    ("count", None),
+                ],
+            ),
+            (
+                "* | stats avg(x) as dur by status",
+                ROOT,
+                &[("dur", None), ("status", Some(CT::Varchar))],
+            ),
+            (
+                "* | timechart span=5m count() by service",
+                ROOT,
+                &[
+                    ("service", Some(CT::Varchar)),
+                    ("_time", None),
+                    ("timestamp", None),
+                    ("status", None),
+                ],
+            ),
+            (
+                "* | top 5 status by service",
+                ROOT,
+                &[
+                    ("status", Some(CT::Varchar)),
+                    ("service", Some(CT::Varchar)),
+                    ("dur", None),
+                    ("count", None),
+                ],
+            ),
+            (
+                "* | rare 5 status by service",
+                ROOT,
+                &[
+                    ("status", Some(CT::Varchar)),
+                    ("service", Some(CT::Varchar)),
+                    ("dur", None),
+                    ("count", None),
+                ],
+            ),
+            (
+                "* | top 5 status",
+                &[("status", CT::Varchar), ("count", CT::BigInt)],
+                &[("status", Some(CT::Varchar)), ("count", None)],
+            ),
+            (
+                "* | pivot count() on status by service",
+                ROOT,
+                &[
+                    ("service", Some(CT::Varchar)),
+                    ("status", None),
+                    ("dur", None),
+                ],
+            ),
+            (
+                "* | eventstats avg(dur) as avg_dur by service",
+                &[
+                    ("dur", CT::BigInt),
+                    ("service", CT::Varchar),
+                    ("avg_dur", CT::Double),
+                ],
+                &[
+                    ("dur", Some(CT::BigInt)),
+                    ("service", Some(CT::Varchar)),
+                    ("avg_dur", None),
+                ],
+            ),
+            (
+                "* | eventstats avg(x) as dur",
+                &[("dur", CT::BigInt)],
+                &[("dur", None)],
+            ),
+        ];
+        for (dsl, root, expected) in cases {
+            assert_walk(dsl, root, expected);
+        }
     }
 
     #[test]
@@ -559,24 +561,20 @@ mod tests {
     const SEVERITY_ROOT: &[(&str, CT)] = &[("_severity", CT::Severity), ("message", CT::Varchar)];
 
     #[test]
-    fn fill_unpinned_pins_a_name_the_scope_leaves_open() {
+    fn fill_unpinned_behavior() {
         let mut scope = PinScope::root(&pins(ROOT));
         scope.fill_unpinned(["bucket"], CT::Timestamp);
         assert_eq!(scope.pin_for("bucket"), Some(CT::Timestamp));
         assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-    }
 
-    #[test]
-    fn fill_unpinned_keeps_an_existing_pin() {
+        // Existing pins win; empty iterator is a no-op.
         let mut scope = PinScope::root(&pins(ROOT));
         scope.fill_unpinned(["status", "dur"], CT::Timestamp);
-        assert_eq!(scope.pin_for("status"), Some(CT::Varchar));
-        assert_eq!(scope.pin_for("dur"), Some(CT::BigInt));
         assert_eq!(scope, PinScope::root(&pins(ROOT)));
-    }
+        scope.fill_unpinned(std::iter::empty(), CT::Timestamp);
+        assert_eq!(scope, PinScope::root(&pins(ROOT)));
 
-    #[test]
-    fn fill_unpinned_folds_a_mixed_case_name() {
+        // Mixed case folds consistently both when filling and when preserving existing pins.
         let mut scope = PinScope::unpinned();
         scope.fill_unpinned(["Time"], CT::Timestamp);
         assert_eq!(scope.pin_for("Time"), Some(CT::Timestamp));
@@ -584,17 +582,8 @@ mod tests {
         let mut scope = PinScope::root(&pins(&[("time", CT::Varchar)]));
         scope.fill_unpinned(["TIME"], CT::Timestamp);
         assert_eq!(scope.pin_for("Time"), Some(CT::Varchar));
-    }
 
-    #[test]
-    fn fill_unpinned_with_no_names_leaves_the_scope_equal() {
-        let mut scope = PinScope::root(&pins(ROOT));
-        scope.fill_unpinned(std::iter::empty(), CT::Timestamp);
-        assert_eq!(scope, PinScope::root(&pins(ROOT)));
-    }
-
-    #[test]
-    fn fill_unpinned_on_a_clone_leaves_the_source_alone() {
+        // Filling a clone does not mutate the source.
         let source = PinScope::root(&pins(ROOT));
         let mut filled = source.clone();
         filled.fill_unpinned(["bucket"], CT::Timestamp);
