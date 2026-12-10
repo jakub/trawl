@@ -19,6 +19,8 @@ mod transport;
 
 #[path = "observability_pg_suite/connection_budget.rs"]
 mod connection_budget;
+#[path = "observability_pg_suite/doctor_pg.rs"]
+mod doctor_pg;
 #[path = "observability_pg_suite/http_failure.rs"]
 mod http_failure;
 #[path = "observability_pg_suite/listener_timeouts.rs"]
