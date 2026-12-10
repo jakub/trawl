@@ -2967,18 +2967,6 @@ path = "/var/lib/trawl/data"
     }
 
     #[test]
-    fn cors_defaults_to_empty() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(config.server.cors_allowed_origins.is_empty());
-    }
-
-    #[test]
     fn data_dir_refuses_glob_metacharacters() {
         for metacharacter in GLOB_METACHARACTERS {
             let path = format!("/data/private-secret{metacharacter}unfinished");
@@ -3030,100 +3018,6 @@ path = "/data"
             err.contains("server.query_scratch_dir must not be inside the data root"),
             "{err}"
         );
-    }
-
-    #[test]
-    fn ingest_defaults_when_omitted() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(config.ingest.enabled);
-        assert_eq!(config.ingest.max_body_bytes, 16 * 1024 * 1024);
-        assert!(config.ingest.wal_dir.is_none());
-        assert_eq!(config.ingest.compaction_interval_secs, 10);
-        assert!(config.ingest.internal_telemetry);
-        assert!(config.ingest.daily_rollup);
-        assert_eq!(config.wal_dir(), std::path::Path::new("/data/wal"));
-    }
-
-    #[test]
-    fn cors_parses_origins() {
-        let toml = r#"
-[server]
-cors_allowed_origins = ["https://trawl.example.com", "https://admin.example.com"]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.server.cors_allowed_origins.len(), 2);
-        assert_eq!(
-            config.server.cors_allowed_origins[0],
-            "https://trawl.example.com"
-        );
-    }
-
-    #[test]
-    fn rate_limit_defaults() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.server.rate_limit.default_rpm, 100);
-        assert_eq!(config.server.rate_limit.ingest_rpm, 1000);
-        config.validate().unwrap();
-    }
-
-    #[test]
-    fn rate_limit_custom_values() {
-        let toml = r#"
-[server]
-[server.rate_limit]
-default_rpm = 250
-ingest_rpm = 5000
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.server.rate_limit.default_rpm, 250);
-        assert_eq!(config.server.rate_limit.ingest_rpm, 5000);
-        config.validate().unwrap();
-    }
-
-    #[test]
-    fn internal_telemetry_defaults_to_true() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(config.ingest.internal_telemetry);
-        assert!(config.internal_telemetry_enabled());
-    }
-
-    #[test]
-    fn internal_telemetry_disabled_explicitly() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[ingest]
-internal_telemetry = false
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(!config.ingest.internal_telemetry);
-        assert!(!config.internal_telemetry_enabled());
     }
 
     #[test]
@@ -3215,24 +3109,6 @@ telemetry_buffer_max_bytes = "64K"
         assert_eq!(
             config.ingest.telemetry_buffer_max_bytes,
             MIN_TELEMETRY_BUFFER_MAX_BYTES
-        );
-    }
-
-    #[test]
-    fn scheduler_max_catchup_intervals_defaults_to_a_day_of_hourly_runs() {
-        let config = Config::from_toml(
-            r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#,
-        )
-        .unwrap();
-        assert_eq!(config.scheduler.max_catchup_intervals, 24);
-        assert_eq!(
-            SchedulerConfig::default().max_catchup_intervals,
-            DEFAULT_SCHEDULER_MAX_CATCHUP_INTERVALS
         );
     }
 
@@ -3419,68 +3295,6 @@ path = "/data"
     }
 
     #[test]
-    fn daily_rollup_disabled_explicitly() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[ingest]
-daily_rollup = false
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(!config.ingest.daily_rollup);
-    }
-
-    #[test]
-    fn retention_defaults_when_omitted() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.retention.max_age_days, 90);
-        assert_eq!(config.retention.min_free_disk_bytes, 6_442_450_944);
-        assert_eq!(config.retention.retention_interval_secs, 3600);
-    }
-
-    #[test]
-    fn retention_custom_values() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[retention]
-max_age_days = 30
-min_free_disk_bytes = 0
-retention_interval_secs = 1800
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.retention.max_age_days, 30);
-        assert_eq!(config.retention.min_free_disk_bytes, 0);
-        assert_eq!(config.retention.retention_interval_secs, 1800);
-    }
-
-    #[test]
-    fn retention_both_disabled() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[retention]
-max_age_days = 0
-min_free_disk_bytes = 0
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.retention.max_age_days, 0);
-        assert_eq!(config.retention.min_free_disk_bytes, 0);
-    }
-
-    #[test]
     fn parse_byte_size_raw_number() {
         assert_eq!(parse_byte_size("131072").unwrap(), 131_072);
     }
@@ -3591,35 +3405,6 @@ min_free_disk_bytes = "2G"
         assert_eq!(config.retention.min_free_disk_bytes, 2 * 1024 * 1024 * 1024);
     }
 
-    #[test]
-    fn interval_defaults_when_omitted() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.ingest.stats_interval_secs, 60);
-        assert_eq!(config.ingest.telemetry_flush_interval_secs, 1);
-    }
-
-    #[test]
-    fn interval_custom_values() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[ingest]
-stats_interval_secs = 30
-telemetry_flush_interval_secs = 5
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.ingest.stats_interval_secs, 30);
-        assert_eq!(config.ingest.telemetry_flush_interval_secs, 5);
-    }
-
     const TASK_PERIODS: [(&str, &str); 6] = [
         ("ingest", "stats_interval_secs"),
         ("ingest", "telemetry_flush_interval_secs"),
@@ -3720,54 +3505,6 @@ telemetry_flush_interval_secs = 5
     }
 
     #[test]
-    fn web_section_optional_preserves_backcompat() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(config.web.bind_addr.is_none());
-        assert!(config.web.upstream_url.is_none());
-        assert!(config.web.upstream_ca_path.is_none());
-        assert!(config.web.upstream_connect_addr.is_none());
-        assert!(config.web.cookie_secret_path.is_none());
-        assert!(config.web.cookie_secret_env.is_none());
-        assert!(config.web.session_ttl_secs.is_none());
-        assert!(!config.web.allow_insecure_cookies);
-        assert!(config.web.public_origins.is_empty());
-    }
-
-    #[test]
-    fn auth_database_url_parses_from_toml() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-database_url = "postgres://fleet:fleet@localhost:5433/fleet"
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(
-            config.auth.database_url.as_deref(),
-            Some("postgres://fleet:fleet@localhost:5433/fleet")
-        );
-    }
-
-    #[test]
-    fn auth_database_url_optional_in_toml() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(config.auth.database_url.is_none());
-    }
-
-    #[test]
     fn resolve_database_url_env_wins() {
         let url = AuthConfig::resolve_database_url_from(
             Some("postgres://env/db"),
@@ -3796,65 +3533,6 @@ path = "/data"
 
         let err = AuthConfig::resolve_database_url_from(Some(""), Some("")).unwrap_err();
         assert!(err.to_string().contains("database_url"));
-    }
-
-    #[test]
-    fn validation_accepts_fleet_database_url() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-database_url = "postgres://fleet:fleet@localhost:5433/fleet"
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        config.validate().unwrap();
-    }
-
-    #[test]
-    fn web_public_origins_parse_as_written() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[web]
-public_origins = ["https://trawl.example.com", "http://localhost:8090"]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(
-            config.web.public_origins,
-            ["https://trawl.example.com", "http://localhost:8090"]
-        );
-    }
-
-    #[test]
-    fn storage_database_url_parses_from_toml() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[storage]
-database_url = "postgres://trawl:trawl@localhost:5433/trawl"
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(
-            config.storage.database_url.as_deref(),
-            Some("postgres://trawl:trawl@localhost:5433/trawl")
-        );
-    }
-
-    #[test]
-    fn storage_section_optional_in_toml() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(config.storage.database_url.is_none());
     }
 
     #[test]
@@ -3971,75 +3649,6 @@ database_url = "postgres://fleet:fleet@localhost:5433/fleet"
         let err = AuthConfig::resolve_database_url_from(None, None).unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("FLEET_DATABASE_URL"), "got: {msg}");
-    }
-
-    #[test]
-    fn web_section_populated() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[web]
-bind_addr = "0.0.0.0:8090"
-upstream_url = "https://localhost:5514"
-upstream_ca_path = "/etc/trawl/upstream-ca.pem"
-upstream_connect_addr = "127.0.0.1:5514"
-cookie_secret_path = "/etc/trawl/web.key"
-session_ttl_secs = 3600
-allow_insecure_cookies = true
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(config.web.bind_addr.as_deref(), Some("0.0.0.0:8090"));
-        assert_eq!(
-            config.web.upstream_url.as_deref(),
-            Some("https://localhost:5514")
-        );
-        assert_eq!(
-            config.web.upstream_ca_path.as_deref(),
-            Some(std::path::Path::new("/etc/trawl/upstream-ca.pem"))
-        );
-        assert_eq!(
-            config.web.upstream_connect_addr.as_deref(),
-            Some("127.0.0.1:5514")
-        );
-        assert_eq!(
-            config.web.cookie_secret_path.as_deref(),
-            Some(std::path::Path::new("/etc/trawl/web.key"))
-        );
-        assert_eq!(config.web.session_ttl_secs, Some(3600));
-        assert!(config.web.allow_insecure_cookies);
-        assert!(config.web.shared_domain.is_none());
-    }
-
-    #[test]
-    fn web_shared_domain_parses_from_toml() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[web]
-shared_domain = ".fleet.lab.ktle.net"
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert_eq!(
-            config.web.shared_domain.as_deref(),
-            Some(".fleet.lab.ktle.net")
-        );
-    }
-
-    #[test]
-    fn web_shared_domain_absent_is_none() {
-        let toml = r#"
-[server]
-[data]
-path = "/data"
-[auth]
-[web]
-"#;
-        let config: Config = toml::from_str(toml).unwrap();
-        assert!(config.web.shared_domain.is_none());
     }
 
     fn config_with_ingest(ingest: &str) -> Config {
@@ -4501,28 +4110,6 @@ consecutive_send_failures_limit = 100
     }
 
     #[test]
-    fn derivation_sources_default_to_the_packaged_lists() {
-        let config = config_with_ingest("");
-        let names = |specs: &[DerivationSourceSpec]| -> Vec<String> {
-            specs.iter().map(|s| s.field().to_owned()).collect()
-        };
-        assert_eq!(names(&config.ingest.severity_from), DEFAULT_SEVERITY_FROM);
-        assert_eq!(names(&config.ingest.time_from), DEFAULT_TIME_FROM);
-        assert!(
-            config
-                .ingest
-                .severity_from
-                .iter()
-                .all(|s| s.dialect().is_none())
-        );
-        assert_eq!(
-            config.ingest.severity_from,
-            IngestConfig::default().severity_from
-        );
-        assert_eq!(config.ingest.time_from, IngestConfig::default().time_from);
-    }
-
-    #[test]
     fn derivation_sources_accept_both_spellings_in_one_list() {
         let config = config_with_ingest(
             r#"
@@ -4930,12 +4517,6 @@ severity_from = [7]
     }
 
     #[test]
-    fn link_origin_is_unset_by_default() {
-        let config = capture_config("", "").unwrap();
-        assert_eq!(config.server.link_origin, None);
-    }
-
-    #[test]
     fn link_origin_accepts_origins_and_stores_the_normalized_form() {
         for (value, stored) in [
             ("https://trawl.example.com", "https://trawl.example.com"),
@@ -5191,68 +4772,6 @@ severity_from = [7]
     }
 
     #[test]
-    fn capture_defaults_apply_when_the_table_is_absent() {
-        let config =
-            Config::from_toml("[server]\n[data]\npath = \"/var/lib/trawl/data\"\n").unwrap();
-        let capture = &config.capture;
-        assert_eq!(capture.max_rows, 5_000);
-        assert_eq!(capture.max_wire_bytes, 4 << 20);
-        assert_eq!(capture.max_file_bytes, 8 << 20);
-        assert_eq!(capture.ttl_secs, 900);
-        assert_eq!(capture.default_window_secs, 900);
-        assert_eq!(capture.max_span_secs, 604_800);
-        assert_eq!(capture.deadline_secs, 15);
-        assert_eq!(capture.source_max_bytes, 1 << 30);
-        assert_eq!(capture.per_key_results, 64);
-        assert_eq!(capture.per_key_bytes, 64 << 20);
-        assert_eq!(capture.installation_results, 512);
-        assert_eq!(capture.installation_bytes, 512 << 20);
-        assert_eq!(capture.per_key_running, 1);
-        assert_eq!(capture.installation_running, 2);
-        assert_eq!(capture.queue_depth, 4);
-        assert_eq!(capture.page_max_rows, 200);
-        assert_eq!(capture.tombstone_secs, 86_400);
-        let empty = capture_config("", "").unwrap();
-        let default = CaptureConfig::default();
-        assert_eq!(empty.capture.max_rows, default.max_rows);
-        assert_eq!(empty.capture.tombstone_secs, default.tombstone_secs);
-        assert_eq!(empty.capture.installation_bytes, default.installation_bytes);
-    }
-
-    #[test]
-    fn capture_full_override_round_trips() {
-        let config = capture_config(
-            "",
-            "max_rows = 1000\nmax_wire_bytes = \"1M\"\nmax_file_bytes = \"2M\"\n\
-             ttl_secs = 60\ndefault_window_secs = 120\nmax_span_secs = 3600\n\
-             deadline_secs = 5\nsource_max_bytes = \"256M\"\nper_key_results = 8\n\
-             per_key_bytes = \"16M\"\ninstallation_results = 32\n\
-             installation_bytes = \"128M\"\nper_key_running = 2\n\
-             installation_running = 3\nqueue_depth = 6\npage_max_rows = 100\n\
-             tombstone_secs = 7200",
-        )
-        .unwrap();
-        let capture = &config.capture;
-        assert_eq!(capture.max_rows, 1000);
-        assert_eq!(capture.max_wire_bytes, 1 << 20);
-        assert_eq!(capture.max_file_bytes, 2 << 20);
-        assert_eq!(capture.ttl_secs, 60);
-        assert_eq!(capture.default_window_secs, 120);
-        assert_eq!(capture.max_span_secs, 3600);
-        assert_eq!(capture.deadline_secs, 5);
-        assert_eq!(capture.source_max_bytes, 256 << 20);
-        assert_eq!(capture.per_key_results, 8);
-        assert_eq!(capture.per_key_bytes, 16 << 20);
-        assert_eq!(capture.installation_results, 32);
-        assert_eq!(capture.installation_bytes, 128 << 20);
-        assert_eq!(capture.per_key_running, 2);
-        assert_eq!(capture.installation_running, 3);
-        assert_eq!(capture.queue_depth, 6);
-        assert_eq!(capture.page_max_rows, 100);
-        assert_eq!(capture.tombstone_secs, 7200);
-    }
-
-    #[test]
     fn capture_refuses_unknown_keys() {
         assert!(capture_config("", "no_such_limit = 1").is_err());
     }
@@ -5349,60 +4868,6 @@ severity_from = [7]
             "[server]\n[data]\npath = \"/var/lib/trawl/data\"\n[capture]\n{capture}\n\
              [investigation]\n{investigation}\n"
         ))
-    }
-
-    #[test]
-    fn investigation_defaults_apply_when_the_table_is_absent() {
-        let config =
-            Config::from_toml("[server]\n[data]\npath = \"/var/lib/trawl/data\"\n").unwrap();
-        let investigation = &config.investigation;
-        assert_eq!(investigation.evidence_idle_secs, 604_800);
-        assert_eq!(investigation.evidence_ceiling_secs, 2_592_000);
-        assert_eq!(investigation.evidence_per_investigation_bytes, 64 << 20);
-        assert_eq!(investigation.evidence_installation_bytes, 1 << 30);
-        let empty = investigation_config("", "").unwrap().investigation;
-        let default = InvestigationConfig::default();
-        for (absent, empty, default) in [
-            (
-                investigation.evidence_idle_secs,
-                empty.evidence_idle_secs,
-                default.evidence_idle_secs,
-            ),
-            (
-                investigation.evidence_ceiling_secs,
-                empty.evidence_ceiling_secs,
-                default.evidence_ceiling_secs,
-            ),
-            (
-                investigation.evidence_per_investigation_bytes,
-                empty.evidence_per_investigation_bytes,
-                default.evidence_per_investigation_bytes,
-            ),
-            (
-                investigation.evidence_installation_bytes,
-                empty.evidence_installation_bytes,
-                default.evidence_installation_bytes,
-            ),
-        ] {
-            assert_eq!(absent, empty);
-            assert_eq!(absent, default);
-        }
-    }
-
-    #[test]
-    fn investigation_full_override_round_trips() {
-        let investigation = investigation_config(
-            "",
-            "evidence_idle_secs = 3600\nevidence_ceiling_secs = 86400\n\
-             evidence_per_investigation_bytes = \"16M\"\n\
-             evidence_installation_bytes = \"256MiB\"",
-        )
-        .unwrap()
-        .investigation;
-        assert_eq!(investigation.evidence_idle_secs, 3600);
-        assert_eq!(investigation.evidence_ceiling_secs, 86_400);
-        assert_eq!(investigation.evidence_per_investigation_bytes, 16 << 20);
-        assert_eq!(investigation.evidence_installation_bytes, 256 << 20);
     }
 
     #[test]

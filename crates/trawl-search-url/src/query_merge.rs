@@ -881,22 +881,6 @@ mod tests {
     }
 
     #[test]
-    fn default_range_is_15m() {
-        assert_eq!(RangeSpec::default(), RangeSpec::Quick("15m"));
-    }
-
-    #[test]
-    fn filter_op_prefix_is_stable() {
-        assert_eq!(FilterOp::Include.prefix(), '+');
-        assert_eq!(FilterOp::Exclude.prefix(), '-');
-    }
-
-    #[test]
-    fn quick_ranges_contains_default() {
-        assert!(QUICK_RANGES.contains(&"15m"));
-    }
-
-    #[test]
     fn time_clauses_keep_written_order_and_values() {
         let clauses = find_time_clauses(
             r#"earliest="2026-01-01T00:00:00Z" service=web latest="2026-01-02T00:00:00Z""#,

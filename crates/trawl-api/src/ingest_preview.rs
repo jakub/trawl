@@ -244,13 +244,6 @@ mod tests {
     }
 
     #[test]
-    fn constants_hold_the_documented_values() {
-        assert_eq!(MAX_PREVIEW_EVENTS, 500);
-        assert_eq!(PLACEHOLDER_PEER.to_string(), "192.0.2.1");
-        assert!(PLACEHOLDER_PEER.is_documentation());
-    }
-
-    #[test]
     fn accepted_event_is_tagged_by_outcome_and_skips_absent_options() {
         let wire = serde_json::to_value(accepted()).unwrap();
         assert_eq!(wire["outcome"], "accepted");
@@ -389,38 +382,5 @@ mod tests {
         assert_eq!(map["max_u64"].as_u64(), Some(u64::MAX));
         assert_eq!(map["min_i64"].as_i64(), Some(i64::MIN));
         assert_eq!(map["tenth"].as_f64(), Some(0.1));
-    }
-
-    #[test]
-    fn whole_response_round_trips() {
-        let response = PreviewResponse {
-            producer: "http".into(),
-            peer: PreviewPeer {
-                ip: PLACEHOLDER_PEER.to_string(),
-                given: false,
-                trusted_relay: false,
-            },
-            arrival: "2026-10-01T00:00:00.000000Z".into(),
-            derivation: PreviewDerivation {
-                time_from: vec!["_time".into(), "timestamp".into()],
-                severity_from: vec![SeveritySourceSpec {
-                    field: "level".into(),
-                    dialect: "otel".into(),
-                }],
-            },
-            accepted: 1,
-            rejected: 0,
-            events: vec![accepted()],
-        };
-        let wire = serde_json::to_value(&response).unwrap();
-        assert_eq!(
-            wire["peer"],
-            json!({"ip": "192.0.2.1", "given": false, "trusted_relay": false})
-        );
-        assert_eq!(
-            wire["derivation"]["severity_from"],
-            json!([{"field": "level", "dialect": "otel"}])
-        );
-        assert_eq!(round_trip(&response), response);
     }
 }

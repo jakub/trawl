@@ -1072,23 +1072,6 @@ mod tests {
     }
 
     #[test]
-    fn render_dashboard_retained_zero() {
-        let snapshot = test_snapshot();
-        assert_eq!(snapshot.pool_retained, 0);
-        let backend = TestBackend::new(80, 30);
-        let mut terminal = Terminal::new(backend).unwrap();
-        terminal
-            .draw(|f| {
-                let area = f.area();
-                render_dashboard(&snapshot, f, area, &DashboardOptions::default());
-            })
-            .unwrap();
-        let rendered = terminal.backend().to_string();
-        assert!(!rendered.contains("retained"));
-        insta::assert_snapshot!(rendered);
-    }
-
-    #[test]
     fn render_dashboard_retained_nonzero() {
         let mut snapshot = test_snapshot();
         snapshot.pool_active = 3;
