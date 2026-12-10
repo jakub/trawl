@@ -906,19 +906,3 @@ async fn accept_loop(
     tracing::info!(event_type = "lifecycle", "HTTPS server stopped");
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn connection_timeouts_default_to_the_decided_deadlines() {
-        assert_eq!(
-            ConnectionTimeouts::DEFAULT,
-            ConnectionTimeouts {
-                tls_handshake: Duration::from_secs(10),
-                header_read: Duration::from_secs(30),
-            }
-        );
-    }
-}

@@ -26,3 +26,6 @@ mod listener;
 
 #[path = "trawld_doctor/proof.rs"]
 mod proof;
+
+#[path = "trawld_doctor/doctor_pg.rs"]
+mod doctor_pg;

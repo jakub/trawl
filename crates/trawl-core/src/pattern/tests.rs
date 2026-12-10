@@ -123,22 +123,22 @@ const INVENTORY: &[(&str, &str, usize)] = &[
     ("crates/trawl-server/src/handlers.rs", PREPARER_NEW, 1),
     ("crates/trawl-server/src/live.rs", PREPARER_NEW, 1),
     (
-        "crates/trawl-server/tests/live_chunk_calibration.rs",
+        "crates/trawl-server/tests/http_api_suite/query_resources.rs",
         PREPARER_NEW,
         1,
     ),
     (
-        "crates/trawl-server/tests/query_resources.rs",
+        "crates/trawl-server/tests/pure_suite_suite/live_chunk_calibration.rs",
         PREPARER_NEW,
         1,
     ),
     (
-        "crates/trawl-server/tests/vector_service_gate_contract.rs",
+        "crates/trawl-server/tests/pure_suite_suite/vector_service_gate_contract.rs",
         AUTOMATA,
         1,
     ),
     (
-        "crates/trawl-server/tests/vector_service_gate_contract.rs",
+        "crates/trawl-server/tests/pure_suite_suite/vector_service_gate_contract.rs",
         REGEX_NEW,
         1,
     ),

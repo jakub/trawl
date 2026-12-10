@@ -495,8 +495,7 @@ fn sweep_batch<'a>(
         .collect()
 }
 
-#[test]
-fn sweep_guards_parse_own_database_name() {
+pub fn test_sweep_guards_parse_own_database_name() {
     // The sweeper's abandoned-db detection must round-trip the naming
     // scheme `create_test_database` uses, for EVERY prefix it mints under
     // — a parse mismatch here silently turns the sweeper into a
@@ -524,8 +523,7 @@ fn sweep_guards_parse_own_database_name() {
     assert!(owner_of("someone_elses_database", APP_DB_PREFIX).is_none());
 }
 
-#[test]
-fn a_sweep_drops_one_batch_of_a_backlog() {
+pub fn test_a_sweep_drops_one_batch_of_a_backlog() {
     // A finished run leaves hundreds of databases behind. Each DROP forces
     // a checkpoint, and dropping them all inside one test's setup runs past
     // nextest's 300 s timeout under load. A sweep takes one batch.
@@ -702,8 +700,7 @@ fn published_tree_is_complete(dest: &std::path::Path, staged: &[std::ffi::OsStri
     staged.iter().all(|name| published.contains(name))
 }
 
-#[test]
-fn publish_dir_once_has_one_winner_under_thread_contention() {
+pub fn test_publish_dir_once_has_one_winner_under_thread_contention() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let dest = tmp.path().join("fixture-v1");
     let builds = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
