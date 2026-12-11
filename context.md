@@ -434,6 +434,10 @@ _Avoid_: pin, star, flag, save (that is a write stage)
 An attributed statement about the investigation with a status of hypothesis, supported, refuted or unresolved, the captured rows it cites, optional counterevidence and an optional remaining question. The status is the author's claim; trawl checks the citations exist, not that they prove the sentence.
 _Avoid_: conclusion, result, verdict, note (that is uncited)
 
+**Activity**:
+The entries other keys wrote to an investigation after a position the reader names. The reader carries that position from reply to reply. trawl keeps no position for a reader, a key or a connection.
+_Avoid_: feed, notifications, unread, session (trawl's MCP server keeps none)
+
 ### API
 
 **Error envelope**:
