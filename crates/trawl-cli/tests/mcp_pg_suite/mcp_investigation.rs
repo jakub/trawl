@@ -112,6 +112,9 @@ async fn two_principals_share_an_investigation_through_trawl_mcp() {
     assert!(
         created
             .text
+            .lines()
+            .nth(1)
+            .unwrap()
             .starts_with(&format!("Created investigation \"{}\"", id.as_str())),
         "{}",
         created.text

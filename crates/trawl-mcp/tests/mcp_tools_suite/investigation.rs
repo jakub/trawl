@@ -24,19 +24,6 @@ use trawl_mcp::tools::{investigation, read};
 
 use support::*;
 
-fn text_of(result: &CallToolResult) -> &str {
-    assert_eq!(result.content.len(), 1, "one text block");
-    &result.content[0].as_text().expect("a text block").text
-}
-
-fn used_bytes(result: &CallToolResult) -> usize {
-    text_of(result).len()
-        + result
-            .structured_content
-            .as_ref()
-            .map_or(0, |mirror| mirror.to_string().len())
-}
-
 fn input(arguments: Json) -> InvestigationInput {
     serde_json::from_value(arguments).expect("the arguments decode")
 }
@@ -922,7 +909,6 @@ async fn each_refusal_names_trawlds_code_and_the_way_back() {
         let seen = Seen::default();
         let result = call(&backend, &seen, arguments.clone()).await;
         assert_eq!(result.is_error, Some(true), "{arguments}");
-        assert!(result.structured_content.is_none());
         let text = text_of(&result);
         for part in expected {
             assert!(text.contains(&part), "{arguments}: {part:?} not in {text}");

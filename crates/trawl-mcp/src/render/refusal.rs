@@ -4,8 +4,8 @@
 
 //! Refused calls as error text, and caret excerpts (ADR-0058).
 //!
-//! A refused tool call has no `structuredContent`: the tool's output schema
-//! describes success. A transport failure or a response that did not parse
+//! A refused call mirrors just the notice. The output schema describes
+//! success. A transport failure or a response that did not parse
 //! is named by its class only: no stack trace, no internal path, no library
 //! reason.
 
@@ -15,11 +15,13 @@ use trawl_core::sanitize::is_unsafe_display_char;
 use trawl_core::text_layout::locate_span;
 use unicode_width::UnicodeWidthStr;
 
-use super::one_line;
 use super::rows::floor_char_boundary;
+use super::{UNTRUSTED_TEXT_NOTICE, one_line, rows};
 use crate::reply::Diagnostic;
 
 pub const MAX_ERROR_BYTES: usize = 8 * 1024;
+
+const BODY_BYTES: usize = MAX_ERROR_BYTES - UNTRUSTED_TEXT_NOTICE.len() - 1;
 
 const MAX_DIAGNOSTICS: usize = 8;
 
@@ -29,7 +31,23 @@ const CUT_MARKER: &str = "\n…[error text cut at 8192 bytes]";
 
 #[must_use]
 pub fn error_result(text: String) -> CallToolResult {
-    CallToolResult::error(vec![ContentBlock::text(cap(text))])
+    let text = cap(super::marked_text(text));
+    let mut result = CallToolResult::error(vec![ContentBlock::text(text)]);
+    result.structured_content =
+        Some(serde_json::json!({"untrusted_text_notice": UNTRUSTED_TEXT_NOTICE}));
+    result
+}
+
+/// A write acknowledgement or recovery hint may wrap an already marked
+/// error. Only the outer result supplies the notice.
+pub(crate) fn error_body(result: &CallToolResult) -> &str {
+    result.content[0]
+        .as_text()
+        .expect("one text block")
+        .text
+        .split_once('\n')
+        .expect("notice before error")
+        .1
 }
 
 #[must_use]
@@ -165,6 +183,12 @@ fn refusal_lines(
 /// wait and a request id trawl-client reads only up to
 /// [`trawl_client::MAX_REQUEST_ID_BYTES`], a few hundred bytes in all.
 fn cap_between(lead: &str, head: &str, tail: &str) -> String {
+    let (lead, head, tail) = (
+        rows::block(lead.to_owned()),
+        rows::block(head.to_owned()),
+        rows::block(tail.to_owned()),
+    );
+    let (lead, head, tail) = (lead.as_str(), head.as_str(), tail.as_str());
     let joined = |head: &str| {
         [lead, head, tail]
             .into_iter()
@@ -173,7 +197,7 @@ fn cap_between(lead: &str, head: &str, tail: &str) -> String {
             .join("\n")
     };
     let whole = joined(head);
-    if whole.len() <= MAX_ERROR_BYTES {
+    if whole.len() <= BODY_BYTES {
         return whole;
     }
     let fixed: usize = [lead, tail]
@@ -181,13 +205,13 @@ fn cap_between(lead: &str, head: &str, tail: &str) -> String {
         .filter(|part| !part.is_empty())
         .map(|part| part.len() + 1)
         .sum();
-    match MAX_ERROR_BYTES.checked_sub(fixed + CUT_MARKER.len()) {
+    match BODY_BYTES.checked_sub(fixed + CUT_MARKER.len()) {
         Some(room) if room > 0 => {
             let kept = &head[..floor_char_boundary(head, room)];
             joined(&format!("{kept}{CUT_MARKER}"))
         }
         _ => {
-            let room = MAX_ERROR_BYTES.saturating_sub(tail.len() + 1 + CUT_MARKER.len());
+            let room = BODY_BYTES.saturating_sub(tail.len() + 1 + CUT_MARKER.len());
             let kept = &lead[..floor_char_boundary(lead, room)];
             let marker = if kept.is_empty() {
                 CUT_MARKER.trim_start_matches('\n')
@@ -239,9 +263,7 @@ pub(crate) fn diagnostic_lines(diagnostics: &[Diagnostic], lines: &mut Vec<Strin
     }
 }
 
-/// Any character [`is_unsafe_display_char`] names but the tab prints as
-/// U+FFFD, so the excerpt stays on its two lines and cannot reorder or hide
-/// the text around it.
+/// Measure the escaped window so the caret points at the displayed span.
 #[must_use]
 pub fn excerpt(sent: &str, span: &ErrorSpan) -> Option<String> {
     let at = locate_span(sent, span.start, span.end)?;
@@ -284,9 +306,7 @@ pub fn excerpt(sent: &str, span: &ErrorSpan) -> Option<String> {
     ))
 }
 
-/// Blanks as wide as `text` displays: each tab stays a tab, and each run
-/// between tabs is measured as a string, so a variation selector takes the columns a
-/// terminal gives the whole cluster.
+/// Measure each run between tabs as a string, preserving the tabs.
 fn padding(text: &str) -> String {
     text.split('\t')
         .map(|segment| " ".repeat(segment.width()))
@@ -298,7 +318,8 @@ fn padding(text: &str) -> String {
 /// replacement takes one column, so a character that took none before the
 /// span still moves the caret by the column its replacement prints in.
 fn displayed(text: &str) -> String {
-    text.chars()
+    let safe: String = text
+        .chars()
         .map(|c| {
             if c != '\t' && is_unsafe_display_char(c) {
                 '\u{FFFD}'
@@ -306,7 +327,8 @@ fn displayed(text: &str) -> String {
                 c
             }
         })
-        .collect()
+        .collect();
+    rows::block(safe)
 }
 
 fn ceil_char_boundary(text: &str, index: usize) -> usize {

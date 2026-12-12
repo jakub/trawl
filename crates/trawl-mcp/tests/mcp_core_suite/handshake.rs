@@ -12,7 +12,7 @@ use trawl_api::zone::DisplayZone;
 use trawl_client::HttpClient;
 use trawl_mcp::TrawlServer;
 
-struct Client {
+pub(super) struct Client {
     writer: tokio::io::WriteHalf<DuplexStream>,
     lines: Lines<BufReader<tokio::io::ReadHalf<DuplexStream>>>,
 }
@@ -35,7 +35,7 @@ impl Client {
         serde_json::from_str(&line).expect("every line is one JSON-RPC frame")
     }
 
-    async fn request(&mut self, id: u64, method: &str, params: Value) -> Value {
+    pub(super) async fn request(&mut self, id: u64, method: &str, params: Value) -> Value {
         self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
             .await;
         let response = self.receive().await;
@@ -44,7 +44,7 @@ impl Client {
     }
 }
 
-async fn start() -> Client {
+pub(super) async fn start() -> Client {
     let (client, server) = tokio::io::duplex(1 << 20);
     let backend = HttpClient::new("http://127.0.0.1:9", "unused").unwrap();
     let (read, write) = tokio::io::split(server);
@@ -147,7 +147,13 @@ async fn a_known_tool_answers_a_tool_error_and_an_unknown_one_a_protocol_error()
         .await;
     assert_eq!(bad["result"]["isError"], json!(true), "{bad}");
     let text = bad["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(text.starts_with("invalid arguments for search"), "{text}");
+    assert!(
+        text.starts_with(&format!(
+            "{}\ninvalid arguments for search",
+            crate::support::NOTICE
+        )),
+        "{text}"
+    );
 
     let unknown = client
         .request(

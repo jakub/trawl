@@ -202,11 +202,7 @@ pub(crate) fn acknowledged(acknowledgement: &str, result: CallToolResult) -> Cal
     if result.is_error != Some(true) || acknowledgement.is_empty() {
         return result;
     }
-    let text = result
-        .content
-        .first()
-        .and_then(|block| block.as_text())
-        .map_or("", |text| text.text.as_str());
+    let text = refusal::error_body(&result);
     refusal::error_after(acknowledgement, text)
 }
 

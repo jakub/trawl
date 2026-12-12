@@ -449,12 +449,7 @@ fn acknowledged(
 }
 
 fn with_recovery(result: &CallToolResult, id: &InvestigationId) -> CallToolResult {
-    let text = result
-        .content
-        .first()
-        .and_then(|block| block.as_text())
-        .map(|text| text.text.clone())
-        .unwrap_or_default();
+    let text = refusal::error_body(result);
     error_result(format!(
         "{text}\nThis call sent id {}: send the same create with id={} to recover the \
          investigation if trawld created it.",
