@@ -174,14 +174,32 @@ deadline. Callers read it only when web.mcp.enabled.
 {{- fail "web.mcp.enabled=true requires web.enabled=true: the MCP listener runs in the trawl-web sidecar" -}}
 {{- end -}}
 {{- if not $mcp.allowedHosts -}}
-{{- fail "web.mcp.enabled=true requires web.mcp.allowedHosts: list the Host header values MCP clients present, e.g. --set-string 'web.mcp.allowedHosts[0]=trawl-mcp.trawl.svc.cluster.local'. It never falls back to loopback." -}}
+{{- fail "web.mcp.enabled=true requires web.mcp.allowedHosts: list the Host header values MCP clients present, e.g. --set-string 'web.mcp.allowedHosts[0]=mcp.example.com'. It never falls back to loopback." -}}
 {{- end -}}
 {{- $port := include "trawl.wholeNumber" (dict "value" $mcp.port "max" "65535" "name" "web.mcp.port" "key" "[web.mcp] bind_addr") -}}
 {{- $timeout := include "trawl.wholeNumber" (dict "value" $mcp.toolTimeoutSecs "max" "59" "name" "web.mcp.toolTimeoutSecs" "key" "[web.mcp] tool_timeout_secs") -}}
 {{- $webPort := include "trawl.addrPort" (dict "key" "web.bindAddr" "addr" .Values.web.bindAddr) -}}
 {{- $apiPort := include "trawl.addrPort" (dict "key" "config.server.httpAddr" "addr" .Values.config.server.httpAddr) -}}
-{{- if or (eq $port $webPort) (eq $port $apiPort) -}}
+{{- if or (eq (atoi $port) (atoi $webPort)) (eq (atoi $port) (atoi $apiPort)) -}}
 {{- fail (printf "web.mcp.port %s is already bound in the pod by web.bindAddr or config.server.httpAddr; choose another port" $port) -}}
+{{- end -}}
+{{- $syslog := .Values.config.syslog -}}
+{{- $service := .Values.service -}}
+{{/* The Service can still route to the named TCP port when ingestion is off. */}}
+{{- if and $syslog.enabled (or (and .Values.config.ingest.enabled $syslog.tcpEnabled) $service.syslog.enabled) -}}
+{{- $tcpPort := include "trawl.addrPort" (dict "key" "config.syslog.tcpAddr" "addr" $syslog.tcpAddr) -}}
+{{- if eq (atoi $port) (atoi $tcpPort) -}}
+{{- fail (printf "web.mcp.port %s conflicts with config.syslog.tcpAddr in the pod" $port) -}}
+{{- end -}}
+{{- end -}}
+{{- if $mcp.exposeOnMainService -}}
+{{- $ports := list ($service.port | int) ($service.webPort | default 8090 | int) -}}
+{{- if $service.syslog.enabled -}}
+{{- $ports = append $ports ($service.syslog.tcpPort | int) -}}
+{{- end -}}
+{{- if has (atoi $port) $ports -}}
+{{- fail (printf "web.mcp.port %s duplicates a TCP port on the main Service" $port) -}}
+{{- end -}}
 {{- end -}}
 {{- if not $mcp.timezone -}}
 {{- fail "web.mcp.timezone cannot be empty; use UTC, local or a fixed offset such as +02:00" -}}

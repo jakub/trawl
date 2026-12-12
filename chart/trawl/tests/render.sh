@@ -667,6 +667,22 @@ assert_render_fails "web.mcp.port on the web port" "web.mcp.port 8090 is already
   render_all "${mcp_enabled[@]}" --set web.mcp.port=8090
 assert_render_fails "web.mcp.port on the API port" "web.mcp.port 5514 is already bound" \
   render_all "${mcp_enabled[@]}" --set web.mcp.port=5514
+assert_render_fails "MCP and syslog TCP bind the same port" "config.syslog.tcpAddr" \
+  render_all "${mcp_enabled[@]}" --set web.mcp.port=1514 --set config.syslog.enabled=true
+assert_render_fails "syslog Service targets MCP even if TCP ingestion is off" "config.syslog.tcpAddr" \
+  render_all "${mcp_enabled[@]}" --set web.mcp.port=1514 --set config.syslog.enabled=true \
+  --set config.syslog.tcpEnabled=false --set service.syslog.enabled=true
+# A UDP listener can share the same port number with TCP.
+render_all "${mcp_enabled[@]}" --set web.mcp.port=1514 --set config.syslog.enabled=true \
+  --set config.syslog.tcpEnabled=false >"$work_dir/mcp-udp.yaml"
+for service_port in service.port service.webPort service.syslog.tcpPort; do
+  # Independent Services may reuse a port. Two TCP ports on one Service must differ.
+  service_args=(--set config.syslog.enabled=true --set service.syslog.enabled=true \
+    --set "$service_port=8091")
+  render_all "${mcp_enabled[@]}" "${service_args[@]}" >"$work_dir/mcp-separate.yaml"
+  assert_render_fails "duplicate MCP port on main Service ($service_port)" "on the main Service" \
+    render_all "${mcp_enabled[@]}" "${service_args[@]}" --set web.mcp.exposeOnMainService=true
+done
 assert_render_fails "web.mcp.port out of range" "web.mcp.port" \
   render_all "${mcp_enabled[@]}" --set web.mcp.port=65536
 
