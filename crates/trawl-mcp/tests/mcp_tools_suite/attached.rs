@@ -33,19 +33,6 @@ fn now() -> DateTime<Utc> {
         .with_timezone(&Utc)
 }
 
-fn text_of(result: &CallToolResult) -> &str {
-    assert_eq!(result.content.len(), 1, "one text block");
-    &result.content[0].as_text().expect("a text block").text
-}
-
-fn used_bytes(result: &CallToolResult) -> usize {
-    text_of(result).len()
-        + result
-            .structured_content
-            .as_ref()
-            .map_or(0, |mirror| mirror.to_string().len())
-}
-
 fn id() -> InvestigationId {
     InvestigationId::parse(INVESTIGATION_ID).unwrap()
 }
@@ -303,7 +290,7 @@ async fn a_page_refusal_after_a_capture_keeps_its_acknowledgement_and_its_traile
         ),
     ];
     for (status, failure, request_id, wait, trailer) in cases {
-        let reviewed = if status == 429 { 7965 } else { 7933 };
+        let reviewed = if status == 429 { 7965 } else { 7933 } - NOTICE.len() - 1;
         for bytes in [reviewed - 1, reviewed, reviewed + 1, 4 * MAX_ERROR_BYTES] {
             for attached in [true, false] {
                 let label = format!("{status} at {bytes} bytes, attached {attached}");
@@ -337,7 +324,11 @@ async fn a_page_refusal_after_a_capture_keeps_its_acknowledgement_and_its_traile
                     + 1
                     + trailer.len();
                 let cut = text.contains("\n…[error text cut at 8192 bytes]\n");
-                assert_eq!(cut, whole > MAX_ERROR_BYTES, "{label}: {whole}");
+                assert_eq!(
+                    cut,
+                    whole + NOTICE.len() + 1 > MAX_ERROR_BYTES,
+                    "{label}: {whole}"
+                );
                 if !cut {
                     assert_eq!(text.len(), whole, "{label}");
                 }
@@ -406,7 +397,7 @@ async fn the_longest_lead_and_tail_leave_the_head_nearly_all_of_the_cap() {
             "…{}",
             &text[text.len().saturating_sub(300)..]
         );
-        assert_eq!(text.len(), MAX_ERROR_BYTES, "{retry}");
+        assert_eq!(text.len() + NOTICE.len() + 1, MAX_ERROR_BYTES, "{retry}");
         longest = longest.max(acknowledgement.len() + CUT.len() + tail.len());
     }
     assert!(longest <= MAX_ERROR_BYTES / 16, "{longest}");
@@ -454,7 +445,6 @@ async fn an_attached_capture_answer_for_an_unreadable_or_foreign_result_certifie
         seen.lock().await.touch(&id(), 4);
         let result = run(&backend, &seen, execute(json!({}))).await;
         assert_eq!(result.is_error, Some(true), "{label}: {}", text_of(&result));
-        assert!(result.structured_content.is_none(), "{label}");
         let text = text_of(&result);
         assert_eq!(
             text,
@@ -744,6 +734,23 @@ async fn a_malformed_attachment_is_refused_before_any_request() {
         );
     }
     assert!(backend.calls().is_empty(), "{:?}", backend.calls());
+}
+
+#[tokio::test]
+async fn a_capped_attached_refusal_keeps_the_reopen_call() {
+    let backend = Fake {
+        capabilities: ok(capabilities(None)),
+        capture: refuse(409, ErrorCode::InvestigationClosed, &"x".repeat(20_000)),
+        ..Fake::default()
+    };
+    let result = run(&backend, &Seen::default(), execute(json!({}))).await;
+    assert_eq!(result.is_error, Some(true));
+    let text = text_of(&result);
+    assert_eq!(text.matches("error text cut").count(), 1);
+    assert!(text.contains(&format!(
+        "investigation action=status id={INVESTIGATION_ID} status=open"
+    )));
+    assert!(text.ends_with("request id: req-0001"));
 }
 
 #[tokio::test]
@@ -1347,7 +1354,6 @@ async fn an_attached_correlation_answer_for_an_unreadable_or_foreign_result_cert
             )
             .await;
             assert_eq!(answer.is_error, Some(true), "{label}: {}", text_of(&answer));
-            assert!(answer.structured_content.is_none(), "{label}");
             let text = text_of(&answer);
             assert_eq!(
                 text,

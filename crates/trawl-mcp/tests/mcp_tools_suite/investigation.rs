@@ -24,19 +24,6 @@ use trawl_mcp::tools::{investigation, read};
 
 use support::*;
 
-fn text_of(result: &CallToolResult) -> &str {
-    assert_eq!(result.content.len(), 1, "one text block");
-    &result.content[0].as_text().expect("a text block").text
-}
-
-fn used_bytes(result: &CallToolResult) -> usize {
-    text_of(result).len()
-        + result
-            .structured_content
-            .as_ref()
-            .map_or(0, |mirror| mirror.to_string().len())
-}
-
 fn input(arguments: Json) -> InvestigationInput {
     serde_json::from_value(arguments).expect("the arguments decode")
 }
@@ -210,6 +197,35 @@ async fn a_failed_create_prints_the_id_it_sent_to_recover_it() {
         "{}",
         text_of(&result)
     );
+}
+
+#[tokio::test]
+async fn a_capped_create_refusal_keeps_the_minted_id_and_retry_trailer() {
+    let backend = Fake {
+        create_investigation: Some(Box::new(|| {
+            Err(ClientError::Server {
+                status: 503,
+                error: ErrorEnvelope::simple(ErrorCode::ServiceUnavailable, "x".repeat(20_000)),
+                request_id: Some("req-0001".to_owned()),
+                retry_after_secs: Some(9),
+            })
+        })),
+        ..Fake::default()
+    };
+    let result = call(
+        &backend,
+        &Seen::default(),
+        json!({"action": "create", "title": "t", "question": "q"}),
+    )
+    .await;
+    assert_eq!(result.is_error, Some(true));
+    let minted = backend.calls()[0].split(' ').nth(1).unwrap().to_owned();
+    let body = text_of(&result);
+    assert!(body.contains(&format!(
+        "This call sent id \"{minted}\": send the same create with id={minted} to recover the investigation if trawld created it."
+    )));
+    assert!(body.contains("retry after: 9 seconds\nrequest id: req-0001"));
+    assert_eq!(body.matches("error text cut").count(), 1);
 }
 
 #[tokio::test]
@@ -817,6 +833,35 @@ fn conflict(expected: u64, current: u64) -> ClientError {
     }
 }
 
+#[tokio::test]
+async fn a_capped_conflict_keeps_the_sequences_and_recovery_call() {
+    let backend = Fake {
+        patch_investigation: Some(Box::new(|| {
+            let mut refusal = conflict(4, 9);
+            if let ClientError::Server { error, .. } = &mut refusal {
+                error.message = "x".repeat(8_000);
+            }
+            Err(refusal)
+        })),
+        ..Fake::default()
+    };
+    let result = call(
+        &backend,
+        &Seen::default(),
+        json!({"action":"status", "id":INVESTIGATION_ID, "status":"closed", "expected_seq":4}),
+    )
+    .await;
+    assert_eq!(result.is_error, Some(true));
+    let text = text_of(&result);
+    assert_eq!(text.matches("error text cut").count(), 1);
+    assert!(text.contains("this call expected seq 4, and it is at seq 9"));
+    assert!(text.contains(&format!(
+        "investigation action=read id={INVESTIGATION_ID} since=4"
+    )));
+    assert!(text.contains("expected_seq=9"));
+    assert!(text.ends_with("request id: req-409"));
+}
+
 fn refusal_cases() -> Vec<(Fake, Json, Vec<String>)> {
     let status_call = json!({"action": "status", "id": INVESTIGATION_ID, "status": "closed",
                              "expected_seq": 4});
@@ -922,7 +967,6 @@ async fn each_refusal_names_trawlds_code_and_the_way_back() {
         let seen = Seen::default();
         let result = call(&backend, &seen, arguments.clone()).await;
         assert_eq!(result.is_error, Some(true), "{arguments}");
-        assert!(result.structured_content.is_none());
         let text = text_of(&result);
         for part in expected {
             assert!(text.contains(&part), "{arguments}: {part:?} not in {text}");

@@ -9,7 +9,6 @@ use std::fmt::Write as _;
 use serde::Serialize;
 use serde_json::Value as Json;
 use trawl_api::value::{ColumnType, QueryResult, Value, wire_cell_text};
-use trawl_core::sanitize::is_unsafe_display_char;
 
 use crate::reply::{AbbreviatedCell, Column};
 
@@ -119,14 +118,14 @@ pub(crate) fn json_string(text: &str) -> String {
 pub fn json_text<T: Serialize + ?Sized>(value: &T) -> String {
     // Values built from JSON values and strings always serialize.
     let text = serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned());
-    if !text.chars().any(is_unsafe_display_char) {
+    if !text.chars().any(unsafe_for_model) {
         return text;
     }
     escape_unsafe(&text)
 }
 
 /// `value` as a reply's `structuredContent` mirror: its JSON value with
-/// each [`is_unsafe_display_char`] in every string and object key replaced
+/// each [`unsafe_for_model`] in every string and object key replaced
 /// by the escape text [`json_text`] prints for it.
 ///
 /// A proposed call's arguments are the next call's input, so the escaping
@@ -143,11 +142,11 @@ pub(crate) fn mirror<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<Jso
 
 fn holds_unsafe(value: &Json) -> bool {
     match value {
-        Json::String(text) => text.chars().any(is_unsafe_display_char),
+        Json::String(text) => text.chars().any(unsafe_for_model),
         Json::Array(items) => items.iter().any(holds_unsafe),
         Json::Object(map) => map
             .iter()
-            .any(|(key, item)| key.chars().any(is_unsafe_display_char) || holds_unsafe(item)),
+            .any(|(key, item)| key.chars().any(unsafe_for_model) || holds_unsafe(item)),
         Json::Null | Json::Bool(_) | Json::Number(_) => false,
     }
 }
@@ -155,17 +154,14 @@ fn holds_unsafe(value: &Json) -> bool {
 fn escape_strings(value: &mut Json) {
     match value {
         Json::String(text) => {
-            if text.chars().any(is_unsafe_display_char) {
+            if text.chars().any(unsafe_for_model) {
                 *text = escape_unsafe(text);
             }
         }
         Json::Array(items) => items.iter_mut().for_each(escape_strings),
         Json::Object(map) => {
             map.values_mut().for_each(escape_strings);
-            if map
-                .keys()
-                .any(|key| key.chars().any(is_unsafe_display_char))
-            {
+            if map.keys().any(|key| key.chars().any(unsafe_for_model)) {
                 *map = std::mem::take(map)
                     .into_iter()
                     .map(|(key, item)| (escape_unsafe(&key), item))
@@ -176,8 +172,37 @@ fn escape_strings(value: &mut Json) {
     }
 }
 
-/// Every [`is_unsafe_display_char`] is in the Basic Multilingual Plane, so
-/// `\uXXXX` always has four hex digits.
+pub(super) fn unsafe_for_model(c: char) -> bool {
+    trawl_core::sanitize::is_unsafe_display_char(c)
+        || matches!(c, '\u{e0000}'..='\u{e007f}' | '\u{fe00}'..='\u{fe0f}'
+            | '\u{e0100}'..='\u{e01ef}' | '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}')
+}
+
+/// JSON encodes a non-BMP scalar as two UTF-16 escapes.
+pub(super) fn unicode_escape(out: &mut String, c: char) {
+    for unit in c.encode_utf16(&mut [0; 2]) {
+        let _ = write!(out, "\\u{unit:04x}");
+    }
+}
+
+/// Keep layout inserted by the renderer. Check the assembled block too, so
+/// a direct interpolation cannot bypass the model-facing escape set.
+pub(super) fn block(text: String) -> String {
+    let needs_escape = |c| !matches!(c, '\n' | '\t') && unsafe_for_model(c);
+    if !text.chars().any(needs_escape) {
+        return text;
+    }
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if needs_escape(c) {
+            unicode_escape(&mut out, c);
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn escape_unsafe(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 16);
     for c in text.chars() {
@@ -187,9 +212,7 @@ fn escape_unsafe(text: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\u{c}' => out.push_str("\\f"),
             '\r' => out.push_str("\\r"),
-            c if is_unsafe_display_char(c) => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
-            }
+            c if unsafe_for_model(c) => unicode_escape(&mut out, c),
             c => out.push(c),
         }
     }
@@ -274,6 +297,24 @@ mod tests {
     }
 
     #[test]
+    fn invisible_cells_round_trip_but_unsafe_calls_are_not_rewritten() {
+        let cell = "\u{e0041}\u{fe0f}\u{e0100}\u{3164}";
+        let escaped = r"\udb40\udc41\ufe0f\udb40\udd00\u3164";
+        let text = row_line(&[Json::from(cell)]);
+        assert_eq!(text, format!(r#"["{escaped}"]"#));
+        assert_eq!(serde_json::from_str::<Vec<String>>(&text).unwrap(), [cell]);
+        for c in cell.chars() {
+            let value = serde_json::json!({
+                "rows": [[cell]],
+                "next_actions": [{"tool":"search","arguments":{"query":c}}]
+            });
+            let rendered = mirror(&value).unwrap();
+            assert_eq!(rendered["rows"][0][0], escaped);
+            assert_eq!(rendered["next_actions"], serde_json::json!([]));
+        }
+    }
+
+    #[test]
     fn the_mirror_holds_the_escapes_the_text_prints() {
         let hostile = "a\u{7f}b\u{202e}c\u{1b}d\n\te";
         let value = serde_json::json!({
@@ -297,7 +338,7 @@ mod tests {
     fn every_unsafe_character_is_in_the_mirror_as_the_text_prints_it() {
         let unsafe_chars = (0..=0x10_ffff)
             .filter_map(char::from_u32)
-            .filter(|&c| is_unsafe_display_char(c));
+            .filter(|&c| unsafe_for_model(c));
         for c in unsafe_chars {
             let raw = c.to_string();
             let text = json_string(&raw);
@@ -314,7 +355,7 @@ mod tests {
             for string in found {
                 assert_eq!(string, printed, "U+{:04x}", u32::from(c));
                 assert!(
-                    !string.chars().any(is_unsafe_display_char),
+                    !string.chars().any(unsafe_for_model),
                     "U+{:04x}",
                     u32::from(c)
                 );

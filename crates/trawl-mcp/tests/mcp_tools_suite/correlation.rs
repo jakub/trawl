@@ -25,21 +25,8 @@ use support::*;
 
 const CORRELATED_ID: &str = "fedcba9876543210fedcba9876543210";
 
-fn text_of(result: &CallToolResult) -> &str {
-    assert_eq!(result.content.len(), 1, "one text block");
-    &result.content[0].as_text().expect("a text block").text
-}
-
 fn mirror(result: &CallToolResult) -> &Json {
     result.structured_content.as_ref().expect("a mirror")
-}
-
-fn used_bytes(result: &CallToolResult) -> usize {
-    text_of(result).len()
-        + result
-            .structured_content
-            .as_ref()
-            .map_or(0, |m| m.to_string().len())
 }
 
 fn lines_starting<'a>(text: &'a str, prefix: &str) -> Vec<&'a str> {
@@ -151,7 +138,7 @@ fn context_rows() -> Vec<Vec<Value>> {
     ]
 }
 
-fn context_backend() -> Fake {
+pub(super) fn context_backend() -> Fake {
     let result = correlated(
         CaptureKind::Context,
         &context_facts(),
@@ -401,7 +388,6 @@ async fn a_refused_correlation_read_names_the_code_message_request_id_and_wait()
     )
     .await;
     assert_eq!(result.is_error, Some(true));
-    assert!(result.structured_content.is_none());
     assert_eq!(
         text_of(&result),
         "context was refused: focus_incomplete (HTTP 400).\n\
@@ -533,6 +519,10 @@ fn sightings_columns() -> Vec<(&'static str, ColumnType)> {
         ("client_ip", ColumnType::String),
         ("_raw", ColumnType::String),
     ]
+}
+
+pub(super) fn standard_sightings() -> Fake {
+    sightings_backend(&sightings_facts(both_fields()))
 }
 
 fn sightings_backend(facts: &Correlation) -> Fake {
@@ -923,7 +913,7 @@ fn compare_rows(n: u64) -> Vec<Vec<Value>> {
         .collect()
 }
 
-fn compare_backend(n: u64) -> Fake {
+pub(super) fn compare_backend(n: u64) -> Fake {
     let result = correlated(
         CaptureKind::Compare,
         &compare_facts(n),

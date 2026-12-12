@@ -61,9 +61,9 @@ use trawl_api::investigations::{
     LogEntry, StepOutcome,
 };
 
-use super::budget::{Budget, measure};
+use super::budget::{Budget, fit_pair};
 use super::refusal::error_result;
-use super::rows::{as_u64, json_string, json_text, mirror};
+use super::rows::{as_u64, json_string, json_text};
 use super::{MAX_NEXT_ACTIONS, one_line, plural, plural_u64};
 use crate::reply::{
     AbbreviatedText, ActivityView, ActorView, AttachedView, EntryView, InvestigationReply,
@@ -911,9 +911,7 @@ fn cut_header<R: Entries>(reply: &R, budget: Budget) -> Option<Fitted> {
 }
 
 fn fitted<R: Entries>(candidate: &R, budget: Budget) -> Option<(String, Json)> {
-    let mirror = mirror(candidate).ok()?;
-    let text = candidate.text(budget);
-    (measure(&text, &mirror) <= budget.bytes()).then_some((text, mirror))
+    fit_pair(candidate, candidate.text(budget), budget)
 }
 
 fn keeping<R: Entries>(reply: &R, kept: usize, total: usize) -> R {

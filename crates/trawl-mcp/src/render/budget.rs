@@ -19,8 +19,8 @@ use crate::reply::{
 use crate::tools::orient::object;
 use crate::tools::schema::{DEFAULT_MAX_BYTES, HARD_MAX_BYTES, MIN_MAX_BYTES, READ};
 
-use super::MAX_NEXT_ACTIONS;
-use super::rows::{self, as_u64, floor_char_boundary, mirror};
+use super::rows::{as_u64, floor_char_boundary, mirror};
+use super::{MAX_NEXT_ACTIONS, UNTRUSTED_TEXT_NOTICE};
 
 pub(crate) const PAGE_CONTINUATION: &str =
     "print the next captured rows without running the query again";
@@ -620,14 +620,24 @@ fn advance(
     }
 }
 
+/// Fit both representations together, including their notices, on every
+/// attempt (even the empty fallback and the extra charge for advice).
+pub(super) fn fit_pair(
+    candidate: &impl Serialize,
+    text: String,
+    budget: Budget,
+) -> Option<(String, Json)> {
+    let mut mirror = mirror(candidate).ok()?;
+    mirror["untrusted_text_notice"] = json!(UNTRUSTED_TEXT_NOTICE);
+    let text = super::marked_text(text);
+    (measure(&text, &mirror) <= budget.bytes()).then_some((text, mirror))
+}
+
 pub(crate) fn fitted<R: Fit>(candidate: &R, budget: Budget) -> Option<(String, Json)> {
-    let mirror = mirror(candidate).ok()?;
-    let text = candidate.text(budget);
-    let charged = match candidate.charged() {
-        Some(charged) => measure(&charged.text(budget), &rows::mirror(&charged).ok()?),
-        None => measure(&text, &mirror),
-    };
-    (charged <= budget.bytes()).then_some((text, mirror))
+    if let Some(charged) = candidate.charged() {
+        fit_pair(&charged, charged.text(budget), budget)?;
+    }
+    fit_pair(candidate, candidate.text(budget), budget)
 }
 
 pub(crate) fn keep_rows(view: &mut ResultView, kept: usize, read: usize) {

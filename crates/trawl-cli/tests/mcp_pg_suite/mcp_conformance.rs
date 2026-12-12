@@ -1073,10 +1073,8 @@ async fn an_expired_capture_reads_as_result_gone_in_both_eras() {
             .call("read", json!({"action": "page", "result_id": result_id}))
             .await;
         assert!(page.is_error, "{case}: {}", page.raw);
-        assert!(page.structured.is_none(), "{case}: {}", page.raw);
         assert!(
-            page.text
-                .starts_with("read was refused: result_gone (HTTP 410)."),
+            page.text.lines().nth(1) == Some("read was refused: result_gone (HTTP 410)."),
             "{case}: {}",
             page.text
         );
@@ -1088,7 +1086,6 @@ async fn an_expired_capture_reads_as_result_gone_in_both_eras() {
             )
             .await;
         assert!(fields.is_error, "{case}: {}", fields.raw);
-        assert!(fields.structured.is_none(), "{case}: {}", fields.raw);
         assert!(
             fields.text.contains("result_gone (HTTP 410)"),
             "{case}: {}",
