@@ -353,7 +353,7 @@ async fn two_principals_share_an_investigation_through_trawl_mcp() {
     );
     assert!(
         stale.text.contains(&format!(
-            "investigation action=read id={} since={at}",
+            "investigation action=read id={} since={at} seen_seq={finding_seq}",
             id.as_str()
         )),
         "{}",
@@ -370,7 +370,7 @@ async fn two_principals_share_an_investigation_through_trawl_mcp() {
     assert!(
         stale_close.text.contains(&format!(
             "this call expected seq {at}, and it is at seq {}. Read what changed with \
-             investigation action=read id={} since={at}, then send expected_seq={} if the \
+             investigation action=read id={} since={at} seen_seq={finding_seq}, then send expected_seq={} if the \
              change still holds.",
             at + 1,
             id.as_str(),
@@ -448,7 +448,7 @@ async fn two_principals_share_an_investigation_through_trawl_mcp() {
     );
     assert!(
         refused.text.contains(&format!(
-            "investigation action=status id={} status=open",
+            "investigation action=status id={} status=open seen_seq={finding_seq}",
             id.as_str()
         )),
         "{}",

@@ -20,7 +20,6 @@ use crate::render::activity::Continue;
 use crate::render::budget::CELL_CONTINUATION;
 use crate::render::rows::{encode_page, json_string};
 use crate::render::{self, Budget, refusal};
-use crate::reply::InvestigationAction;
 use crate::reply::{CellView, Link, NextAction, ReadAction, ReadReply};
 
 pub const READ_LINK: &str = "read does not repeat the search URL; the search that captured this \
@@ -31,11 +30,6 @@ pub async fn run<B: Backend>(backend: &B, input: ReadInput) -> CallToolResult {
     let rows = u64::from(input.rows.unwrap_or(DEFAULT_ROWS).clamp(1, MAX_ROWS));
     if input.action == ReadAction::Investigation {
         return investigation(backend, &input, budget).await;
-    }
-    if input.seen_seq.is_some() {
-        return refusal::error_result(
-            "read takes seen_seq only with action=investigation.".to_owned(),
-        );
     }
     let Some(result_id) = input.result_id.as_deref() else {
         return refusal::error_result(format!(
@@ -74,7 +68,7 @@ async fn investigation<B: Backend>(
         &id,
         since,
         Continue::Read,
-        InvestigationAction::Read,
+        input.seen_seq,
     )
     .await
     {
@@ -93,6 +87,23 @@ async fn investigation<B: Backend>(
         next_actions: Vec::new(),
     };
     render::read(reply, budget, 0)
+}
+
+// A result page or cell shows no board activity. Carry the cursor
+// through to later pages and attached searches without advancing it.
+fn result_cursor(
+    result: &trawl_client::CapturedResult,
+    prior: Option<u64>,
+) -> Result<Option<u64>, CallToolResult> {
+    if result.investigation_id.is_some() {
+        Ok(Some(prior.unwrap_or(0)))
+    } else if prior.is_some() {
+        Err(refusal::error_result(
+            "read takes seen_seq only for a board or a result kept on one.".to_owned(),
+        ))
+    } else {
+        Ok(None)
+    }
 }
 
 async fn page<B: Backend>(
@@ -117,6 +128,10 @@ async fn page<B: Backend>(
     {
         Ok(page) => page,
         Err(error) => return refusal::refusal(READ, &error, None),
+    };
+    let seen_seq = match result_cursor(&page.result, input.seen_seq) {
+        Ok(seq) => seq,
+        Err(error) => return error,
     };
     let encoded = match encode_page(&page.page, &page.positions, offset) {
         Ok(encoded) => encoded,
@@ -147,7 +162,7 @@ async fn page<B: Backend>(
         None => None,
     };
     let reply = ReadReply {
-        seen_seq: None,
+        seen_seq,
         outcome,
         action: ReadAction::Page,
         result: Some(view),
@@ -224,6 +239,10 @@ async fn cell<B: Backend>(
         Ok(page) => page.result,
         Err(error) => return refusal::refusal(READ, &error, None),
     };
+    let seen_seq = match result_cursor(&meta, input.seen_seq) {
+        Ok(seq) => seq,
+        Err(error) => return error,
+    };
     let Some(meta_column) = meta.columns.get(position) else {
         return refusal::error_result(format!(
             "read: result {} has {} columns, so there is no column {column}.",
@@ -255,7 +274,7 @@ async fn cell<B: Backend>(
         .into_iter()
         .collect();
     let reply = ReadReply {
-        seen_seq: None,
+        seen_seq,
         outcome: format!(
             "Cell at row {row}, column {column} of result {}: {} bytes of wire JSON text in all.",
             json_string(&meta.id),

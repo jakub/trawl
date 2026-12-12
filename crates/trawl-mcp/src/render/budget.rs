@@ -507,8 +507,14 @@ fn most_rows<R: Fit>(
 /// With `page_rows` `None`, the proposed next calls were dropped, and the
 /// candidate says so instead.
 fn keeping<R: Fit>(reply: &R, kept: usize, rows: usize, page_rows: Option<u64>) -> R {
-    let mut candidate = reply.clone();
+    let mut candidate = keep_page(reply, kept, rows, page_rows);
+    // Fitting may have just introduced the first page continuation.
     candidate.update_cursor();
+    candidate
+}
+
+fn keep_page<R: Fit>(reply: &R, kept: usize, rows: usize, page_rows: Option<u64>) -> R {
+    let mut candidate = reply.clone();
     let Some((result_id, offset, first_column, projection)) = candidate.view_mut().map(|view| {
         keep_rows(view, kept, rows);
         (

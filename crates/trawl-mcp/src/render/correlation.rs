@@ -39,6 +39,7 @@ pub fn correlation(mut reply: CorrelationReply, budget: Budget, page_rows: u64) 
     normalize(&mut reply.result);
     reply.next_actions.truncate(MAX_NEXT_ACTIONS);
     let recovery = Recovery::of(&reply.result);
+    let seen_seq = reply.investigation.as_ref().and_then(|a| a.prior);
     let tool = match reply.correlation.kind {
         CorrelationKind::Context => crate::tools::schema::CONTEXT,
         CorrelationKind::Sightings => crate::tools::schema::SIGHTINGS,
@@ -46,7 +47,7 @@ pub fn correlation(mut reply: CorrelationReply, budget: Budget, page_rows: u64) 
     };
     match budget::fit(reply, budget, page_rows) {
         Some((text, mirror)) => success(text, mirror),
-        None => does_not_fit(tool, Some(&recovery), budget),
+        None => does_not_fit(tool, Some(&recovery), budget, seen_seq),
     }
 }
 

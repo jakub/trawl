@@ -115,6 +115,7 @@ async fn validate<B: Backend>(
         validation: Some(view),
         result: None,
         investigation: input.investigation.as_ref().map(|id| AttachedView {
+            prior: input.seen_seq,
             id: id.clone(),
             result_id: None,
             activity: None,
@@ -146,7 +147,7 @@ async fn execute<B: Backend>(
         Ok(answer) => answer,
         Err(error) => {
             return match &attachment {
-                Some(a) => attach::refused(CALLER, &a.id, &error, Some(&input.query)),
+                Some(a) => attach::refused(CALLER, a, &error, Some(&input.query)),
                 None => refusal::refusal(SEARCH, &error, Some(&input.query)),
             };
         }
@@ -166,11 +167,19 @@ async fn execute<B: Backend>(
     let acknowledgement = attachment.as_ref().map_or_else(String::new, |a| {
         attach::acknowledgement(CALLER, &a.id, &captured.id)
     });
-    let (page, offset, encoded) =
-        match first_page(backend, SEARCH, &captured.id, rows, &acknowledgement).await {
-            Ok(first) => first,
-            Err(failed) => return failed,
-        };
+    let (page, offset, encoded) = match first_page(
+        backend,
+        SEARCH,
+        &captured.id,
+        rows,
+        &acknowledgement,
+        seen_seq,
+    )
+    .await
+    {
+        Ok(first) => first,
+        Err(failed) => return failed,
+    };
 
     let (mut found, nearest, unobserved) =
         hints::search_hints(backend, &captured, &input.query, now).await;

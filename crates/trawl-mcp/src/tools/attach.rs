@@ -121,10 +121,11 @@ pub(crate) fn unsound(
         }
     };
     let since = seen_seq.unwrap_or(0);
+    let cursor = super::investigation::cursor_argument(seen_seq);
     Some(refusal::error_result(format!(
         "{tool} with investigation cannot tell what trawld kept: its {answer} {reason}. \
          Investigation {} may hold this {noun} as a step; investigation action=read id={} \
-         since={since} prints the entries changed after #{since}, and a step for this {noun} \
+         since={since}{cursor} prints the entries changed after #{since}, and a step for this {noun} \
          names the result it keeps.",
         json_string(id.as_str()),
         id.as_str(),
@@ -171,8 +172,9 @@ pub(crate) fn view(
             Some(format!(
                 "following from this step on; what other keys \
                  wrote before it is on the board, which investigation action=read id={} \
-                 since=0 prints",
-                id.as_str()
+                 since=0 seen_seq={} prints",
+                id.as_str(),
+                step_seq.unwrap_or(0)
             )),
         ),
         (None, _) => (
@@ -180,12 +182,13 @@ pub(crate) fn view(
             Some(format!(
                 "trawld sent no step sequence, so start from zero; what \
                  other keys wrote is on the board, which investigation action=read id={} \
-                 since=0 prints",
+                 since=0 seen_seq=0 prints",
                 id.as_str()
             )),
         ),
     };
     AttachedView {
+        prior: seen_seq,
         id: id.as_str().to_owned(),
         result_id: Some(captured.id.clone()),
         activity,
@@ -195,7 +198,7 @@ pub(crate) fn view(
 
 pub(crate) fn refused(
     caller: Caller,
-    id: &InvestigationId,
+    attachment: &Attach,
     error: &ClientError,
     sent: Option<&str>,
 ) -> CallToolResult {
@@ -207,7 +210,8 @@ pub(crate) fn refused(
             &format!("{} with investigation", caller.tool),
             ATTACHED_NEEDS,
             InvestigationAction::Note,
-            Some(id),
+            Some(&attachment.id),
+            attachment.seen_seq,
             error,
         ),
     )

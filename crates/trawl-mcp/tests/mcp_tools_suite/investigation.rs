@@ -532,7 +532,7 @@ async fn a_long_entry_prints_abbreviated_and_counts_as_seen() {
     assert!(line.len() <= ENTRY_ALLOWANCE_BYTES, "{line}");
     assert!(
         line.ends_with(&format!(
-            ": …[+3002 bytes: investigation action=read id={INVESTIGATION_ID} since=1]"
+            ": …[+3002 bytes: investigation action=read id={INVESTIGATION_ID} since=1 seen_seq=2]"
         )),
         "{line}"
     );
@@ -565,6 +565,7 @@ async fn a_refused_write_moves_nothing() {
     .await;
     assert_eq!(refused.is_error, Some(true));
     assert_eq!(cursor(&refused), Some(1));
+    assert!(text_of(&refused).contains("status=open seen_seq=1"));
 }
 
 fn theirs_printed(result: &CallToolResult) -> Vec<u64> {
@@ -824,6 +825,46 @@ fn conflict(expected: u64, current: u64) -> ClientError {
         request_id: Some("req-409".to_owned()),
         retry_after_secs: None,
     }
+}
+
+#[tokio::test]
+async fn following_a_conflict_read_keeps_the_gap_before_the_expected_seq() {
+    let backend = Fake {
+        patch_investigation: Some(Box::new(|| Err(conflict(20, 21)))),
+        read_investigation: ok(InvestigationRead {
+            investigation: investigation(21),
+            entries: vec![note(21, human(), "new")],
+            through_seq: 21,
+            more: false,
+        }),
+        ..Fake::default()
+    };
+    let refused = call(
+        &backend,
+        Some(10),
+        json!({"action":"status","id":INVESTIGATION_ID,"status":"closed","expected_seq":20}),
+    )
+    .await;
+    assert_eq!(refused.is_error, Some(true));
+    assert_eq!(cursor(&refused), Some(10));
+
+    // Follow only the suggested arguments. Using the separate echoed
+    // cursor here would conceal a missing argument in the advice.
+    let text = text_of(&refused);
+    let (_, suggestion) = text.split_once("changed with investigation ").unwrap();
+    let (args, _) = suggestion.split_once(", then send").unwrap();
+    let mut arguments = json!({});
+    for field in args.split_whitespace() {
+        let (key, value) = field.split_once('=').unwrap();
+        arguments[key] = match key {
+            "since" | "seen_seq" => json!(value.parse::<u64>().unwrap()),
+            _ => json!(value),
+        };
+    }
+    let read = call(&backend, None, arguments).await;
+    assert_ok(&read);
+    assert_eq!(block(&read, "entries")["since"], 20);
+    assert_eq!(cursor(&read), Some(10), "{text}");
 }
 
 #[tokio::test]
@@ -1259,8 +1300,9 @@ async fn reading_an_empty_board_records_the_cursor_at_its_through_seq() {
 
 #[tokio::test]
 async fn a_board_entry_too_long_for_the_budget_prints_abbreviated_and_the_read_advances() {
-    let marker_at_the_hard_cap =
-        format!("investigation action=read id={INVESTIGATION_ID} since=2 max_bytes=32768]");
+    let marker_at_the_hard_cap = format!(
+        "investigation action=read id={INVESTIGATION_ID} since=2 max_bytes=32768 seen_seq=3]"
+    );
     let marker_past_every_cap = "the entry is larger than any response holds; the \
                                  investigation's page in trawl's web UI shows it whole]"
         .to_owned();
@@ -1958,8 +2000,9 @@ async fn every_accepted_write_keeps_its_acknowledgement_at_every_budget() {
                 }
                 if let Some(marker) = mirror["entry"]["abbreviated"].as_str() {
                     let read_with = format!(
-                        "investigation action=read id={INVESTIGATION_ID} since={}",
-                        seq - 1
+                        "investigation action=read id={INVESTIGATION_ID} since={} seen_seq={}",
+                        seq - 1,
+                        cursor(&result).unwrap()
                     );
                     assert!(marker.ends_with(&read_with), "{label}: {marker}");
                     assert!(text.contains(&format!("{read_with}]")), "{label}: {text}");
@@ -2177,9 +2220,7 @@ async fn seen_moves_only_after_a_fitted_success() {
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "a"}),
     ] {
         let create = arguments["action"] == json!("create");
-        // A create never moves an existing cursor, so it runs untouched.
-        let cursors: &[Option<u64>] = if create { &[None] } else { &[None, Some(1)] };
-        for &cursor in cursors {
+        for cursor in [None, Some(1)] {
             let result = call(&backend, cursor, arguments.clone()).await;
             assert_eq!(result.is_error, Some(true), "{arguments} {cursor:?}");
             let text = text_of(&result);

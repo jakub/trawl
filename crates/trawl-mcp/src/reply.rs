@@ -971,6 +971,11 @@ pub struct ActivityView {
 /// The investigation an attached `search` ran for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct AttachedView {
+    /// Recovery from an unfitted capture uses the input, never the
+    /// tentative step sequence of a first touch.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) prior: Option<u64>,
     /// The investigation's id.
     pub id: String,
     /// The captured result trawld kept for it, absent for a validation.

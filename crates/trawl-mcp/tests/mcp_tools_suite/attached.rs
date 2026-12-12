@@ -171,7 +171,7 @@ async fn the_first_attached_execute_sends_no_seen_seq_and_says_where_following_s
         text_of(&result).contains(&format!(
             "activity: following from this step on; what \
              other keys wrote before it is on the board, which investigation action=read \
-             id={INVESTIGATION_ID} since=0 prints"
+             id={INVESTIGATION_ID} since=0 seen_seq=7 prints"
         )),
         "{}",
         text_of(&result)
@@ -439,7 +439,7 @@ async fn an_attached_capture_answer_for_an_unreadable_or_foreign_result_certifie
             format!(
                 "search with investigation cannot tell what trawld kept: {reason}. \
                  Investigation \"{INVESTIGATION_ID}\" may hold this search as a step; \
-                 investigation action=read id={INVESTIGATION_ID} since=4 prints the entries \
+                 investigation action=read id={INVESTIGATION_ID} since=4 seen_seq=4 prints the entries \
                  changed after #4, and a step for this search names the result it keeps.\nseen_seq=4"
             ),
             "{label}"
@@ -732,6 +732,9 @@ async fn a_capped_attached_refusal_keeps_the_reopen_call() {
         assert!(text.contains(&format!(
             "investigation action=status id={INVESTIGATION_ID} status=open"
         )));
+        if let Some(seq) = prior {
+            assert!(text.contains(&format!("status=open seen_seq={seq}")));
+        }
         assert!(text.contains("request id: req-0001"));
     }
 }
@@ -1283,7 +1286,7 @@ async fn the_first_attached_compare_follows_its_step_only_after_its_reply_fits()
         text_of(&result).contains(&format!(
             "activity: following from this step on; what \
              other keys wrote before it is on the board, which investigation action=read \
-             id={INVESTIGATION_ID} since=0 prints"
+             id={INVESTIGATION_ID} since=0 seen_seq=7 prints"
         )),
         "{}",
         text_of(&result)
@@ -1342,7 +1345,7 @@ async fn an_attached_correlation_answer_for_an_unreadable_or_foreign_result_cert
                 format!(
                     "{tool} with investigation cannot tell what trawld kept: its {tool} answer \
                      {reason}. Investigation \"{INVESTIGATION_ID}\" may hold this {noun} as a \
-                     step; investigation action=read id={INVESTIGATION_ID} since=4 prints the \
+                     step; investigation action=read id={INVESTIGATION_ID} since=4 seen_seq=4 prints the \
                      entries changed after #4, and a step for this {noun} names the result it \
                      keeps.\nseen_seq=4"
                 ),
@@ -1704,4 +1707,93 @@ async fn an_attached_sightings_follow_up_carries_the_investigation_not_the_purpo
         "{text}"
     );
     assert_valid_output("sightings", &result);
+}
+
+#[tokio::test]
+async fn a_kept_sightings_page_passes_the_cursor_on_to_the_proposed_search() {
+    let first = attached_correlation("sightings", None, 7);
+    let result = call(
+        "sightings",
+        &first,
+        None,
+        correlation_arguments("sightings", &attached_to(json!({}))),
+    )
+    .await;
+    let proposed = |reply: &CallToolResult, tool: &str| {
+        reply.structured_content.as_ref().unwrap()["next_actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["tool"] == tool)
+            .unwrap()["arguments"]
+            .clone()
+    };
+    let read_args = proposed(&result, "read");
+    assert_eq!(read_args["action"], "page");
+    let (captured, _) = correlated("sightings", "\"10.0.4.17\"");
+    let later = Fake {
+        capabilities: ok(capabilities(None)),
+        result_page: ok(page(&captured, vec![vec![s("three")], vec![s("four")]], 2)),
+        whoami: ok(whoami(&[
+            "query",
+            "investigation_read",
+            "investigation_write",
+        ])),
+        ..Fake::default()
+    };
+    let page = call("read", &later, None, read_args.clone()).await;
+    assert_ne!(page.is_error, Some(true), "{}", text_of(&page));
+    let search_args = proposed(&page, "search");
+    let search = attached_backend(None, 57);
+    let ran = call("search", &search, None, search_args.clone()).await;
+    assert_ne!(ran.is_error, Some(true), "{}", text_of(&ran));
+    let capture = captures(&search);
+    assert!(
+        capture[0].ends_with(&format!(
+            "attach {{\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":7}}"
+        )),
+        "{capture:?}"
+    );
+    assert_eq!(read_args["seen_seq"], 7);
+    assert_eq!(cursor(&page), Some(7));
+    assert_eq!(search_args["seen_seq"], 7);
+    assert_eq!(cursor(&ran), Some(7));
+    assert_valid_output("read", &page);
+}
+
+#[tokio::test]
+async fn kept_cells_preserve_the_cursor_even_when_the_budget_creates_the_next_read() {
+    let (mut captured, _) = two_rows();
+    captured.investigation_id = Some(id());
+    let wire = format!("\"{}\"", "z".repeat(12_000));
+    let backend = Fake {
+        result_page: ok(page(&captured, vec![], 1)),
+        capabilities: ok(capabilities(None)),
+        result_cell: ok(trawl_client::ResultCell {
+            ty: ColumnType::String,
+            offset: 0,
+            length: wire.len() as u64,
+            total_bytes: wire.len() as u64,
+            next_offset: None,
+            text: wire,
+        }),
+        ..Fake::default()
+    };
+    for prior in [None, Some(40)] {
+        let result = call(
+            "read",
+            &backend,
+            prior,
+            json!({
+                "action":"cell", "result_id":RESULT_ID, "row":1, "column":0
+            }),
+        )
+        .await;
+        assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
+        let seq = prior.unwrap_or(0);
+        assert_eq!(cursor(&result), Some(seq));
+        let mirror = result.structured_content.as_ref().unwrap();
+        assert_eq!(mirror["next_actions"][0]["arguments"]["seen_seq"], seq);
+        assert_valid_output("read", &result);
+    }
 }

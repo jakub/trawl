@@ -259,7 +259,9 @@ pub(crate) async fn first_page<B: Backend>(
     result_id: &str,
     rows: u64,
     acknowledgement: &str,
+    seen_seq: Option<u64>,
 ) -> Result<(ResultPage, u64, EncodedPage), CallToolResult> {
+    let cursor = investigation::cursor_argument(seen_seq);
     let page = backend
         .result_page(result_id, 0, rows, None)
         .await
@@ -269,7 +271,7 @@ pub(crate) async fn first_page<B: Backend>(
                 tool,
                 &error,
                 &[format!(
-                    "The result {} was captured; read it with read action=page.",
+                    "The result {} was captured; read it with read action=page{cursor}.",
                     json_string(result_id)
                 )],
             )
@@ -299,7 +301,7 @@ where
         Ok(response) => response,
         Err(error) => {
             return match &attachment {
-                Some(a) => attach::refused(caller, &a.id, &error, None),
+                Some(a) => attach::refused(caller, a, &error, None),
                 None => refusal::refusal(tool, &error, None),
             };
         }
@@ -325,22 +327,31 @@ where
         attach::acknowledgement(caller, &a.id, &captured.id)
     });
     let Some(facts) = captured.correlation.as_ref() else {
+        let cursor = investigation::cursor_argument(seen_seq);
         return refusal::error_after(
             &acknowledgement,
             &format!(
                 "{tool} captured result {} but trawld sent no correlation facts with it, \
                  which a correlation route always fills; this is a trawld defect. \
-                 Read the rows with read action=page.",
+                 Read the rows with read action=page{cursor}.",
                 json_string(&captured.id)
             ),
         );
     };
     let rows = page_rows(u64::from(DEFAULT_ROWS), capabilities.as_ref().ok());
-    let (_, offset, encoded) =
-        match first_page(backend, tool, &captured.id, rows, &acknowledgement).await {
-            Ok(first) => first,
-            Err(failed) => return failed,
-        };
+    let (_, offset, encoded) = match first_page(
+        backend,
+        tool,
+        &captured.id,
+        rows,
+        &acknowledgement,
+        seen_seq,
+    )
+    .await
+    {
+        Ok(first) => first,
+        Err(failed) => return failed,
+    };
     let link = match &capabilities {
         Ok(capabilities) => search_link(capabilities.link_origin.as_deref(), &captured),
         Err(error) => Link {

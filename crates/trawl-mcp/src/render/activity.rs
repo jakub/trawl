@@ -248,6 +248,11 @@ fn progress(view: &mut ActivityView, prior: Option<u64>, board: bool) -> u64 {
             through.max(prior.unwrap_or(0))
         }
     };
+    for entry in &mut view.entries {
+        if let Some(marker) = &mut entry.abbreviated {
+            let _ = write!(marker, " seen_seq={next}");
+        }
+    }
     if let Some(action) = &mut view.continuation {
         action.arguments.insert("seen_seq".into(), json!(next));
     }
@@ -262,11 +267,16 @@ pub(crate) fn attached_progress(
     if let Some(view) = &mut attached.activity {
         *cursor = Some(progress(view, Some(view.since), false));
     }
-    if let Some(seq) = *cursor {
-        for action in actions {
-            if action.arguments.get("investigation").and_then(Json::as_str) == Some(&attached.id) {
-                action.arguments.insert("seen_seq".into(), json!(seq));
-            }
+    carry_cursor(*cursor, actions);
+}
+
+/// Each result belongs to at most one investigation. Plain search
+/// suggestions (for a key that cannot attach) must stay unattached.
+pub(crate) fn carry_cursor(cursor: Option<u64>, actions: &mut [NextAction]) {
+    let Some(seq) = cursor else { return };
+    for action in actions {
+        if action.tool == READ || action.arguments.contains_key("investigation") {
+            action.arguments.insert("seen_seq".into(), json!(seq));
         }
     }
 }
@@ -654,6 +664,7 @@ pub fn summary_line(summary: &InvestigationSummaryView) -> String {
 
 pub(crate) trait Entries: Serialize + Clone {
     fn text(&self, budget: Budget) -> String;
+    fn seen_seq(&self) -> Option<u64>;
     fn cut(&mut self) -> Option<Cut<'_>>;
     fn next_actions_mut(&mut self) -> &mut Vec<NextAction>;
     fn written_mut(&mut self) -> Option<&mut EntryView> {
@@ -685,6 +696,9 @@ impl Cut<'_> {
 }
 
 impl Entries for InvestigationReply {
+    fn seen_seq(&self) -> Option<u64> {
+        self.seen_seq
+    }
     fn text(&self, budget: Budget) -> String {
         investigation_text(self, budget)
     }
@@ -725,6 +739,9 @@ impl Entries for InvestigationReply {
 }
 
 impl Entries for ReadReply {
+    fn seen_seq(&self) -> Option<u64> {
+        self.seen_seq
+    }
     fn text(&self, budget: Budget) -> String {
         super::read_text(self, budget)
     }
@@ -745,6 +762,7 @@ impl Entries for ReadReply {
 }
 
 pub(crate) fn fit_entries<R: Entries>(reply: R, budget: Budget, tool: &str) -> CallToolResult {
+    let prior = reply.seen_seq();
     let first = first_entry(&reply);
     let hard = (budget != Budget::HARD)
         .then(|| reply.clone())
@@ -755,7 +773,7 @@ pub(crate) fn fit_entries<R: Entries>(reply: R, budget: Budget, tool: &str) -> C
             Some((id, entry, tool)) => {
                 let fits_hard =
                     hard.is_some_and(|reply| fit_reply(reply, Budget::HARD, None).is_some());
-                entry_does_not_fit(&id, &entry, tool, budget, fits_hard)
+                entry_does_not_fit(&id, &entry, tool, budget, fits_hard, prior)
             }
             None => does_not_fit(tool, budget),
         }),
@@ -784,8 +802,12 @@ fn entry_does_not_fit(
     tool: Continue,
     budget: Budget,
     fits_hard: bool,
+    prior: Option<u64>,
 ) -> String {
-    let past = tool.call(id, entry.updated_seq, "");
+    let mut past = tool.call(id, entry.updated_seq, "");
+    if let Some(seq) = prior {
+        past.arguments.insert("seen_seq".into(), json!(seq));
+    }
     let larger = if fits_hard {
         format!("; a larger max_bytes, at most {HARD_MAX_BYTES}, prints it abbreviated")
     } else {
@@ -945,6 +967,24 @@ fn keeping<R: Entries>(reply: &R, kept: usize, total: usize) -> R {
         }
         None => {}
     }
+    // A written entry or header may have been shortened before the
+    // activity cut. Only this candidate knows where its recovery reads
+    // should leave the caller.
+    if let Some(seq) = candidate.seen_seq() {
+        if let Some(marker) = candidate
+            .written_mut()
+            .and_then(|entry| entry.abbreviated.as_mut())
+        {
+            let _ = write!(marker, " seen_seq={seq}");
+        }
+        if let Some(header) = candidate.header_mut() {
+            for cut in &mut header.abbreviated {
+                if cut.marker.contains("investigation action=read ") {
+                    let _ = write!(cut.marker, " seen_seq={seq}");
+                }
+            }
+        }
+    }
     candidate
 }
 
@@ -987,6 +1027,7 @@ fn first_abbreviated<R: Entries>(
 ) -> Option<(String, Json)> {
     let mut candidate = keeping(reply, 1, total);
     let fits_hard = fitted(&candidate, Budget::HARD).is_some();
+    let seq = candidate.seen_seq()?;
     {
         let Some(Cut::Block {
             view, board: true, ..
@@ -998,7 +1039,7 @@ fn first_abbreviated<R: Entries>(
         let entry = view.entries.first_mut()?;
         let read_with = if fits_hard {
             format!(
-                "investigation action=read id={id} since={} max_bytes={HARD_MAX_BYTES}",
+                "investigation action=read id={id} since={} max_bytes={HARD_MAX_BYTES} seen_seq={seq}",
                 entry.updated_seq.saturating_sub(1)
             )
         } else {

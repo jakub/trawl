@@ -128,7 +128,8 @@ pub struct ReadInput {
     #[schemars(with = "u64", extend("default" = 0))]
     pub since: Option<u64>,
     /// The `seen_seq` the last reply printed for this investigation. Omit on first
-    /// touch. This tracks activity. Only `expected_seq` guards overwrites.
+    /// touch. Page and cell reads of kept results preserve it for follow-ups.
+    /// Only `expected_seq` guards overwrites.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "u64")]
     pub seen_seq: Option<u64>,

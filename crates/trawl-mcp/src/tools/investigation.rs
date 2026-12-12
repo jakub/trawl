@@ -286,13 +286,18 @@ fn needs(action: InvestigationAction) -> &'static str {
     }
 }
 
-pub(crate) fn refused(
+pub(crate) fn cursor_argument(seen_seq: Option<u64>) -> String {
+    seen_seq.map_or_else(String::new, |seq| format!(" seen_seq={seq}"))
+}
+
+fn refused(
     action: InvestigationAction,
     id: Option<&InvestigationId>,
+    seen_seq: Option<u64>,
     error: &ClientError,
 ) -> CallToolResult {
     let caller = format!("investigation action={}", action_word(action));
-    let mut advice = advice(&caller, needs(action), action, id, error);
+    let mut advice = advice(&caller, needs(action), action, id, seen_seq, error);
     if let (InvestigationAction::Create, Some(id)) = (action, id)
         && !matches!(
             error,
@@ -302,7 +307,7 @@ pub(crate) fn refused(
             }
         )
     {
-        advice.push(recovery(id));
+        advice.push(recovery(id, seen_seq));
     }
     refusal::refusal_with(INVESTIGATION, error, None, &advice)
 }
@@ -316,6 +321,7 @@ pub(crate) fn advice(
     needs: &str,
     action: InvestigationAction,
     id: Option<&InvestigationId>,
+    seen_seq: Option<u64>,
     error: &ClientError,
 ) -> Vec<String> {
     let mut advice = Vec::new();
@@ -323,6 +329,7 @@ pub(crate) fn advice(
         || "the investigation".to_owned(),
         |id| json_string(id.as_str()),
     );
+    let cursor = cursor_argument(seen_seq);
     let id_text = id.map_or("<id>", InvestigationId::as_str);
     if let ClientError::Server {
         status,
@@ -345,23 +352,23 @@ pub(crate) fn advice(
             (_, ErrorCode::SequenceConflict) => match envelope.conflict {
                 Some(conflict) => advice.push(format!(
                     "{named} moved: this call expected seq {}, and it is at seq {}. Read what \
-                     changed with investigation action=read id={id_text} since={}, then send \
+                     changed with investigation action=read id={id_text} since={}{cursor}, then send \
                      expected_seq={} if the change still holds.",
                     conflict.expected, conflict.current, conflict.expected, conflict.current
                 )),
                 None => advice.push(format!(
                     "{named} moved since the seq this call expected; read it with \
-                     investigation action=read id={id_text} for its current seq."
+                     investigation action=read id={id_text}{cursor} for its current seq."
                 )),
             },
             (_, ErrorCode::InvestigationExists) => advice.push(format!(
                 "{named} exists with another creator or other fields. Read it with \
-                 investigation action=read id={id_text}, or create without an id to mint a new \
+                 investigation action=read id={id_text}{cursor}, or create without an id to mint a new \
                  one."
             )),
             (_, ErrorCode::InvestigationClosed) => advice.push(format!(
                 "{named} is closed and takes nothing new until a writer reopens it with \
-                 investigation action=status id={id_text} status=open and its current seq as \
+                 investigation action=status id={id_text} status=open{cursor} and its current seq as \
                  expected_seq."
             )),
             (_, ErrorCode::EvidenceBudgetExceeded) => advice.push(
@@ -389,7 +396,7 @@ async fn create<B: Backend>(
     };
     let (created, investigation) = match backend.create_investigation(id.as_str(), &request).await {
         Ok(answer) => answer,
-        Err(error) => return refused(InvestigationAction::Create, Some(&id), &error),
+        Err(error) => return refused(input.action, Some(&id), input.seen_seq, &error),
     };
     let outcome = match (created, minted) {
         (true, true) => format!(
@@ -415,27 +422,33 @@ async fn create<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    acknowledged(reply, budget, &id)
+    acknowledged(reply, budget, &id, input.seen_seq)
 }
 
 /// The reply to a write trawld accepted on investigation `id`, fitted
 /// under `budget`; or, when not even its acknowledgement fits, an error
 /// that still opens with it.
-fn acknowledged(reply: InvestigationReply, budget: Budget, id: &InvestigationId) -> CallToolResult {
+fn acknowledged(
+    reply: InvestigationReply,
+    budget: Budget,
+    id: &InvestigationId,
+    seen_seq: Option<u64>,
+) -> CallToolResult {
     let outcome = one_line(&reply.outcome);
     let action = reply.action;
     activity::fit_written(reply, budget, id.as_str()).unwrap_or_else(|| {
         let mut lines = vec![outcome, activity::does_not_fit(INVESTIGATION, budget)];
         if action == InvestigationAction::Create {
-            lines.push(recovery(id));
+            lines.push(recovery(id, seen_seq));
         }
         error_result(lines.join("\n"))
     })
 }
 
-fn recovery(id: &InvestigationId) -> String {
+fn recovery(id: &InvestigationId, seen_seq: Option<u64>) -> String {
+    let cursor = cursor_argument(seen_seq);
     format!(
-        "This call sent id {}: send the same create with id={} to recover the \
+        "This call sent id {}: send the same create with id={}{cursor} to recover the \
          investigation if trawld created it.",
         json_string(id.as_str()),
         id.as_str()
@@ -447,12 +460,12 @@ pub(crate) async fn board<B: Backend>(
     id: &InvestigationId,
     since: u64,
     tool: Continue,
-    action: InvestigationAction,
+    seen_seq: Option<u64>,
 ) -> Result<(InvestigationView, ActivityView, String), CallToolResult> {
     let read = backend
         .read_investigation(id.as_str(), since, Some(BOARD_PAGE_ENTRIES))
         .await
-        .map_err(|error| refused(action, Some(id), &error))?;
+        .map_err(|error| refused(InvestigationAction::Read, Some(id), seen_seq, &error))?;
     let view = investigation_view(&read.investigation);
     let outcome = format!(
         "Investigation {} is {} at seq {}.",
@@ -470,18 +483,11 @@ async fn read<B: Backend>(
 ) -> CallToolResult {
     let id = id_of(input);
     let since = input.since.unwrap_or(0);
-    let (view, entries, outcome) = match board(
-        backend,
-        &id,
-        since,
-        Continue::Investigation,
-        InvestigationAction::Read,
-    )
-    .await
-    {
-        Ok(board) => board,
-        Err(refused) => return refused,
-    };
+    let (view, entries, outcome) =
+        match board(backend, &id, since, Continue::Investigation, input.seen_seq).await {
+            Ok(board) => board,
+            Err(refused) => return refused,
+        };
     let reply = InvestigationReply {
         outcome,
         seen_seq: input.seen_seq,
@@ -501,7 +507,7 @@ async fn read<B: Backend>(
 async fn list<B: Backend>(backend: &B, budget: Budget) -> CallToolResult {
     let list = match backend.list_investigations().await {
         Ok(list) => list,
-        Err(error) => return refused(InvestigationAction::List, None, &error),
+        Err(error) => return refused(InvestigationAction::List, None, None, &error),
     };
     let open = list
         .investigations
@@ -561,7 +567,7 @@ fn append_entry(input: &InvestigationInput, seen_seq: Option<u64>) -> AppendEntr
 fn first_touch(id: &InvestigationId, seq: u64) -> String {
     format!(
         "following from #{seq}; what other keys wrote \
-         before it is on the board, which investigation action=read id={} since=0 prints",
+         before it is on the board, which investigation action=read id={} since=0 seen_seq={seq} prints",
         id.as_str()
     )
 }
@@ -594,7 +600,7 @@ async fn append<B: Backend>(
         .await
     {
         Ok(answer) => answer,
-        Err(error) => return refused(input.action, Some(&id), &error),
+        Err(error) => return refused(input.action, Some(&id), seen_seq, &error),
     };
     let entry = entry_view(&answer.entry);
     let (activity, activity_note) =
@@ -617,7 +623,7 @@ async fn append<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    acknowledged(reply, budget, &id)
+    acknowledged(reply, budget, &id, input.seen_seq)
 }
 
 async fn finding_status<B: Backend>(
@@ -641,7 +647,7 @@ async fn finding_status<B: Backend>(
         .await
     {
         Ok(answer) => answer,
-        Err(error) => return refused(InvestigationAction::FindingStatus, Some(&id), &error),
+        Err(error) => return refused(input.action, Some(&id), seen_seq, &error),
     };
     let entry = entry_view(&answer.entry);
     let (activity, activity_note) =
@@ -664,7 +670,7 @@ async fn finding_status<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    acknowledged(reply, budget, &id)
+    acknowledged(reply, budget, &id, input.seen_seq)
 }
 
 fn word_of(status: FindingStatus) -> &'static str {
@@ -696,7 +702,7 @@ async fn status<B: Backend>(
     };
     let answer = match backend.patch_investigation(id.as_str(), &request).await {
         Ok(answer) => answer,
-        Err(error) => return refused(InvestigationAction::Status, Some(&id), &error),
+        Err(error) => return refused(input.action, Some(&id), seen_seq, &error),
     };
     let view = investigation_view(&answer.investigation);
     let (activity, activity_note) =
@@ -719,7 +725,7 @@ async fn status<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    acknowledged(reply, budget, &id)
+    acknowledged(reply, budget, &id, input.seen_seq)
 }
 
 #[cfg(test)]
