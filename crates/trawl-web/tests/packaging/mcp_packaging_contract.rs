@@ -148,7 +148,7 @@ fn the_helm_guide_states_the_chart_defaults() {
 
 /// `None` means helm is not installed; the render assertions in
 /// `chart/trawl/tests/render.sh` still run in CI.
-fn helm_configmap(extra: &[&str]) -> Option<String> {
+fn render_configmap(extra: &[&str]) -> Option<std::process::Output> {
     let chart = repo_root().join("chart/trawl");
     let output = Command::new("helm")
         .args(["template", "trawl"])
@@ -165,16 +165,20 @@ fn helm_configmap(extra: &[&str]) -> Option<String> {
         .args(extra)
         .output();
     match output {
-        Ok(out) if out.status.success() => {
-            Some(String::from_utf8(out.stdout).expect("helm output must be UTF-8"))
-        }
-        Ok(out) => panic!(
-            "the chart must render: {}",
-            String::from_utf8_lossy(&out.stderr)
-        ),
+        Ok(out) => Some(out),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => panic!("could not run helm: {e}"),
     }
+}
+
+fn helm_configmap(extra: &[&str]) -> Option<String> {
+    let out = render_configmap(extra)?;
+    assert!(
+        out.status.success(),
+        "the chart must render: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Some(String::from_utf8(out.stdout).expect("helm output must be UTF-8"))
 }
 
 /// The rendered `[web.mcp]` table, up to the next table or the end of the
@@ -226,4 +230,88 @@ fn the_chart_renders_a_table_trawl_web_accepts() {
             timezone: "+02:00".to_owned(),
         }
     );
+}
+
+/// Keep the chart grammar in step with the startup parser. On success
+/// compare the rendered values too, so a rejected input cannot be silently
+/// replaced by a default.
+#[test]
+fn chart_checks_hosts_and_zones_against_startup_validation() {
+    let hosts = [
+        "mcp.example.com",
+        "TRAWL_mcp:00080",
+        "127.0.0.1:65535",
+        "[::]",
+        "[fd00::1]:8091",
+        "[1:2:3:4:5:6:7:8]",
+        "[::ffff:192.0.2.1]:1",
+        "",
+        "https://mcp.example.com",
+        "host/path",
+        "user@host",
+        "*.example.com",
+        "host:",
+        "host:0",
+        "host:65536",
+        "host:99999999999999999999",
+        "::1",
+        "[::1",
+        "[abc]",
+        "[1::2::3]",
+        "[:::1]",
+        "[1:2:3:4:5:6:7::8]",
+        "[::ffff:192.0.2.256]",
+        "[::ffff:192.0.02.1]",
+    ];
+    let zones = [
+        "UTC",
+        " LoCaL ",
+        "+05:30",
+        "-23:59",
+        "",
+        "Europe/Warsaw",
+        "+24:00",
+        "+2:00",
+        "-01:60",
+    ];
+    for (host, zone) in hosts
+        .into_iter()
+        .map(|host| (host, "UTC"))
+        .chain(zones.into_iter().map(|zone| ("mcp.example.com", zone)))
+    {
+        let expected = WebMcpConfig {
+            enabled: true,
+            bind_addr: Some("0.0.0.0:8091".to_owned()),
+            allowed_hosts: vec![host.to_owned()],
+            timezone: zone.to_owned(),
+            ..WebMcpConfig::default()
+        };
+        let Some(out) = render_configmap(&[
+            "--set",
+            "web.mcp.enabled=true",
+            "--set-string",
+            &format!("web.mcp.allowedHosts[0]={host}"),
+            "--set-string",
+            &format!("web.mcp.timezone={zone}"),
+        ]) else {
+            return;
+        };
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.success(),
+            expected.validate().is_ok(),
+            "{host:?} {zone:?}: {error}"
+        );
+        if out.status.success() {
+            let table = rendered_mcp_table(&String::from_utf8_lossy(&out.stdout)).unwrap();
+            assert_eq!(load(&table), expected);
+        } else {
+            let setting = if zone == "UTC" {
+                "web.mcp.allowedHosts[0]"
+            } else {
+                "web.mcp.timezone"
+            };
+            assert!(error.contains(setting), "{error}");
+        }
+    }
 }

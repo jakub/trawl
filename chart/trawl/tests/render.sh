@@ -674,6 +674,17 @@ assert_render_fails "web.mcp.enabled without allowedHosts" "web.mcp.allowedHosts
   render_all "${web_enabled[@]}" --set web.mcp.enabled=true
 assert_render_fails "web.mcp.enabled without the web sidecar" "requires web.enabled=true" \
   render_all --set web.enabled=false --set web.mcp.enabled=true "${mcp_hosts[@]}"
+# Both containers load the same TOML. Stop a bad sidecar setting before rollout.
+assert_render_fails "MCP URL instead of a Host" 'web.mcp.allowedHosts[1]' \
+  render_all "${mcp_enabled[@]}" --set-string 'web.mcp.allowedHosts[1]=https://mcp.example.com'
+assert_render_fails "MCP IANA zone" "web.mcp.timezone" \
+  render_all "${mcp_enabled[@]}" --set-string web.mcp.timezone=Europe/Warsaw
+assert_render_fails "MCP hosts must be a list" "web.mcp.allowedHosts" \
+  render_all "${web_enabled[@]}" --set web.mcp.enabled=true --set-string web.mcp.allowedHosts=localhost
+assert_render_fails "MCP host must be a string" 'web.mcp.allowedHosts[0]' \
+  render_all "${web_enabled[@]}" --set web.mcp.enabled=true --set 'web.mcp.allowedHosts[0]=123'
+assert_render_fails "MCP timezone must be a string" "web.mcp.timezone" \
+  render_all "${mcp_enabled[@]}" --set web.mcp.timezone=true
 for timeout in 0 60; do
   assert_render_fails "web.mcp.toolTimeoutSecs=${timeout}" "web.mcp.toolTimeoutSecs" \
     render_all "${mcp_enabled[@]}" --set "web.mcp.toolTimeoutSecs=${timeout}"
