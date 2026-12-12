@@ -21,6 +21,13 @@ fn tools_list(era: Era) -> Request {
     era.rpc("tools/list", json!({})).bearer(&key(ALICE))
 }
 
+async fn assert_recorder_sees_discovery(mcp: &Mcp) {
+    let before = mcp.upstream.seen().len();
+    let served = send(mcp.addr, &tools_list(Era::Initialize)).await;
+    assert_eq!(served.status, 200, "{}", served.text());
+    assert_eq!(mcp.upstream.lines()[before..], ["GET /api/v1/whoami"]);
+}
+
 /// A discovery request and a tool call, each otherwise servable.
 fn both_kinds() -> [Request; 2] {
     [tools_list(Era::Initialize), list_call(Era::Initialize)]
@@ -46,6 +53,7 @@ async fn a_request_with_any_origin_header_gets_403() {
         Vec::<String>::new(),
         "a browser's request reached trawld"
     );
+    assert_recorder_sees_discovery(&mcp).await;
 
     for request in both_kinds() {
         let served = send(mcp.addr, &request).await;
@@ -77,6 +85,7 @@ async fn a_host_outside_allowed_hosts_is_refused() {
         Vec::<String>::new(),
         "a request for another host reached trawld"
     );
+    assert_recorder_sees_discovery(&mcp).await;
 
     // The configured entry names no port, so it matches on any.
     for host in [HOST.to_owned(), format!("{HOST}:8443")] {
@@ -127,6 +136,7 @@ async fn get_and_delete_on_mcp_answer_405_and_allow_post() {
         );
     }
     assert_eq!(mcp.upstream.lines(), Vec::<String>::new());
+    assert_recorder_sees_discovery(&mcp).await;
 }
 
 /// With and without a key: an OAuth client that probes the well-known
@@ -160,6 +170,7 @@ async fn every_other_path_on_the_mcp_listener_answers_404() {
         }
     }
     assert_eq!(mcp.upstream.lines(), Vec::<String>::new());
+    assert_recorder_sees_discovery(&mcp).await;
 }
 
 #[tokio::test]
@@ -181,6 +192,7 @@ async fn the_main_listener_answers_post_mcp_as_any_unknown_path() {
         );
     }
     assert_eq!(mcp.upstream.lines(), Vec::<String>::new());
+    assert_recorder_sees_discovery(&mcp).await;
 }
 
 const BODY_CAP: usize = 4096;
@@ -219,6 +231,7 @@ async fn a_body_over_max_request_body_bytes_is_refused_before_it_is_parsed() {
         Vec::<String>::new(),
         "an oversized request reached trawld"
     );
+    assert_recorder_sees_discovery(&mcp).await;
 
     // A real request under the cap, padded close to it, is served.
     let padded = Era::Initialize

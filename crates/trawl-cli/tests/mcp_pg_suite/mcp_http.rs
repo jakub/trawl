@@ -293,8 +293,10 @@ async fn a_lost_create_recovers_one_board(fault: Fault, tool_timeout_secs: u64) 
                 lost.text
             );
             assert!(
-                waited >= Duration::from_secs(tool_timeout_secs),
-                "{case}: answered after {waited:?}, before the {tool_timeout_secs} s deadline"
+                (Duration::from_secs(tool_timeout_secs)
+                    ..Duration::from_secs(tool_timeout_secs + 10))
+                    .contains(&waited),
+                "{case}: answered after {waited:?}, expected {tool_timeout_secs} s plus at most 10 s scheduling slack"
             );
         }
 

@@ -13,8 +13,10 @@
 use std::time::{Duration, Instant};
 
 use serde_json::json;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 use tokio::task::JoinHandle;
+use tower::ServiceExt as _;
 
 use crate::support::{
     ALICE, Answer, Era, Mcp, Options, PLACES, PROBE, Request, Response, SLACK, Seen, complete,
@@ -50,12 +52,31 @@ fn held_discovery() -> Request {
         .bearer(&key(HELD))
 }
 
+/// Hyper sends 100 only when the handler starts reading the body, after
+/// both permits have been taken. Writing the head alone proves neither.
+async fn admitted(mcp: &Mcp, request: &Request) -> TcpStream {
+    const EXPECTED: &[u8] = b"HTTP/1.1 100 Continue\r\n\r\n";
+    let head = request.clone().header("expect", "100-continue");
+    let mut stream = open_partial(mcp.addr, &head, 0).await;
+    let mut received = [0; EXPECTED.len()];
+    tokio::time::timeout(SLACK, stream.read_exact(&mut received))
+        .await
+        .expect("the handler starts collecting the body")
+        .expect("an interim response");
+    assert_eq!(&received, EXPECTED);
+    stream
+}
+
 /// A request trawl-web has the head of and waits for the body of.
 async fn partial_body(mcp: &Mcp) -> (TcpStream, Request) {
     let request = Era::Initialize
         .rpc("tools/list", json!({}))
         .bearer(&key(ALICE));
-    let stream = open_partial(mcp.addr, &request, request.body.len() / 2).await;
+    let mut stream = admitted(mcp, &request).await;
+    stream
+        .write_all(&request.body[..request.body.len() / 2])
+        .await
+        .expect("send half the body");
     (stream, request)
 }
 
@@ -130,6 +151,43 @@ async fn eight_tool_calls_in_flight_refuse_a_ninth_at_once() {
     ] {
         assert!(!tool_reply(&response).is_error);
     }
+}
+
+/// On a single-thread runtime we can drop the HTTP future and poll
+/// another request before rmcp's spawned tool gets a turn to cancel.
+/// A socket close alone cannot pin that interval.
+#[tokio::test]
+async fn dropping_the_http_future_keeps_the_place_until_the_tool_is_dropped() {
+    let mcp = Mcp::start(holding).await;
+    let held: Vec<_> = (1..PLACES)
+        .map(|_| send_detached(mcp.addr, &held_tool()))
+        .collect();
+    mcp.upstream.wait_for_held(PLACES - 1).await;
+    let call = || {
+        let tool = held_tool();
+        let mut post = axum::http::Request::post("/mcp");
+        for (name, value) in tool.headers {
+            post = post.header(name, value);
+        }
+        mcp.router
+            .clone()
+            .oneshot(post.body(axum::body::Body::from(tool.body)).unwrap())
+    };
+    let mut leaving = Box::pin(call());
+    tokio::select! {
+        () = mcp.upstream.wait_for_held(PLACES) => (),
+        response = &mut leaving => panic!("held call returned {response:?}"),
+    }
+    drop(leaving);
+    let mut ninth = Box::pin(call());
+    let std::task::Poll::Ready(Ok(response)) = futures::poll!(&mut ninth) else {
+        panic!("admitted a ninth call before the tool could be cancelled");
+    };
+    assert_eq!(response.status(), 503);
+    mcp.upstream.wait_for_abandoned(1).await;
+    until_probe(&mcp, 200, "the cancelled tool dropped its place").await;
+    mcp.upstream.release(PLACES - 1);
+    all_served(held).await;
 }
 
 /// The place outlives the connection: it comes back when the cancelled
@@ -207,10 +265,6 @@ async fn partial_bodies_discovery_and_tools_fill_the_eight_places_together() {
     held.extend((0..2).map(|_| send_detached(mcp.addr, &held_tool())));
     mcp.upstream.wait_for_held(5).await;
 
-    // A head is admitted a moment after its bytes arrive, so the probe
-    // may be let in while a partial body is still on its way to a
-    // place. Once it is refused the listener is full.
-    until_probe(&mcp, 503, "three partial bodies and five held requests").await;
     assert_refused_before_any_work(&mcp, &held_discovery()).await;
     assert_refused_before_any_work(&mcp, &held_tool()).await;
     assert_eq!(ui_read(&mcp, &cookie).await, 200, "the UI is starved");
@@ -243,22 +297,26 @@ async fn a_stalled_body_gives_its_place_back_at_the_body_deadline() {
     };
     let mcp = Mcp::start_with(options, holding).await;
 
-    let opened = Instant::now();
     let mut stalled = Vec::new();
     for _ in 0..PLACES {
-        stalled.push(partial_body(&mcp).await.0);
+        let opened = Instant::now();
+        let (stream, _) = partial_body(&mcp).await;
+        stalled.push(tokio::spawn(async move {
+            let response = tokio::time::timeout(BODY_DEADLINE + SLACK, finish(stream))
+                .await
+                .expect("a stalled body is answered at the body deadline");
+            let waited = opened.elapsed();
+            assert_eq!(response.status, 408, "{}", response.text());
+            assert!(
+                waited >= no_sooner_than(BODY_DEADLINE),
+                "early 408 after {waited:?}"
+            );
+        }));
     }
-    for stream in stalled {
-        let response = tokio::time::timeout(BODY_DEADLINE + SLACK, finish(stream))
-            .await
-            .expect("a stalled body is answered at the body deadline");
-        assert_eq!(response.status, 408, "{}", response.text());
+    for task in stalled {
+        task.await
+            .expect("each request waited for its own deadline");
     }
-    assert!(
-        opened.elapsed() >= no_sooner_than(BODY_DEADLINE),
-        "answered after {:?}, before the {BODY_DEADLINE:?} deadline",
-        opened.elapsed()
-    );
     assert_eq!(
         mcp.upstream.lines(),
         Vec::<String>::new(),
@@ -272,6 +330,30 @@ async fn a_stalled_body_gives_its_place_back_at_the_body_deadline() {
     mcp.upstream.wait_for_held(PLACES).await;
     mcp.upstream.release(PLACES);
     all_served(held).await;
+}
+
+/// A fresh discovery timer would wait another four seconds after the
+/// body arrives. Allow an extra second for scheduling.
+#[tokio::test]
+async fn reading_the_body_spends_the_discovery_deadline() {
+    let budget = Duration::from_secs(4);
+    let options = Options {
+        tool_timeout_secs: budget.as_secs(),
+        ..Options::default()
+    };
+    let mcp = Mcp::start_with(options, holding).await;
+    let request = held_discovery().bearer(&key(STALLED));
+    let started = Instant::now();
+    let mut stream = admitted(&mcp, &request).await;
+    tokio::time::sleep(budget / 2).await;
+    complete(&mut stream, &request, 0).await;
+    let response = tokio::time::timeout(Duration::from_secs(3), finish(stream))
+        .await
+        .expect("discovery uses only the remaining budget");
+    assert_eq!(response.status, 503, "{}", response.text());
+    assert!(started.elapsed() >= no_sooner_than(budget));
+    assert_eq!(mcp.upstream.lines(), ["GET /api/v1/whoami"]);
+    mcp.upstream.wait_for_abandoned(1).await;
 }
 
 const ADMISSION_DEADLINE: Duration = Duration::from_secs(1);

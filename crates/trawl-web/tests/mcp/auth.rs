@@ -120,11 +120,10 @@ fn discovery_requests() -> Vec<(&'static str, Request)> {
     ]
 }
 
-fn requests_of(seen: &[Seen], prefix: &str) -> Vec<String> {
-    seen.iter()
-        .filter(|seen| seen.prefix() == Some(prefix))
-        .map(Seen::line)
-        .collect()
+fn assert_one_whoami(asked: &[Seen], caller: &str, name: &str) {
+    assert_eq!(asked.len(), 1, "{name} as {caller}: {asked:?}");
+    assert_eq!(asked[0].line(), "GET /api/v1/whoami", "{name} as {caller}");
+    assert_eq!(asked[0].bearer, Some(key(caller)), "{name} as {caller}");
 }
 
 #[tokio::test]
@@ -137,12 +136,7 @@ async fn discovery_with_a_valid_key_asks_whoami_once_and_is_served() {
         let answer = response.json();
         assert!(answer["result"].is_object(), "{name}: {answer}");
         let asked = &mcp.upstream.seen()[before..];
-        assert_eq!(
-            requests_of(asked, ALICE),
-            ["GET /api/v1/whoami"],
-            "{name}: {asked:?}"
-        );
-        assert_eq!(asked.len(), 1, "{name}: {asked:?}");
+        assert_one_whoami(asked, ALICE, name);
     }
 }
 
@@ -160,12 +154,7 @@ async fn discovery_with_a_key_trawld_refuses_gets_401() {
                 response.text()
             );
             let asked = &mcp.upstream.seen()[before..];
-            assert_eq!(
-                requests_of(asked, refused),
-                ["GET /api/v1/whoami"],
-                "{name} as {refused}: {asked:?}"
-            );
-            assert_eq!(asked.len(), 1, "{name} as {refused}: {asked:?}");
+            assert_one_whoami(asked, refused, name);
         }
     }
 }
@@ -203,11 +192,7 @@ async fn discovery_gets_503_when_trawld_is_saturated_or_cut_off() {
             let response = send(mcp.addr, &request.bearer(&key(trouble))).await;
             assert_eq!(response.status, 503, "{name} as {trouble}");
             let asked = &mcp.upstream.seen()[before..];
-            assert_eq!(
-                requests_of(asked, trouble),
-                ["GET /api/v1/whoami"],
-                "{name} as {trouble}: one whoami, never repeated: {asked:?}"
-            );
+            assert_one_whoami(asked, trouble, name);
         }
     }
 }
@@ -247,10 +232,13 @@ async fn a_tool_call_sends_no_whoami_before_its_own_backend_request() {
 #[tokio::test]
 async fn orient_reaches_trawld_with_each_callers_own_key() {
     let mcp = Mcp::start(trawld).await;
+    let cookie = login(&mcp, &key(BOB)).await;
+    assert_eq!(ui_read(&mcp, &cookie).await, 200, "Bob's session is live");
     for caller in [ALICE, BOB, ALICE] {
         let before = mcp.upstream.seen().len();
         let call = Era::Initialize
             .call("orient", json!({}))
+            .header("cookie", &cookie)
             .bearer(&key(caller));
         let reply = tool_reply(&send(mcp.addr, &call).await);
         assert!(!reply.is_error, "{caller}: {}", reply.text);

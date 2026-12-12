@@ -463,6 +463,7 @@ pub fn write_config(dir: &Path, upstream: &Upstream, options: Options) -> PathBu
 pub struct Mcp {
     /// The MCP listener.
     pub addr: SocketAddr,
+    pub router: axum::Router,
     /// The main listener, which shares the MCP listener's request count.
     pub ui: SocketAddr,
     pub upstream: Upstream,
@@ -487,10 +488,12 @@ impl Mcp {
             resolved.limits.body_read_timeout = deadline;
         }
         let state = AppState::from_config(resolved).expect("the fixture state builds");
-        let (addr, mcp) = listen(trawl_web::mcp::router(state.clone())).await;
+        let router = trawl_web::mcp::router(state.clone());
+        let (addr, mcp) = listen(router.clone()).await;
         let (ui, main) = listen(trawl_web::routes::build(state)).await;
         Self {
             addr,
+            router,
             ui,
             upstream,
             tasks: vec![mcp, main],
@@ -839,7 +842,7 @@ pub fn assert_unknown_write(reply: &ToolReply, id: &str) {
     assert!(reply.is_error, "an unknown outcome is an error: {text}");
     assert!(says_outcome_unknown(text), "no unknown outcome: {text}");
     assert!(
-        text.contains(&format!("investigation action=read id={id}")),
+        text.contains(&format!("investigation action=read id={id} ")),
         "no read of the board named: {text}"
     );
     assert!(
