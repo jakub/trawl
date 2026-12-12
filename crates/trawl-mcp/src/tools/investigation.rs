@@ -296,6 +296,9 @@ fn refused(
     seen_seq: Option<u64>,
     error: &ClientError,
 ) -> CallToolResult {
+    if let Some(reply) = super::deadline::unconfirmed(INVESTIGATION, error, None, seen_seq) {
+        return reply;
+    }
     let caller = format!("investigation action={}", action_word(action));
     let mut advice = advice(&caller, needs(action), action, id, seen_seq, error);
     if let (InvestigationAction::Create, Some(id)) = (action, id)

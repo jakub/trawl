@@ -127,7 +127,7 @@ pub fn refusal_text_with(
     sent: Option<&str>,
     advice: &[String],
 ) -> String {
-    capped_refusal("", tool, error, sent, advice)
+    capped_refusal("", tool, "was refused", error, sent, advice)
 }
 
 #[must_use]
@@ -137,7 +137,7 @@ pub fn refusal_after(
     error: &ClientError,
     kept: &[String],
 ) -> CallToolResult {
-    error_result(capped_refusal(lead, tool, error, None, kept))
+    error_result(capped_refusal(lead, tool, "was refused", error, None, kept))
 }
 
 #[must_use]
@@ -145,9 +145,19 @@ pub fn error_after(lead: &str, text: &str) -> CallToolResult {
     error_result(cap_between(lead, text, ""))
 }
 
+pub(crate) fn uncertain_write(
+    tool: &str,
+    error: &ClientError,
+    sent: Option<&str>,
+    recovery: String,
+) -> CallToolResult {
+    error_result(capped_refusal("", tool, "failed", error, sent, &[recovery]))
+}
+
 fn capped_refusal(
     lead: &str,
     tool: &str,
+    server_outcome: &str,
     error: &ClientError,
     sent: Option<&str>,
     advice: &[String],
@@ -166,7 +176,7 @@ fn capped_refusal(
                 .ok()
                 .and_then(|code| code.as_str().map(str::to_owned))
                 .unwrap_or_else(|| "unknown".to_owned());
-            head.push(format!("{tool} was refused: {code} (HTTP {status})."));
+            head.push(format!("{tool} {server_outcome}: {code} (HTTP {status})."));
             head.push(format!("trawld says: {}", one_line(&envelope.message)));
             let diagnostics = diagnostics(sent.unwrap_or(""), &envelope.details);
             diagnostic_lines(&diagnostics, &mut head);

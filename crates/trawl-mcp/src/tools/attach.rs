@@ -202,6 +202,10 @@ pub(crate) fn refused(
     error: &ClientError,
     sent: Option<&str>,
 ) -> CallToolResult {
+    if let Some(reply) = super::deadline::unconfirmed(caller.tool, error, sent, attachment.seen_seq)
+    {
+        return reply;
+    }
     refusal::refusal_with(
         caller.tool,
         error,

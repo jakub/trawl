@@ -7,7 +7,6 @@
 //! so a cancelled backend cannot take the minted id with it.
 
 use std::cell::RefCell;
-use std::fmt::Write as _;
 use std::time::Duration;
 
 use rmcp::ErrorData;
@@ -32,6 +31,46 @@ struct Write {
     confirmed: bool,
 }
 
+impl Write {
+    fn recovery(&self, seen_seq: Option<u64>) -> String {
+        let id = self.id.as_str();
+        let outcome = if self.confirmed {
+            "was recorded"
+        } else {
+            "has an unknown outcome"
+        };
+        let mut text = format!(
+            "The write to investigation {id} {outcome}. Read the board before retrying: investigation action=read id={id} since=0{}.",
+            super::investigation::cursor_argument(seen_seq)
+        );
+        if self.create {
+            text.push(' ');
+            text.push_str(&super::investigation::recovery(&self.id, seen_seq));
+        }
+        text
+    }
+}
+
+/// Let the normal error renderer fit the diagnostics around the recovery
+/// instructions. Once the reply has been capped it is too late to add them.
+pub(super) fn unconfirmed(
+    tool: &str,
+    error: &ClientError,
+    sent: Option<&str>,
+    seen_seq: Option<u64>,
+) -> Option<CallToolResult> {
+    let recovery = CALL
+        .try_with(|call| {
+            let write = call.write.borrow();
+            write
+                .as_ref()
+                .filter(|w| !w.confirmed)
+                .map(|w| w.recovery(seen_seq))
+        })
+        .ok()??;
+    Some(refusal::uncertain_write(tool, error, sent, recovery))
+}
+
 pub(crate) async fn run(
     deadline: Instant,
     seen_seq: Option<u64>,
@@ -53,31 +92,21 @@ pub(crate) async fn run(
                 answer = dispatch => Some(answer),
             }
         };
-        let write = CALL.with(|call| call.write.take());
-        let reason = match result {
-            Some(reply) if write.as_ref().is_none_or(|w| w.confirmed) => return reply,
-            Some(_) => "The upstream did not confirm the write.",
-            None => "The tool timed out.",
-        };
-        let mut text = reason.to_owned();
-        if let Some(write) = write {
-            let id = write.id.as_str();
-            let outcome = if write.confirmed { "was recorded" } else { "has an unknown outcome" };
-            let _ = write!(text,
-                " The write to investigation {id} {outcome}. Read the board before retrying: investigation action=read id={id} since=0{}.",
-                super::investigation::cursor_argument(seen_seq)
-            );
-            if write.create {
-                text.push(' ');
-                text.push_str(&super::investigation::recovery(&write.id, seen_seq));
-            }
+        if let Some(reply) = result {
+            return reply;
+        }
+        let mut text = "The tool timed out.".to_owned();
+        if let Some(write) = CALL.with(|call| call.write.take()) {
+            text.push(' ');
+            text.push_str(&write.recovery(seen_seq));
         }
         let error = refusal::error_result(text);
         Ok(match seen_seq {
             Some(seq) => refusal::with_cursor(&error, seq),
             None => error,
         })
-    }).await
+    })
+    .await
 }
 
 /// Called only at the actual mutation, after input checks and preliminary

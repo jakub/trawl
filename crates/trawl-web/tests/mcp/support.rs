@@ -355,9 +355,14 @@ async fn peer_gone(stream: &mut TcpStream) {
 }
 
 async fn respond(stream: &mut TcpStream, status: u16, content_type: &str, body: &str) {
+    let diagnostics = match status {
+        503 => "x-request-id: req-busy\r\nretry-after: 7\r\n",
+        504 => "x-request-id: req-timeout\r\n",
+        _ => "",
+    };
     let response = format!(
         "HTTP/1.1 {status} Scripted\r\ncontent-type: {content_type}\r\n\
-         content-length: {}\r\nconnection: close\r\n\r\n{body}",
+         {diagnostics}content-length: {}\r\nconnection: close\r\n\r\n{body}",
         body.len()
     );
     let _ = stream.write_all(response.as_bytes()).await;

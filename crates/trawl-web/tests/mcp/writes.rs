@@ -24,6 +24,8 @@ const BAD_GATEWAY: &str = "Gateway5";
 const AT_LIMIT: &str = "AtLimit0";
 /// This key may not write.
 const READ_ONLY: &str = "ReadOnly";
+const TIMED_OUT: &str = "TimedOut";
+const BUSY: &str = "BusyKeys";
 
 fn failing_writes(seen: &Seen) -> Answer {
     if !seen.mutates() {
@@ -31,6 +33,12 @@ fn failing_writes(seen: &Seen) -> Answer {
     }
     match seen.prefix() {
         Some(HUNG_UP) => Answer::Close,
+        Some(TIMED_OUT) => refuse(504, "timeout", "query timed out"),
+        Some(BUSY) => refuse(
+            503,
+            "service_unavailable",
+            &format!("busy {}", "x".repeat(10_000)),
+        ),
         Some(BAD_GATEWAY) => Answer::Html(502, "<html><h1>502 Bad Gateway</h1></html>"),
         Some(AT_LIMIT) => refuse(
             503,
@@ -154,5 +162,59 @@ async fn a_write_that_never_reached_trawld_is_a_failure_not_an_unknown_outcome()
             write.tool,
             reply.text
         );
+    }
+}
+
+#[tokio::test]
+async fn an_ambiguous_search_keeps_the_query_timeout_and_request_id() {
+    let mcp = Mcp::start(failing_writes).await;
+    let mut search = attached_search();
+    search.arguments["seen_seq"] = json!(4);
+    let reply = write_as(&mcp, TIMED_OUT, &search).await;
+    assert_unknown_write(&reply, INVESTIGATION_ID);
+    for detail in [
+        "timeout (HTTP 504)",
+        "query timed out",
+        "request id: req-timeout",
+    ] {
+        assert!(
+            reply.text.contains(detail),
+            "missing {detail}: {}",
+            reply.text
+        );
+    }
+    assert!(!reply.text.contains("was refused"));
+    assert_eq!(reply.raw["result"]["structuredContent"]["seen_seq"], 4);
+}
+
+#[tokio::test]
+async fn a_long_503_keeps_the_retry_delay_request_id_and_write_recovery() {
+    let mcp = Mcp::start(failing_writes).await;
+    let create = Write {
+        tool: "investigation",
+        arguments: json!({"action": "create", "id": INVESTIGATION_ID, "title": "502s on checkout", "question": "Why is checkout failing?"}),
+        mutation: format!("PUT /api/v1/investigations/{INVESTIGATION_ID}"),
+    };
+    for write in [note(), create] {
+        let reply = write_as(&mcp, BUSY, &write).await;
+        assert_unknown_write(&reply, INVESTIGATION_ID);
+        assert!(reply.text.len() <= 8192);
+        for detail in [
+            "service_unavailable (HTTP 503)",
+            "busy ",
+            "error text cut",
+            "retry after: 7 seconds",
+            "request id: req-busy",
+        ] {
+            assert!(reply.text.contains(detail), "missing {detail}");
+        }
+        if write.mutation.starts_with("PUT") {
+            assert!(
+                reply
+                    .text
+                    .contains(&format!("send the same create with id={INVESTIGATION_ID}"))
+            );
+            assert_eq!(reply.text.matches("send the same create").count(), 1);
+        }
     }
 }
