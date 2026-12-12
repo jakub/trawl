@@ -601,3 +601,35 @@ fn web_doctor_tilde_paths_without_home_return() {
     );
     assert!(run.stderr.is_empty(), "{}", run.stderr);
 }
+
+#[test]
+fn web_doctor_resolves_only_enabled_mcp_addresses_without_showing_them() {
+    let home = tempfile::tempdir().unwrap();
+    for (enabled, port, expected) in [
+        (true, 65536, Outcome::Failed),
+        (false, 65536, Outcome::Complete),
+        (true, 8091, Outcome::Complete),
+    ] {
+        let mut fixture = WebDoctorConfig::in_dir(home.path());
+        let addr = format!("127.0.0.1:{port}");
+        fixture.extra = format!(
+            "[web.mcp]\nenabled = {enabled}\nbind_addr = \"{addr}\"\nallowed_hosts = [\"localhost\"]\n"
+        );
+        let config = write_config(home.path(), &fixture);
+        let mut planted = fixture.planted();
+        planted.push(addr);
+        let (_, report) = doctor(&config, &home_env(home.path()), &planted);
+        let check = row(&report, "proxy.config");
+        assert_eq!(check.outcome, expected, "{check:?}");
+        if expected == Outcome::Failed {
+            assert!(
+                check
+                    .reason
+                    .as_deref()
+                    .unwrap()
+                    .contains("web.mcp.bind_addr")
+            );
+            assert_blocked_by_config(&report, "invalid MCP bind address");
+        }
+    }
+}
