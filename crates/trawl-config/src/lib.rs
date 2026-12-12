@@ -1454,7 +1454,7 @@ pub struct WebMcpConfig {
 
     /// Display zone for times in MCP replies: `"UTC"`, `"local"` or a fixed
     /// offset such as `"+02:00"`, as the CLI's `ui.timezone` takes. Default:
-    /// `"UTC"`. `trawl-web` parses it at startup.
+    /// `"UTC"`. Both binaries validate it at startup.
     pub timezone: String,
 }
 
@@ -1471,21 +1471,21 @@ impl Default for WebMcpConfig {
 }
 
 impl WebMcpConfig {
-    /// Refuse settings the MCP listener cannot run with.
+    /// Validate the listener settings and return the parsed display zone (ADR-0051).
     ///
     /// Errors name the setting and never echo a configured value.
-    pub fn validate(&self) -> Result<(), ConfigError> {
+    pub fn validate(&self) -> Result<trawl_api::zone::DisplayZone, ConfigError> {
         if !(1..WEB_MCP_TOOL_TIMEOUT_LIMIT_SECS).contains(&self.tool_timeout_secs) {
             return Err(ConfigError::Validation(format!(
                 "web.mcp.tool_timeout_secs must be between 1 and {}",
                 WEB_MCP_TOOL_TIMEOUT_LIMIT_SECS - 1
             )));
         }
-        if self.timezone.trim().is_empty() {
-            return Err(ConfigError::Validation(
-                "web.mcp.timezone cannot be empty".into(),
-            ));
-        }
+        let zone = self.timezone.parse().map_err(|_| {
+            ConfigError::Validation(
+                "web.mcp.timezone must be UTC, local or a fixed offset such as +05:30".into(),
+            )
+        })?;
         for (index, host) in self.allowed_hosts.iter().enumerate() {
             if let Err(rule) = check_allowed_host(host) {
                 return Err(ConfigError::Validation(format!(
@@ -1494,7 +1494,7 @@ impl WebMcpConfig {
             }
         }
         if !self.enabled {
-            return Ok(());
+            return Ok(zone);
         }
         if self
             .bind_addr
@@ -1511,7 +1511,7 @@ impl WebMcpConfig {
                     .into(),
             ));
         }
-        Ok(())
+        Ok(zone)
     }
 }
 
@@ -5164,11 +5164,22 @@ severity_from = [7]
     }
 
     #[test]
-    fn web_mcp_refuses_an_empty_timezone() {
-        let error = with_web_mcp(&format!("{ENABLED_MCP}timezone = ''\n"))
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("web.mcp.timezone"), "{error}");
+    fn web_mcp_timezone_uses_the_display_zone_grammar_even_when_disabled() {
+        for settings in [ENABLED_MCP, "enabled = false\n"] {
+            for invalid in ["", "Mars/Olympus", "+24:00", "-01:60", "+2:30"] {
+                let table = format!("{settings}timezone = '{invalid}'\n");
+                let Err(error) = with_web_mcp(&table) else {
+                    panic!("accepted {table}");
+                };
+                assert!(error.to_string().contains("web.mcp.timezone"), "{error}");
+                if !invalid.is_empty() {
+                    assert!(!format!("{error:?}").contains(invalid), "{error}");
+                }
+            }
+            for valid in ["UTC", " local ", "+05:30", "-23:59"] {
+                with_web_mcp(&format!("{settings}timezone = '{valid}'\n")).unwrap();
+            }
+        }
     }
 
     #[test]

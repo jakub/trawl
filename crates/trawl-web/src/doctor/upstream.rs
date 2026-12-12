@@ -214,7 +214,6 @@ fn upstream_fault(error: &ConfigError, config: &SelectedPath) -> Row {
         ),
         ConfigError::ReadFile { .. }
         | ConfigError::Mcp(_)
-        | ConfigError::McpZone
         | ConfigError::ParseFile { .. }
         | ConfigError::EnvMissing { .. }
         | ConfigError::EnvKey { .. }

@@ -179,8 +179,6 @@ pub struct UpstreamConnect {
 pub enum ConfigError {
     #[error("invalid [web.mcp] configuration: {0}")]
     Mcp(#[source] trawl_config::ConfigError),
-    #[error("invalid [web.mcp] timezone: use UTC, local or a fixed offset such as +05:30")]
-    McpZone,
     #[error("failed to read config file {path}: {source}")]
     ReadFile {
         path: PathBuf,
@@ -358,8 +356,7 @@ impl ResolvedConfig {
             limits,
             configured,
         } = sources;
-        mcp.validate().map_err(ConfigError::Mcp)?;
-        let mcp_zone = mcp.timezone.parse().map_err(|_| ConfigError::McpZone)?;
+        let mcp_zone = mcp.validate().map_err(ConfigError::Mcp)?;
         let public_origins = public_origins?.origins;
         let cookie_key = cookie_key?;
         if !matches!(cookie_key, KeySource::FleetEnv(_)) {
