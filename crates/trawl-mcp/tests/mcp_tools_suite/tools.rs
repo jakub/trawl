@@ -3062,7 +3062,7 @@ async fn an_oversized_argument_is_capped_error_text_on_the_tools_call_path() {
         );
         assert_eq!(
             result["structuredContent"],
-            json!({"untrusted_text_notice": NOTICE})
+            json!({"untrusted_text_notice": NOTICE, "outcome": text.split_once('\n').unwrap().1.replace('\n', "\\n")})
         );
     }
 }
@@ -3350,7 +3350,13 @@ async fn foreign_text_reaches_neither_channel_raw_on_the_tools_call_path() {
     let [board, execute, validate, refusal] = mirrors.as_slice() else {
         panic!("four answers carry a mirror: {mirrors:?}");
     };
-    assert_eq!(refusal, &json!({"untrusted_text_notice": NOTICE}));
+    assert_eq!(refusal["untrusted_text_notice"], NOTICE);
+    assert!(
+        refusal["outcome"]
+            .as_str()
+            .unwrap()
+            .contains(r"refused\u{007f}\u{009b}\u{202e}\u{2066}\u{200b}\u{200d}\u{feff}\u{00ad}\u{2028}\u{001b}\ntail")
+    );
     // No producer on this path makes an object key out of foreign text, so the
     // keys are a fixed set. A key outside it is either a new static field
     // (add it here) or foreign text exposed as a key, which the escaping of

@@ -715,7 +715,10 @@ pub fn text_of(result: &CallToolResult) -> &str {
     let mirror = result.structured_content.as_ref().expect("a mirror");
     assert_eq!(mirror["untrusted_text_notice"], NOTICE);
     if result.is_error == Some(true) {
-        assert_eq!(mirror, &json!({"untrusted_text_notice": NOTICE}));
+        assert_eq!(
+            mirror,
+            &json!({"untrusted_text_notice": NOTICE, "outcome": body.replace('\n', "\\n").replace('\t', "\\t")})
+        );
         assert!(block(result).len() <= trawl_mcp::render::refusal::MAX_ERROR_BYTES);
     }
     body

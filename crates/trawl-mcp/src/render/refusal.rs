@@ -4,8 +4,8 @@
 
 //! Refused calls as error text, and caret excerpts (ADR-0058).
 //!
-//! A refused call mirrors just the notice. The output schema describes
-//! success. A transport failure or a response that did not parse
+//! A refused call mirrors the notice and the capped body as its outcome.
+//! A transport failure or a response that did not parse
 //! is named by its class only: no stack trace, no internal path, no library
 //! reason.
 
@@ -33,8 +33,11 @@ const CUT_MARKER: &str = "\n…[error text cut at 8192 bytes]";
 pub fn error_result(text: String) -> CallToolResult {
     let text = cap(super::marked_text(text));
     let mut result = CallToolResult::error(vec![ContentBlock::text(text)]);
-    result.structured_content =
-        Some(serde_json::json!({"untrusted_text_notice": UNTRUSTED_TEXT_NOTICE}));
+    let outcome = one_line(error_body(&result));
+    result.structured_content = Some(serde_json::json!({
+        "untrusted_text_notice": UNTRUSTED_TEXT_NOTICE,
+        "outcome": outcome,
+    }));
     result
 }
 
