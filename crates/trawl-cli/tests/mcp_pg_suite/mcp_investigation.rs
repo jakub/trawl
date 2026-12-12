@@ -68,23 +68,34 @@ fn seen_of(call: &Call) -> u64 {
     let seen = mirror["seen_seq"]
         .as_u64()
         .unwrap_or_else(|| panic!("no seen_seq in the mirror: {mirror}"));
+    let line = if call.is_error {
+        format!("seen_seq={seen}")
+    } else {
+        format!("Pass seen_seq={seen} on the next call for this investigation.")
+    };
     assert!(
-        call.text.contains(&format!("seen_seq={seen}")),
+        call.text.lines().any(|printed| printed == line),
         "the text prints seen_seq={seen}: {}",
         call.text
     );
     seen
 }
 
+#[test]
+#[should_panic(expected = "the text prints seen_seq=2:")]
+fn a_cursor_prefix_does_not_match_the_printed_cursor() {
+    seen_of(&Call {
+        raw: Value::Null,
+        text: "Pass seen_seq=20 on the next call for this investigation.".into(),
+        structured: Some(json!({"seen_seq": 2})),
+        is_error: false,
+    });
+}
+
 /// A refused or failed call prints the `seen_seq` it was given back
 /// unchanged in both representations.
 fn echoes(call: &Call, sent: u64) {
     assert!(call.is_error, "{}", call.raw);
-    assert!(
-        call.text.contains(&format!("seen_seq={sent}")),
-        "the refusal prints seen_seq={sent} back: {}",
-        call.text
-    );
     assert_eq!(seen_of(call), sent, "{}", call.raw);
 }
 

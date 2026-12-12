@@ -871,7 +871,7 @@ async fn every_tool(
         .await;
     assert!(cursor_on_list.is_error, "{case}: {}", cursor_on_list.raw);
     assert!(
-        cursor_on_list.text.contains("seen_seq=7") && !cursor_on_list.text.contains("HTTP 403"),
+        cursor_on_list.text.ends_with("\nseen_seq=7") && !cursor_on_list.text.contains("HTTP 403"),
         "{case}: {}",
         cursor_on_list.text
     );
