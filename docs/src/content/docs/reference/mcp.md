@@ -254,7 +254,7 @@ Passing the wrong identifier for `source` returns an `isError` result. Each retu
 | `cached_sample` | Reserved in the output schema for cached value samples. No tool prints it |
 | `capture` | Captured result column facts: type, row and null counts, distinct count, and listed values |
 
-`source=service` requires `schema_read`, queries both catalog and Parquet metadata, and prints fields known to both twice (catalog first). If one source fails, the other still returns and the outcome line reports the failure. `source=result` requires `query` and reads a zero-row page of the capture without re-running the query.
+`source=service` requires `schema_read`, queries both catalog and Parquet metadata, and prints fields known to both twice (catalog first). If one source fails, the other still returns and the outcome line reports the failure. `source=result` requires `query` and reads a zero-row page of the capture without re-running the query. For a kept result, `fields` has no board cursor to put in a page suggestion. When you return to `read`, pass the last `seen_seq` for that investigation if you have one.
 
 ### investigation
 

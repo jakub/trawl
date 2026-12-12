@@ -1877,3 +1877,28 @@ async fn recovering_a_failed_first_page_does_not_request_the_boards_history() {
     assert_eq!(cursor(&recovered), None);
     assert_eq!(cursor(&ran), Some(57));
 }
+
+#[tokio::test]
+async fn fields_does_not_restart_paging_without_the_kept_results_cursor() {
+    let (captured, _) = correlated("sightings", "\"10.0.4.17\"");
+    let backend = Fake {
+        result_page: ok(page(&captured, vec![], 0)),
+        ..Fake::default()
+    };
+    let fields = call(
+        "fields",
+        &backend,
+        None,
+        json!({
+            "source":"result", "result_id":CORRELATED_ID
+        }),
+    )
+    .await;
+    assert_ne!(fields.is_error, Some(true), "{}", text_of(&fields));
+    let reply = fields.structured_content.as_ref().unwrap();
+    assert_eq!(reply["next_actions"], json!([]), "{}", text_of(&fields));
+    assert!(text_of(&fields).contains("last seen_seq"));
+    assert!(!text_of(&fields).contains("next: read "));
+    assert_eq!(cursor(&fields), None);
+    assert_valid_output("fields", &fields);
+}
