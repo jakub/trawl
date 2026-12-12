@@ -394,7 +394,13 @@ async fn create<B: Backend>(
         question: input.question.clone().unwrap_or_default(),
         scope: input.scope.clone().unwrap_or_default(),
     };
-    let (created, investigation) = match backend.create_investigation(id.as_str(), &request).await {
+    let (created, investigation) = match super::deadline::write(
+        Some(&id),
+        true,
+        backend.create_investigation(id.as_str(), &request),
+    )
+    .await
+    {
         Ok(answer) => answer,
         Err(error) => return refused(input.action, Some(&id), input.seen_seq, &error),
     };
@@ -445,7 +451,7 @@ fn acknowledged(
     })
 }
 
-fn recovery(id: &InvestigationId, seen_seq: Option<u64>) -> String {
+pub(super) fn recovery(id: &InvestigationId, seen_seq: Option<u64>) -> String {
     let cursor = cursor_argument(seen_seq);
     format!(
         "This call sent id {}: send the same create with id={}{cursor} to recover the \
@@ -595,9 +601,12 @@ async fn append<B: Backend>(
 ) -> CallToolResult {
     let id = id_of(input);
     let seen_seq = input.seen_seq;
-    let answer = match backend
-        .append_entry(id.as_str(), &append_entry(input, seen_seq))
-        .await
+    let answer = match super::deadline::write(
+        Some(&id),
+        false,
+        backend.append_entry(id.as_str(), &append_entry(input, seen_seq)),
+    )
+    .await
     {
         Ok(answer) => answer,
         Err(error) => return refused(input.action, Some(&id), seen_seq, &error),
@@ -642,9 +651,12 @@ async fn finding_status<B: Backend>(
             .and_then(finding_status_of)
             .unwrap_or(FindingStatus::Hypothesis),
     };
-    let answer = match backend
-        .set_finding_status(id.as_str(), finding_seq, &request)
-        .await
+    let answer = match super::deadline::write(
+        Some(&id),
+        false,
+        backend.set_finding_status(id.as_str(), finding_seq, &request),
+    )
+    .await
     {
         Ok(answer) => answer,
         Err(error) => return refused(input.action, Some(&id), seen_seq, &error),
@@ -700,7 +712,13 @@ async fn status<B: Backend>(
         question: None,
         status: Some(status),
     };
-    let answer = match backend.patch_investigation(id.as_str(), &request).await {
+    let answer = match super::deadline::write(
+        Some(&id),
+        false,
+        backend.patch_investigation(id.as_str(), &request),
+    )
+    .await
+    {
         Ok(answer) => answer,
         Err(error) => return refused(input.action, Some(&id), seen_seq, &error),
     };

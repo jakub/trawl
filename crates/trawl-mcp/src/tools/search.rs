@@ -75,7 +75,7 @@ async fn validate<B: Backend>(
     let view = render::validation_view(query, &response);
     // A text with any error shows only its errors.
     let advice = if view.valid {
-        hints::query_advice(query).await
+        super::deadline::optional(hints::query_advice(query)).await
     } else {
         Vec::new()
     };
@@ -143,7 +143,13 @@ async fn execute<B: Backend>(
         window: None,
         investigation: attachment.clone(),
     };
-    let answer = match backend.capture(&request).await {
+    let answer = match super::deadline::write(
+        attachment.as_ref().map(|a| &a.id),
+        false,
+        backend.capture(&request),
+    )
+    .await
+    {
         Ok(answer) => answer,
         Err(error) => {
             return match &attachment {
@@ -182,7 +188,7 @@ async fn execute<B: Backend>(
     };
 
     let (mut found, nearest, unobserved) =
-        hints::search_hints(backend, &captured, &input.query, now).await;
+        super::deadline::optional(hints::search_hints(backend, &captured, &input.query, now)).await;
     let advice_hint_count = found.len();
     found.extend(nearest);
     found.extend(unobserved);
