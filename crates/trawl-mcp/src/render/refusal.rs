@@ -99,9 +99,7 @@ pub fn refusal_text_with(
     sent: Option<&str>,
     advice: &[String],
 ) -> String {
-    let (mut head, trailer) = refusal_lines(tool, error, sent);
-    head.extend(advice.iter().map(|line| one_line(line)));
-    cap_between("", &head.join("\n"), &trailer.join("\n"))
+    capped_refusal("", tool, error, sent, advice)
 }
 
 #[must_use]
@@ -111,13 +109,7 @@ pub fn refusal_after(
     error: &ClientError,
     kept: &[String],
 ) -> CallToolResult {
-    let (head, trailer) = refusal_lines(tool, error, None);
-    let tail: Vec<String> = kept
-        .iter()
-        .map(|line| one_line(line))
-        .chain(trailer)
-        .collect();
-    error_result(cap_between(lead, &head.join("\n"), &tail.join("\n")))
+    error_result(capped_refusal(lead, tool, error, None, kept))
 }
 
 #[must_use]
@@ -125,13 +117,16 @@ pub fn error_after(lead: &str, text: &str) -> CallToolResult {
     error_result(cap_between(lead, text, ""))
 }
 
-fn refusal_lines(
+fn capped_refusal(
+    lead: &str,
     tool: &str,
     error: &ClientError,
     sent: Option<&str>,
-) -> (Vec<String>, Vec<String>) {
+    advice: &[String],
+) -> String {
     let mut head = Vec::new();
-    let mut trailer = Vec::new();
+    // Reserve the way back before fitting a server message or diagnostics.
+    let mut trailer: Vec<_> = advice.iter().map(|line| one_line(line)).collect();
     match error {
         ClientError::Server {
             status,
@@ -178,7 +173,7 @@ fn refusal_lines(
     if let Some(id) = error.request_id() {
         trailer.push(format!("request id: {}", one_line(id)));
     }
-    (head, trailer)
+    cap_between(lead, &head.join("\n"), &trailer.join("\n"))
 }
 
 /// Lead and tail leave room for the message. Acknowledgements and recovery

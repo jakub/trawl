@@ -737,6 +737,23 @@ async fn a_malformed_attachment_is_refused_before_any_request() {
 }
 
 #[tokio::test]
+async fn a_capped_attached_refusal_keeps_the_reopen_call() {
+    let backend = Fake {
+        capabilities: ok(capabilities(None)),
+        capture: refuse(409, ErrorCode::InvestigationClosed, &"x".repeat(20_000)),
+        ..Fake::default()
+    };
+    let result = run(&backend, &Seen::default(), execute(json!({}))).await;
+    assert_eq!(result.is_error, Some(true));
+    let text = text_of(&result);
+    assert_eq!(text.matches("error text cut").count(), 1);
+    assert!(text.contains(&format!(
+        "investigation action=status id={INVESTIGATION_ID} status=open"
+    )));
+    assert!(text.ends_with("request id: req-0001"));
+}
+
+#[tokio::test]
 async fn a_refused_attached_capture_names_the_way_back_and_moves_nothing() {
     for (status, code, message, expected) in [
         (

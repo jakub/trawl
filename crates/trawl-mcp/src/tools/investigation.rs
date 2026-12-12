@@ -306,10 +306,7 @@ pub(crate) fn refused(
             }
         )
     {
-        // Reserve recovery alongside the retry and request metadata before
-        // fitting the server's message, which may fill the entire error cap.
         advice.push(recovery(id));
-        return refusal::refusal_after("", INVESTIGATION, error, &advice);
     }
     refusal::refusal_with(INVESTIGATION, error, None, &advice)
 }

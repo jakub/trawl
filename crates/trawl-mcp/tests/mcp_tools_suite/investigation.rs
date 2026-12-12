@@ -833,6 +833,35 @@ fn conflict(expected: u64, current: u64) -> ClientError {
     }
 }
 
+#[tokio::test]
+async fn a_capped_conflict_keeps_the_sequences_and_recovery_call() {
+    let backend = Fake {
+        patch_investigation: Some(Box::new(|| {
+            let mut refusal = conflict(4, 9);
+            if let ClientError::Server { error, .. } = &mut refusal {
+                error.message = "x".repeat(8_000);
+            }
+            Err(refusal)
+        })),
+        ..Fake::default()
+    };
+    let result = call(
+        &backend,
+        &Seen::default(),
+        json!({"action":"status", "id":INVESTIGATION_ID, "status":"closed", "expected_seq":4}),
+    )
+    .await;
+    assert_eq!(result.is_error, Some(true));
+    let text = text_of(&result);
+    assert_eq!(text.matches("error text cut").count(), 1);
+    assert!(text.contains("this call expected seq 4, and it is at seq 9"));
+    assert!(text.contains(&format!(
+        "investigation action=read id={INVESTIGATION_ID} since=4"
+    )));
+    assert!(text.contains("expected_seq=9"));
+    assert!(text.ends_with("request id: req-409"));
+}
+
 fn refusal_cases() -> Vec<(Fake, Json, Vec<String>)> {
     let status_call = json!({"action": "status", "id": INVESTIGATION_ID, "status": "closed",
                              "expected_seq": 4});
