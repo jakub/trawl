@@ -23,6 +23,9 @@ hyper-util = { workspace = true }
 mime_guess = { workspace = true }
 rust-embed = { workspace = true }
 reqwest = { workspace = true }
+rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
+trawl-client = { workspace = true }
+trawl-mcp = { workspace = true }
 rustls = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

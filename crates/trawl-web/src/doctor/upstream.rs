@@ -213,6 +213,8 @@ fn upstream_fault(error: &ConfigError, config: &SelectedPath) -> Row {
                 .lit(" to UTF-8 text, or unset it"),
         ),
         ConfigError::ReadFile { .. }
+        | ConfigError::Mcp(_)
+        | ConfigError::McpZone
         | ConfigError::ParseFile { .. }
         | ConfigError::EnvMissing { .. }
         | ConfigError::EnvKey { .. }

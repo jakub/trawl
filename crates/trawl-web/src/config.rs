@@ -44,6 +44,8 @@ pub const ENV_HTTP_ADDR: &str = "TRAWL_HTTP_ADDR";
 
 #[derive(Debug)]
 pub struct ResolvedConfig {
+    pub mcp: trawl_config::WebMcpConfig,
+    pub mcp_zone: trawl_api::zone::DisplayZone,
     pub bind_addr: String,
     /// The `https` URL the proxy reaches trawld at. Resolution refused any
     /// other scheme, any user name or password, and any query or fragment,
@@ -175,6 +177,10 @@ pub struct UpstreamConnect {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
+    #[error("invalid [web.mcp] configuration: {0}")]
+    Mcp(#[source] trawl_config::ConfigError),
+    #[error("invalid [web.mcp] timezone: use UTC, local or a fixed offset such as +05:30")]
+    McpZone,
     #[error("failed to read config file {path}: {source}")]
     ReadFile {
         path: PathBuf,
@@ -343,6 +349,7 @@ impl ResolvedConfig {
     ) -> Result<Self, ConfigError> {
         warn_on_runtime_override(&sources);
         let Sources {
+            mcp,
             public_origins,
             cookie_key,
             cookie_settings,
@@ -351,6 +358,8 @@ impl ResolvedConfig {
             limits,
             configured,
         } = sources;
+        mcp.validate().map_err(ConfigError::Mcp)?;
+        let mcp_zone = mcp.timezone.parse().map_err(|_| ConfigError::McpZone)?;
         let public_origins = public_origins?.origins;
         let cookie_key = cookie_key?;
         if !matches!(cookie_key, KeySource::FleetEnv(_)) {
@@ -371,6 +380,8 @@ impl ResolvedConfig {
         let cookie_settings = cookie_settings?;
         let bind_addr = bind_addr?;
         Ok(Self {
+            mcp,
+            mcp_zone,
             bind_addr: bind_addr.addr,
             upstream_url: upstream.url,
             session_ttl_secs: cookie_settings.ttl_secs,
@@ -618,6 +629,7 @@ pub enum SettingSource {
 }
 
 pub struct Sources {
+    mcp: trawl_config::WebMcpConfig,
     pub public_origins: Result<Origins, ConfigError>,
     /// The selected cookie key source. Only an environment key is already
     /// loaded; the others are selections that nothing has read yet.
@@ -647,6 +659,7 @@ impl Sources {
             host,
         } = runtime;
         Self {
+            mcp: web.mcp.clone(),
             public_origins: resolve_origins(web, public_origins),
             cookie_key: resolve_key_source(web, key),
             cookie_settings: resolve_cookie_settings(web, path_set, secure, domain),

@@ -138,7 +138,7 @@ pub(crate) fn refuse_redirect(status: reqwest::StatusCode) -> Result<(), ProxyEr
     Ok(())
 }
 
-async fn collect_body(
+pub(crate) async fn collect_body(
     headers: &HeaderMap,
     body: Body,
     limits: &ProxyLimits,

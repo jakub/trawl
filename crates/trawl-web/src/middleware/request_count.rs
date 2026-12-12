@@ -26,6 +26,10 @@ impl RequestCount {
         Self(Arc::new(Semaphore::new(size)))
     }
 
+    pub(crate) fn try_acquire(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        Arc::clone(&self.0).try_acquire_owned().ok()
+    }
+
     #[cfg(test)]
     pub(crate) fn available(&self) -> usize {
         self.0.available_permits()
@@ -37,7 +41,7 @@ pub async fn count_request(
     request: Request,
     next: Next,
 ) -> Response {
-    let Ok(permit) = Arc::clone(&count.0).try_acquire_owned() else {
+    let Some(permit) = count.try_acquire() else {
         return ProxyError::RequestLimitReached.into_response();
     };
     let response = next.run(request).await;

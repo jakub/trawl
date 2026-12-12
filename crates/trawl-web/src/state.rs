@@ -23,6 +23,7 @@ use tokio::task::JoinHandle;
 use crate::body_budget::BodyBudget;
 use crate::config::{ProxyLimits, ResolvedConfig};
 use crate::error::ProxyError;
+use crate::middleware::request_count::{PROXY_MAX_REQUESTS, RequestCount};
 use crate::upstream::Upstream;
 
 #[derive(Clone)]
@@ -31,6 +32,9 @@ pub struct AppState {
 }
 
 struct Inner {
+    requests: RequestCount,
+    mcp: trawl_config::WebMcpConfig,
+    mcp_zone: trawl_api::zone::DisplayZone,
     cookie_key: SessionKey,
     upstream: Upstream,
     upstream_url: String,
@@ -56,6 +60,9 @@ impl AppState {
 
         Ok(Self {
             inner: Arc::new(Inner {
+                requests: RequestCount::new(PROXY_MAX_REQUESTS),
+                mcp: cfg.mcp,
+                mcp_zone: cfg.mcp_zone,
                 cookie_key: cfg.cookie_key,
                 upstream,
                 upstream_url: cfg.upstream_url,
@@ -67,6 +74,18 @@ impl AppState {
                 limits: cfg.limits,
             }),
         })
+    }
+
+    pub(crate) fn requests(&self) -> &RequestCount {
+        &self.inner.requests
+    }
+
+    pub(crate) fn mcp(&self) -> &trawl_config::WebMcpConfig {
+        &self.inner.mcp
+    }
+
+    pub(crate) fn mcp_zone(&self) -> trawl_api::zone::DisplayZone {
+        self.inner.mcp_zone
     }
 
     #[must_use]
@@ -227,6 +246,8 @@ mod tests {
 
     fn config(cookie_secure: bool) -> ResolvedConfig {
         ResolvedConfig {
+            mcp: trawl_config::WebMcpConfig::default(),
+            mcp_zone: trawl_api::zone::DisplayZone::Utc,
             bind_addr: "127.0.0.1:8090".into(),
             upstream_url: "https://127.0.0.1:5514".into(),
             session_ttl_secs: 3_600,

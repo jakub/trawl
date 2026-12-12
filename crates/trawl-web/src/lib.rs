@@ -21,6 +21,7 @@ pub mod config;
 pub mod doctor;
 pub mod error;
 pub mod listener;
+pub mod mcp;
 pub mod middleware;
 pub mod routes;
 pub mod state;

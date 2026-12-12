@@ -431,6 +431,18 @@ async fn check_config(runner: &mut Runner, arg: &Path) -> (SelectedPath, Option<
                 Row::failed(check, "the configuration does not parse").next(fix.clone())
             }
         })?;
+        if config.web.mcp.validate().is_err()
+            || config
+                .web
+                .mcp
+                .timezone
+                .parse::<trawl_api::zone::DisplayZone>()
+                .is_err()
+        {
+            return Err(
+                Row::failed(check, "the MCP listener settings are invalid").next(fix.clone())
+            );
+        }
         let sources = Sources::resolve(
             &config.web,
             Some(&config.server),
