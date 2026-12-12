@@ -5,7 +5,7 @@ description: Reference for the trawl MCP server command, tools, resources, text 
 
 The `trawl mcp` server connects an MCP client (such as Claude Code or Claude Desktop) to a `trawld` server. It authenticates with one API key, sends all requests through the [HTTP API](/reference/api/), and inherits every permission, quota, and rate limit assigned to that key. It embeds no language model and constructs no SQL. See [query with AI agents](/use/agents/) for setup instructions.
 
-`trawl mcp` negotiates protocol revision `2025-11-25` via `initialize` and `2026-07-28` via `server/discover`.
+`trawl mcp` negotiates protocol revision `2025-11-25` via `initialize` and `2026-07-28` via `server/discover`. The same eight tools, with the same inputs and replies, are also served over HTTP by `trawl-web` when its [MCP listener](#http-transport) is enabled.
 
 ## Tools at a glance
 
@@ -61,6 +61,36 @@ Profiles configured with `insecure = true` print the standard insecure-TLS warni
 - No key source is supplied (neither `[profiles.NAME].token` nor `--token-file`).
 - The config file is missing or invalid, the profile does not exist, its URL is invalid, no trial exists for `-p trial`, or `ca_cert` contains no certificate.
 - `ui.timezone` is not `local`, `UTC`, or a valid `±HH:MM` offset.
+
+## HTTP transport
+
+`trawl-web` serves the MCP tools over stateless streamable HTTP when [`[web.mcp]`](/reference/configuration/#webmcp) is enabled. The listener has its own bind address, apart from the browser listener, so a tunnel or proxy can reach `/mcp` without reaching the web UI or `/api/*`. It speaks plain HTTP/1.1. Terminate TLS in front of it.
+
+- **The caller's key.** Every request carries the caller's own trawl API key in the `Authorization` header using the `Bearer` scheme. `trawl-web` stores no key and never reads the browser session cookie on this listener. `trawld` applies the key's permissions, rate limit, and request count to every backend request, as it does for `trawl mcp`.
+- **Stateless.** Each request stands alone in both protocol eras. `initialize` creates no session, and the server remembers nothing between requests. The investigation cursor travels in each call as [`seen_seq`](#activity).
+- **Key check on discovery.** Requests other than `tools/call` (such as `initialize`, `server/discover`, `tools/list`, and `resources/read`) first check the key with `trawld`. A `tools/call` makes no extra check. Its protected backend requests carry the key. The public health check uses no credentials.
+- **JSON replies.** Replies are `application/json`. A client whose `Accept` header lists `application/json` without `text/event-stream` is served.
+- **Deadline.** One deadline of [`tool_timeout_secs`](/reference/configuration/#webmcp) (50 seconds by default) covers each request from admission to reply. Near the deadline, tools skip optional hints. A tool call that runs out of time returns tool error text.
+- **Unknown write outcomes.** When an investigation write, or an attached search or correlation read, times out or loses its connection after `trawl-web` sent it to `trawld`, the reply says the outcome is unknown, names the board, and tells the model to read the board before retrying. `trawl-web` never retries a write itself. A timed-out `create` reply carries the investigation id, so repeating the same `create` with that id returns the original board rather than a second one.
+- **Request summary log.** `trawl-web` logs one line per MCP request with the JSON-RPC method, the tool, the negotiated protocol version, the outcome, the duration, and the key prefix. It never logs tool arguments, headers, keys, or result text, at any log level. The web process filters out dependency logs, including transport traces, on both listeners.
+
+### HTTP status codes
+
+| Status | When |
+|--------|------|
+| `200` | The request was served. A tool that fails still answers `200` with `isError` and error text |
+| `401` | No `Authorization` header, a scheme other than `Bearer`, or a key `trawld` refuses on a discovery request |
+| `403` | The request carries an `Origin` header, so browsers cannot call the listener, or its `Host` header is outside [`allowed_hosts`](/reference/configuration/#webmcp) |
+| `404` | Any path other than `/mcp` |
+| `405` | `GET` or `DELETE` on `/mcp` (with `Allow: POST`) |
+| `406` | The `Accept` header does not list `application/json` |
+| `408` | The request body did not arrive before the deadline |
+| `413` | The body exceeds [`[server] max_request_body_bytes`](/reference/configuration/#server) |
+| `503` | Eight MCP requests are already in progress, or `trawld` is unreachable, saturated, or rate-limiting a discovery request |
+
+### Admission
+
+`trawl-web` admits at most eight MCP requests at once, inside its overall limit of 64 requests in progress. A ninth gets `503` at once instead of waiting, so the web UI keeps working while MCP clients are busy. A request holds its place until its tool call ends, including when the client disconnects mid-call.
 
 ## Tools
 

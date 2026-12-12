@@ -595,6 +595,81 @@ done
 assert_render_fails "an httpAddr with no port" "config.server.httpAddr must end in :<port>" \
   render --set-string config.server.httpAddr=localhost
 
+# ADR-0072: the MCP listener renders nothing unless web.mcp.enabled, and its
+# port goes on its own ClusterIP Service unless exposeOnMainService.
+mcp_hosts=(--set-string "web.mcp.allowedHosts[0]=trawl-mcp.trawl.svc.cluster.local"
+  --set-string "web.mcp.allowedHosts[1]=trawl.example.com:8091")
+mcp_enabled=("${web_enabled[@]}" --set web.mcp.enabled=true "${mcp_hosts[@]}")
+render_all() {
+  helm template trawl "$chart" \
+    --set auth.database.existingSecret=fleet-db \
+    --set storage.database.existingSecret=trawl-db \
+    --set-string image.tag=source-render-test \
+    "$@"
+}
+assert_grep() {
+  local count=$1 pattern=$2 manifest=$3 actual
+  actual=$(grep -Ec -- "$pattern" "$manifest" || true)
+  if [[ $actual -ne $count ]]; then
+    echo "expected ${count} lines matching '${pattern}' in ${manifest##*/}, found ${actual}" >&2
+    exit 1
+  fi
+}
+
+mcp_off="$work_dir/mcp-off.yaml"
+render_all "${web_enabled[@]}" "${mcp_hosts[@]}" >"$mcp_off"
+assert_grep 0 'mcp' "$mcp_off"
+
+mcp_on="$work_dir/mcp-on.yaml"
+render_all "${mcp_enabled[@]}" >"$mcp_on"
+assert_grep 1 '^# Source: trawl/templates/service-mcp.yaml$' "$mcp_on"
+assert_grep 1 '^  name: trawl-mcp$' "$mcp_on"
+assert_grep 1 '^    \[web\.mcp\]$' "$mcp_on"
+assert_grep 1 '^    bind_addr = "0\.0\.0\.0:8091"$' "$mcp_on"
+assert_grep 1 '^    allowed_hosts = \["trawl-mcp\.trawl\.svc\.cluster\.local", "trawl\.example\.com:8091"\]$' "$mcp_on"
+assert_grep 1 '^    tool_timeout_secs = 50$' "$mcp_on"
+assert_grep 1 '^    timezone = "UTC"$' "$mcp_on"
+mcp_pod="$work_dir/mcp-pod.yaml"
+render "${mcp_enabled[@]}" --set web.enabled=true >"$mcp_pod"
+assert_followed_by '- name: mcp' 'containerPort: 8091' "$mcp_pod"
+mcp_service="$work_dir/mcp-service.yaml"
+render_only service-mcp.yaml "${mcp_enabled[@]}" --set web.enabled=true >"$mcp_service"
+assert_grep 1 '^  type: ClusterIP$' "$mcp_service"
+assert_followed_by '- name: mcp' 'port: 8091' "$mcp_service"
+main_service="$work_dir/main-service.yaml"
+render_only service.yaml "${mcp_enabled[@]}" --set web.enabled=true \
+  --set service.type=LoadBalancer >"$main_service"
+assert_grep 0 'mcp' "$main_service"
+
+mcp_main="$work_dir/mcp-main.yaml"
+render_all "${mcp_enabled[@]}" --set web.mcp.exposeOnMainService=true \
+  --set web.mcp.port=9191 --set web.mcp.toolTimeoutSecs=59 \
+  --set-string web.mcp.timezone=+02:00 >"$mcp_main"
+assert_grep 0 'service-mcp.yaml' "$mcp_main"
+assert_grep 0 '^  name: trawl-mcp$' "$mcp_main"
+assert_grep 1 '^    bind_addr = "0\.0\.0\.0:9191"$' "$mcp_main"
+assert_grep 1 '^    tool_timeout_secs = 59$' "$mcp_main"
+assert_grep 1 '^    timezone = "\+02:00"$' "$mcp_main"
+main_service="$work_dir/main-service-mcp.yaml"
+render_only service.yaml "${mcp_enabled[@]}" --set web.enabled=true \
+  --set web.mcp.exposeOnMainService=true --set web.mcp.port=9191 >"$main_service"
+assert_followed_by '- name: mcp' 'port: 9191' "$main_service"
+
+assert_render_fails "web.mcp.enabled without allowedHosts" "web.mcp.allowedHosts" \
+  render_all "${web_enabled[@]}" --set web.mcp.enabled=true
+assert_render_fails "web.mcp.enabled without the web sidecar" "requires web.enabled=true" \
+  render_all --set web.enabled=false --set web.mcp.enabled=true "${mcp_hosts[@]}"
+for timeout in 0 60; do
+  assert_render_fails "web.mcp.toolTimeoutSecs=${timeout}" "web.mcp.toolTimeoutSecs" \
+    render_all "${mcp_enabled[@]}" --set "web.mcp.toolTimeoutSecs=${timeout}"
+done
+assert_render_fails "web.mcp.port on the web port" "web.mcp.port 8090 is already bound" \
+  render_all "${mcp_enabled[@]}" --set web.mcp.port=8090
+assert_render_fails "web.mcp.port on the API port" "web.mcp.port 5514 is already bound" \
+  render_all "${mcp_enabled[@]}" --set web.mcp.port=5514
+assert_render_fails "web.mcp.port out of range" "web.mcp.port" \
+  render_all "${mcp_enabled[@]}" --set web.mcp.port=65536
+
 python3 "$chart/tests/image.py"
 python3 "$chart/tests/notes.py"
 python3 "$chart/tests/tls.py"

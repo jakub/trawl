@@ -522,6 +522,35 @@ web:
   # Empty = standalone mode
   # (origin-scoped cookie, chart-generated key keeps working).
   sharedDomain: ""
+  # MCP over stateless streamable HTTP (ADR-0072): trawl-web serves POST /mcp
+  # on its own port, separate from the browser listener above. Each request
+  # carries the caller's own trawl key as `Authorization: Bearer`; the chart
+  # stores no key. See https://trawl.sh/reference/mcp/#http-transport.
+  mcp:
+    enabled: false
+    # Port the MCP listener binds on all pod interfaces.
+    port: 8091
+    # Host header values the listener accepts. REQUIRED when enabled: the
+    # render fails on an empty list, and nothing falls back to loopback.
+    # Name the host the client presents, e.g. the in-cluster Service name a
+    # cloudflared ingress rule targets. A bare host matches any port;
+    # host:port matches only that port.
+    #
+    #   allowedHosts:
+    #     - trawl-mcp.trawl.svc.cluster.local
+    allowedHosts: []
+    # One deadline per MCP request, 1 to 59 seconds. Keep it under the
+    # portal's own 60-second limit on each upstream tool call.
+    toolTimeoutSecs: 50
+    # Display zone for times in MCP replies: UTC, local (the container's
+    # zone) or a fixed offset such as "+02:00".
+    timezone: UTC
+    # false: the port renders on its own ClusterIP Service,
+    # <fullname>-mcp, which only in-cluster callers reach.
+    # true: the port is added to the main Service instead (for LAN or
+    # tailnet clients when service.type publishes it) and no separate
+    # Service renders.
+    exposeOnMainService: false
   resources:
     requests:
       cpu: 50m

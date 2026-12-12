@@ -162,3 +162,29 @@ Takes .key (the values path, for the error) and .addr.
 {{- end -}}
 {{- $port -}}
 {{- end }}
+
+{{/*
+The MCP listener's values (ADR-0072), validated. Fails the render on a value
+trawl-web refuses at start, and returns JSON with the whole-number port and
+deadline. Callers read it only when web.mcp.enabled.
+*/}}
+{{- define "trawl.webMcp" -}}
+{{- $mcp := .Values.web.mcp -}}
+{{- if not .Values.web.enabled -}}
+{{- fail "web.mcp.enabled=true requires web.enabled=true: the MCP listener runs in the trawl-web sidecar" -}}
+{{- end -}}
+{{- if not $mcp.allowedHosts -}}
+{{- fail "web.mcp.enabled=true requires web.mcp.allowedHosts: list the Host header values MCP clients present, e.g. --set-string 'web.mcp.allowedHosts[0]=trawl-mcp.trawl.svc.cluster.local'. It never falls back to loopback." -}}
+{{- end -}}
+{{- $port := include "trawl.wholeNumber" (dict "value" $mcp.port "max" "65535" "name" "web.mcp.port" "key" "[web.mcp] bind_addr") -}}
+{{- $timeout := include "trawl.wholeNumber" (dict "value" $mcp.toolTimeoutSecs "max" "59" "name" "web.mcp.toolTimeoutSecs" "key" "[web.mcp] tool_timeout_secs") -}}
+{{- $webPort := include "trawl.addrPort" (dict "key" "web.bindAddr" "addr" .Values.web.bindAddr) -}}
+{{- $apiPort := include "trawl.addrPort" (dict "key" "config.server.httpAddr" "addr" .Values.config.server.httpAddr) -}}
+{{- if or (eq $port $webPort) (eq $port $apiPort) -}}
+{{- fail (printf "web.mcp.port %s is already bound in the pod by web.bindAddr or config.server.httpAddr; choose another port" $port) -}}
+{{- end -}}
+{{- if not $mcp.timezone -}}
+{{- fail "web.mcp.timezone cannot be empty; use UTC, local or a fixed offset such as +02:00" -}}
+{{- end -}}
+{{- dict "port" $port "toolTimeoutSecs" $timeout | toJson -}}
+{{- end }}

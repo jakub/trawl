@@ -151,6 +151,12 @@ For the full list of 15 alerts, runbooks, PromQL behavior, and `enforcedNamespac
 | `web.sessionTtlSecs` | int | `86400` | `[web] session_ttl_secs` browser session lifetime. |
 | `web.allowInsecureCookies` | bool | `false` | `[web] allow_insecure_cookies` (enable only for plain HTTP local trials). |
 | `web.sharedDomain` | string | `""` | `[web] shared_domain` parent cookie domain shared across Fleet apps. |
+| `web.mcp.enabled` | bool | `false` | Serve MCP over stateless HTTP on its own sidecar port (`[web.mcp]`). Requires `web.enabled`. |
+| `web.mcp.port` | int | `8091` | MCP listener port, rendered to `[web.mcp] bind_addr` as `0.0.0.0:<port>`. |
+| `web.mcp.allowedHosts` | list | `[]` | Required `Host` header values when `web.mcp.enabled` is true, rendered to `[web.mcp] allowed_hosts`. A bare host matches any port. |
+| `web.mcp.toolTimeoutSecs` | int | `50` | `[web.mcp] tool_timeout_secs`, 1 to 59. |
+| `web.mcp.timezone` | string | `UTC` | `[web.mcp] timezone`: `UTC`, `local`, or a `±HH:MM` offset. |
+| `web.mcp.exposeOnMainService` | bool | `false` | Publish the MCP port on the main Service instead of a separate ClusterIP Service `<fullname>-mcp`. |
 | `web.resources` | object | cpu `50m`, memory `64Mi` to `512Mi` | `trawl-web` sidecar requests and limits. |
 | `web.runAsUser` | int | `1001` | Sidecar UID, distinct from `trawld` so `trawl-web` cannot read the private key. |
 | `web.extraEnv` | list | `[]` | Extra sidecar environment variables (restrict write access because overrides can bypass certificate pinning). |

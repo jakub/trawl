@@ -19,6 +19,7 @@ description: Reference for trawld, trawl-web, and trawl client configuration key
 | `trawld.toml` | [`[investigation]`](#investigation) | Investigation evidence retention and byte budgets |
 | `trawld.toml` | [`[syslog]`](#syslog) | Native UDP and TCP syslog listener |
 | `trawld.toml` | [`[web]`](#web) | `trawl-web` session proxy, TLS verification, and browser origins |
+| `trawld.toml` | [`[web.mcp]`](#webmcp) | `trawl-web` MCP listener over stateless streamable HTTP |
 | `trawld.toml` | [`[storage]`](#storage) | Trawl app-state database connection |
 | `config.toml` | [`[server]`](#default-connection-server) | Default CLI and TUI server connection |
 | `config.toml` | [`[profiles.<name>]`](#profilesname) | Named CLI, TUI, and MCP server profiles |
@@ -715,6 +716,35 @@ Environment variables override matching `[web]` keys. `FLEET_SESSION_*` variable
 | `TRAWL_WEB_UPSTREAM_CA_PATH` | Overrides `[web] upstream_ca_path`. Empty values fall back to `[web]`, and non-UTF-8 values fail startup |
 
 The Helm chart passes `FLEET_SESSION_PUBLIC_ORIGINS` to the sidecar in addition to rendering `public_origins` into `trawld.toml`.
+
+### `[web.mcp]`
+
+Configures the MCP listener in `trawl-web`. It serves the [MCP tools](/reference/mcp/) over stateless streamable HTTP on its own address, apart from the browser listener. It is off by default. See [Serve MCP over HTTP](/reference/mcp/#http-transport) for what the listener accepts and refuses.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `enabled` | bool | `false` | Serve `POST /mcp` on its own listener |
+| `bind_addr` | string | *(required when enabled)* | MCP listen address, such as `"0.0.0.0:8091"`. Must differ from `[web] bind_addr` |
+| `allowed_hosts` | string array | *(required when enabled)* | `Host` header values the listener accepts. Empty lists fail startup |
+| `tool_timeout_secs` | integer | `50` | Deadline for one MCP request, from admission to reply. Must be 1 to 59 |
+| `timezone` | string | `"UTC"` | Display zone for times in MCP replies: `"UTC"`, `"local"`, or a fixed offset such as `"+02:00"` |
+
+```toml
+[web.mcp]
+enabled = true
+bind_addr = "0.0.0.0:8091"
+allowed_hosts = ["trawl-mcp.trawl.svc.cluster.local", "logs.example.com:8091"]
+tool_timeout_secs = 50
+timezone = "UTC"
+```
+
+Behavior details for `[web.mcp]` keys:
+
+- **No stored key.** The listener has no key setting. Each request carries the caller's own trawl API key as `Authorization: Bearer`, and `trawld` checks it on every backend request.
+- **Allowed hosts.** Each entry is a host or `host:port`, without a scheme, path, or wildcard. An entry with a port matches only that port. A bare host matches that host on any port. Hosts compare without regard to case. Nothing falls back to loopback: list `localhost` or `127.0.0.1` explicitly if local clients connect.
+- **Deadline.** `tool_timeout_secs` stays below 60 because Cloudflare's MCP server portal ends each upstream tool call at 60 seconds. With the 50-second default, a slow tool call ends with trawl's own error text before the portal's.
+- **Request body cap.** The listener refuses a body larger than [`[server] max_request_body_bytes`](#server).
+- **Validation.** `trawld` and `trawl-web` both refuse an invalid `[web.mcp]` table at startup, even when `enabled = false`.
 
 ### `[storage]`
 
