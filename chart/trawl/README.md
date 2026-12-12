@@ -156,7 +156,7 @@ For the full list of 15 alerts, runbooks, PromQL behavior, and `enforcedNamespac
 | `web.mcp.allowedHosts` | list | `[]` | Required `Host` header values when `web.mcp.enabled` is true, rendered to `[web.mcp] allowed_hosts`. A bare host matches any port. |
 | `web.mcp.toolTimeoutSecs` | int | `50` | `[web.mcp] tool_timeout_secs`, 1 to 59. |
 | `web.mcp.timezone` | string | `UTC` | `[web.mcp] timezone`: `UTC`, `local`, or a `±HH:MM` offset. |
-| `web.mcp.exposeOnMainService` | bool | `false` | Publish the MCP port on the main Service instead of a separate ClusterIP Service `<fullname>-mcp`. |
+| `web.mcp.exposeOnMainService` | bool | `false` | Publish the MCP port on the main Service instead of a separate ClusterIP Service `<fullname>-mcp`. For full names longer than 59 characters, the Service uses the first 45 characters (minus a trailing hyphen), a hyphen, the first eight hex digits of the full name’s SHA-256 and `-mcp`. |
 | `web.resources` | object | cpu `50m`, memory `64Mi` to `512Mi` | `trawl-web` sidecar requests and limits. |
 | `web.runAsUser` | int | `1001` | Sidecar UID, distinct from `trawld` so `trawl-web` cannot read the private key. |
 | `web.extraEnv` | list | `[]` | Extra sidecar environment variables (restrict write access because overrides can bypass certificate pinning). |

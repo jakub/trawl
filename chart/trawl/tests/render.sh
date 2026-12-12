@@ -636,6 +636,21 @@ mcp_service="$work_dir/mcp-service.yaml"
 render_only service-mcp.yaml "${mcp_enabled[@]}" --set web.enabled=true >"$mcp_service"
 assert_grep 1 '^  type: ClusterIP$' "$mcp_service"
 assert_followed_by '- name: mcp' 'port: 8091' "$mcp_service"
+# Long release names with a common prefix still need distinct Services.
+base=$(printf 'x%.0s' {1..59})
+for suffix in '' a b -mcp; do
+  render_only service-mcp.yaml "${mcp_enabled[@]}" --set-string "fullnameOverride=$base$suffix" >"$mcp_service"
+  name=$(sed -n 's/^  name: //p' "$mcp_service")
+  [[ ${#name} -le 63 && $name == *-mcp && $name != "$base$suffix" ]] || {
+    echo "invalid or conflicting MCP Service name: $name" >&2
+    exit 1
+  }
+  case "$suffix" in
+    '') [[ $name == "$base-mcp" ]] ;;
+    a) first=$name ;;
+    b) [[ $name != "$first" ]] ;;
+  esac
+done
 main_service="$work_dir/main-service.yaml"
 render_only service.yaml "${mcp_enabled[@]}" --set web.enabled=true \
   --set service.type=LoadBalancer >"$main_service"

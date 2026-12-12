@@ -546,7 +546,8 @@ web:
     # zone) or a fixed offset such as "+02:00".
     timezone: UTC
     # false: the port renders on its own ClusterIP Service,
-    # <fullname>-mcp, which only in-cluster callers reach.
+    # <fullname>-mcp, which only in-cluster callers reach. Full names over
+    # 59 characters are shortened with a hash (see the chart README).
     # true: the port is added to the main Service instead (for LAN or
     # tailnet clients when service.type publishes it) and no separate
     # Service renders.

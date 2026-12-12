@@ -256,7 +256,7 @@ web:
 | `web.mcp.timezone` | `UTC` | Display zone for times in replies: `UTC`, `local`, or a fixed offset such as `+02:00` |
 | `web.mcp.exposeOnMainService` | `false` | Publish the port on the main Service instead of a separate one |
 
-By default the chart renders the port on its own ClusterIP Service, `<release>-mcp` (`trawl-mcp` for a release named `trawl`), whatever `service.type` says. List the HTTP `Host` values the listener receives in `allowedHosts`. A bare host matches any port, and `host:port` matches only that port.
+By default the chart renders the port on its own ClusterIP Service, `<fullname>-mcp` (`trawl-mcp` for a release named `trawl`), whatever `service.type` says. For full names longer than 59 characters, the chart shortens the name and includes a hash before `-mcp`. Check the rendered Service name when configuring the tunnel. List the HTTP `Host` values the listener receives in `allowedHosts`. A bare host matches any port, and `host:port` matches only that port.
 
 For example, a `cloudflared` tunnel can route `mcp.example.com` to `http://trawl-mcp.trawl.svc.cluster.local:8091` while forwarding the incoming `Host` of `mcp.example.com`. The example above allows that host. If you set [`originRequest.httpHostHeader`](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#httphostheader), list its value instead. For a client connecting directly to the ClusterIP Service by DNS, list the Service name it uses.
 
