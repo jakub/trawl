@@ -95,14 +95,12 @@ fn result_cursor(
     result: &trawl_client::CapturedResult,
     prior: Option<u64>,
 ) -> Result<Option<u64>, CallToolResult> {
-    if result.investigation_id.is_some() {
-        Ok(Some(prior.unwrap_or(0)))
-    } else if prior.is_some() {
+    if prior.is_some() && result.investigation_id.is_none() {
         Err(refusal::error_result(
             "read takes seen_seq only for a board or a result kept on one.".to_owned(),
         ))
     } else {
-        Ok(None)
+        Ok(prior)
     }
 }
 

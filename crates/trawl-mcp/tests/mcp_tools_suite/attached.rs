@@ -1779,7 +1779,7 @@ async fn kept_cells_preserve_the_cursor_even_when_the_budget_creates_the_next_re
         }),
         ..Fake::default()
     };
-    for prior in [None, Some(40)] {
+    for prior in [None, Some(0), Some(40)] {
         let result = call(
             "read",
             &backend,
@@ -1790,10 +1790,90 @@ async fn kept_cells_preserve_the_cursor_even_when_the_budget_creates_the_next_re
         )
         .await;
         assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
-        let seq = prior.unwrap_or(0);
-        assert_eq!(cursor(&result), Some(seq));
+        assert_eq!(cursor(&result), prior);
         let mirror = result.structured_content.as_ref().unwrap();
-        assert_eq!(mirror["next_actions"][0]["arguments"]["seen_seq"], seq);
+        let arguments = &mirror["next_actions"][0]["arguments"];
+        assert_eq!(arguments["action"], "cell");
+        assert_eq!(arguments.get("seen_seq").and_then(Json::as_u64), prior);
         assert_valid_output("read", &result);
     }
+}
+
+#[tokio::test]
+async fn every_abbreviated_cell_on_a_kept_page_names_the_saved_cursor() {
+    let (mut captured, _) = two_rows();
+    captured.investigation_id = Some(id());
+    let long = s(&"a".repeat(900));
+    let backend = Fake {
+        capabilities: ok(capabilities(None)),
+        result_page: ok(page(&captured, vec![vec![long.clone()], vec![long]], 0)),
+        ..Fake::default()
+    };
+    let result = call(
+        "read",
+        &backend,
+        Some(40),
+        json!({"action":"page", "result_id": RESULT_ID}),
+    )
+    .await;
+    assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
+    assert_eq!(cursor(&result), Some(40));
+    let mirror = result.structured_content.as_ref().unwrap();
+    // There is a structured next call for just one of the two cells.
+    assert_eq!(mirror["next_actions"].as_array().unwrap().len(), 1);
+    for row in [1, 0] {
+        let hint = format!("read action=cell row={row} column=0 seen_seq=40]");
+        let cell = mirror["result"]["rows"][row][0].as_str().unwrap();
+        assert!(cell.ends_with(&hint), "{cell}");
+        assert!(text_of(&result).contains(&hint));
+    }
+}
+
+#[tokio::test]
+async fn recovering_a_failed_first_page_does_not_request_the_boards_history() {
+    let mut first = attached_correlation("sightings", None, 7);
+    first.result_page = refuse(503, ErrorCode::ServiceUnavailable, "starting");
+    let failed = call(
+        "sightings",
+        &first,
+        None,
+        correlation_arguments("sightings", &attached_to(json!({}))),
+    )
+    .await;
+    assert_eq!(failed.is_error, Some(true));
+    assert_eq!(cursor(&failed), None);
+    assert!(text_of(&failed).contains("read action=page."));
+    let (_, page) = correlated("sightings", "\"10.0.4.17\"");
+    let later = Fake {
+        capabilities: ok(capabilities(None)),
+        result_page: ok(page),
+        whoami: ok(whoami(&[
+            "query",
+            "investigation_read",
+            "investigation_write",
+        ])),
+        ..Fake::default()
+    };
+    let recovered = call(
+        "read",
+        &later,
+        None,
+        json!({"action":"page", "result_id":CORRELATED_ID}),
+    )
+    .await;
+    assert_ne!(recovered.is_error, Some(true), "{}", text_of(&recovered));
+    let actions = recovered.structured_content.as_ref().unwrap()["next_actions"]
+        .as_array()
+        .unwrap();
+    let search = actions.iter().find(|a| a["tool"] == "search").unwrap();
+    let backend = attached_backend(None, 57);
+    let ran = call("search", &backend, None, search["arguments"].clone()).await;
+    assert_ne!(ran.is_error, Some(true), "{}", text_of(&ran));
+    let capture = captures(&backend);
+    assert!(
+        capture[0].ends_with(&format!("attach {{\"id\":\"{INVESTIGATION_ID}\"}}")),
+        "{capture:?}"
+    );
+    assert_eq!(cursor(&recovered), None);
+    assert_eq!(cursor(&ran), Some(57));
 }

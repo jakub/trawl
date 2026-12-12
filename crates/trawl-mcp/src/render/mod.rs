@@ -249,7 +249,12 @@ impl Fit for SearchReply {
     }
     fn update_cursor(&mut self) {
         if let Some(attached) = &mut self.investigation {
-            activity::attached_progress(attached, &mut self.seen_seq, &mut self.next_actions);
+            activity::attached_progress(
+                attached,
+                &mut self.seen_seq,
+                &mut self.next_actions,
+                self.result.as_mut(),
+            );
         }
     }
     fn activity_mut(&mut self) -> Option<&mut crate::reply::ActivityView> {
@@ -259,7 +264,7 @@ impl Fit for SearchReply {
 
 impl Fit for ReadReply {
     fn update_cursor(&mut self) {
-        activity::carry_cursor(self.seen_seq, &mut self.next_actions);
+        activity::carry_cursor(self.seen_seq, &mut self.next_actions, self.result.as_mut());
     }
     fn text(&self, budget: Budget) -> String {
         read_text(self, budget)

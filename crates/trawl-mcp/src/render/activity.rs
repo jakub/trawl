@@ -62,7 +62,7 @@ use super::rows::{as_u64, json_string, json_text};
 use super::{MAX_NEXT_ACTIONS, one_line, plural, plural_u64};
 use crate::reply::{
     AbbreviatedText, ActivityView, ActorView, AttachedView, EntryView, InvestigationReply,
-    InvestigationSummaryView, InvestigationView, NextAction, ReadReply,
+    InvestigationSummaryView, InvestigationView, NextAction, ReadReply, ResultView,
 };
 use crate::tools::orient::object;
 use crate::tools::schema::{HARD_MAX_BYTES, INVESTIGATION, READ};
@@ -263,17 +263,25 @@ pub(crate) fn attached_progress(
     attached: &mut AttachedView,
     cursor: &mut Option<u64>,
     actions: &mut [NextAction],
+    result: Option<&mut ResultView>,
 ) {
     if let Some(view) = &mut attached.activity {
         *cursor = Some(progress(view, Some(view.since), false));
     }
-    carry_cursor(*cursor, actions);
+    carry_cursor(*cursor, actions, result);
 }
 
 /// Each result belongs to at most one investigation. Plain search
 /// suggestions (for a key that cannot attach) must stay unattached.
-pub(crate) fn carry_cursor(cursor: Option<u64>, actions: &mut [NextAction]) {
+pub(crate) fn carry_cursor(
+    cursor: Option<u64>,
+    actions: &mut [NextAction],
+    result: Option<&mut ResultView>,
+) {
     let Some(seq) = cursor else { return };
+    if let Some(view) = result {
+        super::rows::carry_cell_cursor(view, seq);
+    }
     for action in actions {
         if action.tool == READ || action.arguments.contains_key("investigation") {
             action.arguments.insert("seen_seq".into(), json!(seq));

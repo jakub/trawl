@@ -304,7 +304,7 @@ Rejected calls return an `isError` result without automatic retries:
 |-------|-------------------------------|
 | HTTP `403` | Required permissions and a reminder that `orient` lists your key's permissions |
 | HTTP `404` | Suggests `investigation action=list` |
-| `sequence_conflict` | Expected and current sequence, plus `investigation action=read id=ID since=EXPECTED` |
+| `sequence_conflict` | Expected and current sequence, plus `investigation action=read id=ID since=EXPECTED` with the supplied `seen_seq` |
 | `investigation_exists` | Notes another creator or differing fields, and suggests reading it or creating without an ID |
 | `investigation_closed` | Suggests `investigation action=status id=ID status=open` |
 | `evidence_budget_exceeded` | Notes evidence frees only when it expires or an operator deletes an investigation |
@@ -356,7 +356,7 @@ Characters outside the Basic Multilingual Plane use a UTF-16 surrogate pair. For
 
 In `structuredContent`, strings and object keys retain the visible escapes after the client decodes the response. Fetch unmodified bytes through the [HTTP API](/reference/api/) when exact bytes matter. When a proposed call's arguments contain any of these characters, the text block keeps the JSON-escaped call and the mirror omits it from `next_actions` to avoid changing the arguments.
 
-Cells longer than 512 bytes of wire JSON print as their first 512 bytes (cut on a UTF-8 character boundary) followed by `…[+N bytes: read action=cell row=R column=C]`. `structuredContent` records abbreviated cells by row, column, and total byte length.
+Cells longer than 512 bytes of wire JSON print as their first 512 bytes (cut on a UTF-8 character boundary) followed by `…[+N bytes: read action=cell row=R column=C]`. With a cursor, each marker also includes `seen_seq=N` before the closing bracket. `structuredContent` records abbreviated cells by row, column, and total byte length.
 
 ### Truncation facts
 
@@ -404,7 +404,7 @@ The server remembers no cursor. Sending the same value twice can show the same c
 
 - **First touch.** A write without a cursor prints no activity. Tracking starts at the investigation's sequence for `create`, the written entry's `updated_seq` for an append or overwrite, or the recorded step's `step_seq` for an attached call. Read the board with `since=0` to see older entries.
 - **Writes and attached calls.** Appends, overwrites and attached captures return up to 50 changes by other keys after `seen_seq`. The cursor advances only through the last printed change's `updated_seq`. When none fit or the call fails, the reply returns the supplied cursor unchanged.
-- **Kept results.** A page or cell read prints no board activity. It passes the cursor unchanged to later pages, cells and attached searches. With no prior cursor it returns 0, so the next attached search can show earlier activity. Temporary results take no cursor.
+- **Kept results.** A page or cell read prints no board activity. It passes a supplied cursor unchanged to later pages, cells and attached searches. If you omit it, the next attached search remains a first touch. Temporary results take no cursor.
 - **Board reads.** Both `read action=investigation` and `investigation action=read` use `since` for paging. With `seen_seq=10`, a page starting at `since=20` leaves a gap and returns 10. Replaying a page ending at 5 also returns 10. A page starting at or before 10 can advance through the last printed entry, or through `through_seq` if the page is complete, even when empty.
 - **Overwrites.** Use the board's current `seq` as `expected_seq` to guard a status change. The activity cursor can lag behind that sequence.
 
@@ -424,8 +424,7 @@ Each entry prints on one line as:
 
 Prefix and name reflect the key at write time, and stored strings use the same JSON escaping as result cells.
 
-- **Activity blocks.** Entries longer than 1,024 bytes print only their header and `…[+N bytes: investigation action=read id=ID since=S]`.
-- **Kept results.** A page or cell read prints no board activity. It passes the cursor unchanged to later pages, cells and attached searches. With no prior cursor it returns 0, so the next attached search can show earlier activity. Temporary results take no cursor.
+- **Activity blocks.** Entries longer than 1,024 bytes print only their header and `…[+N bytes: investigation action=read id=ID since=S seen_seq=N]`.
 - **Board reads.** Entries print in full up to `max_bytes`. If the first entry exceeds `max_bytes`, it prints its header and a marker pointing to `max_bytes=32768` (if that fits) or to the investigation page in the web UI.
 - **Unbreakable headers.** Entry headers are never truncated. If even the first entry's header exceeds `max_bytes` (for example, an unusually long key name), `read` returns an error identifying the investigation, sequence, the `since` value to skip past it, and either `max_bytes=32768` or the web UI link.
 - **Continuations.** When `max_bytes` drops entries from the end or `trawld` reports more entries, the block notes the dropped count and embeds the continuation call inside the activity block so it survives trimming of other next actions. `structuredContent` mirrors this via `trawld_holds_more`, `entries_dropped_to_fit`, and `continuation`.

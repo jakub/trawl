@@ -92,6 +92,7 @@ impl Fit for CorrelationReply {
                 attached,
                 &mut self.seen_seq,
                 &mut self.next_actions,
+                Some(&mut self.result),
             );
         }
     }
