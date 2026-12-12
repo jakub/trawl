@@ -241,19 +241,28 @@ async fn for_result<B: Backend>(backend: &B, result_id: &str) -> CallToolResult 
         Err(error) => return refusal::refusal(FIELDS, &error, None),
     };
     let fields = result_views(&result);
+    let mut outcome = format!(
+        "Columns of result {}: {} over its {}.",
+        json_string(&result.id),
+        counted(as_u64(result.columns.len()), "column"),
+        counted(result.captured_rows, "captured row")
+    );
+    // Fields has no cursor. A ready-to-run page without one could in
+    // turn propose an attached search that starts tracking afresh.
+    let kept = result.investigation_id.is_some();
+    if kept && result.captured_rows > 0 {
+        outcome.push_str(
+            " To page this kept result, pass the investigation's last seen_seq to read if you have one.",
+        );
+    }
     let reply = FieldsReply {
-        outcome: format!(
-            "Columns of result {}: {} over its {}.",
-            json_string(&result.id),
-            counted(as_u64(result.columns.len()), "column"),
-            counted(result.captured_rows, "captured row")
-        ),
+        outcome,
         source: FieldsSource::Result,
         service: None,
         result_id: Some(result.id.clone()),
         fields,
         fields_dropped_to_fit: 0,
-        next_actions: if result.captured_rows > 0 {
+        next_actions: if result.captured_rows > 0 && !kept {
             vec![NextAction {
                 tool: READ.to_owned(),
                 arguments: object(json!({

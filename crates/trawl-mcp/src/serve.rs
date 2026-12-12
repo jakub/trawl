@@ -13,7 +13,7 @@
 
 use std::io;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll};
 
 use rmcp::ServiceExt;
@@ -114,25 +114,21 @@ enum Direction {
 }
 
 #[derive(Debug, Clone, Default)]
-struct Failure(Arc<Mutex<Option<String>>>);
+struct Failure(Arc<OnceLock<String>>);
 
 impl Failure {
     fn record(&self, direction: Direction, error: &io::Error) {
-        let mut first = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if first.is_none() {
+        self.0.get_or_init(|| {
             let side = match direction {
                 Direction::Read => "reading stdin",
                 Direction::Write => "writing stdout",
             };
-            *first = Some(format!("{side} failed: {}", error.kind()));
-        }
+            format!("{side} failed: {}", error.kind())
+        });
     }
 
     fn first(&self) -> Option<String> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.0.get().cloned()
     }
 }
 

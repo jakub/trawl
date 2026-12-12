@@ -19,7 +19,6 @@ use rmcp::{ErrorData, RoleServer, ServerHandler};
 use trawl_api::zone::DisplayZone;
 
 use crate::backend::Backend;
-use crate::session::Seen;
 use crate::{dsl, tools};
 
 pub const SERVER_NAME: &str = "trawl";
@@ -52,13 +51,11 @@ pub const TOOLS_TTL_MS: u64 = 60_000;
 /// compiled in, so they change only with the binary, like the tool table.
 pub const RESOURCES_TTL_MS: u64 = TOOLS_TTL_MS;
 
-/// The MCP server over one [`Backend`]: one session, since one stdio
-/// session is one process.
+/// The MCP server over one [`Backend`]: no per-client state.
 #[derive(Debug)]
 pub struct TrawlServer<B> {
     backend: B,
     display_zone: DisplayZone,
-    seen: Seen,
 }
 
 impl<B: Backend> TrawlServer<B> {
@@ -66,7 +63,6 @@ impl<B: Backend> TrawlServer<B> {
         Self {
             backend,
             display_zone,
-            seen: Seen::default(),
         }
     }
 
@@ -76,10 +72,6 @@ impl<B: Backend> TrawlServer<B> {
 
     pub fn display_zone(&self) -> DisplayZone {
         self.display_zone
-    }
-
-    pub fn seen(&self) -> &Seen {
-        &self.seen
     }
 }
 
@@ -126,7 +118,6 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
                 request.arguments,
                 &self.backend,
                 self.display_zone,
-                &self.seen,
             ) => {
                 result.map(CallToolResponse::from)
             }

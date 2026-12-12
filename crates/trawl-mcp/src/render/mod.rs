@@ -62,9 +62,10 @@ pub fn search(mut reply: SearchReply, budget: Budget, page_rows: u64) -> CallToo
     }
     reply.next_actions.truncate(MAX_NEXT_ACTIONS);
     let recovery = reply.result.as_ref().map(Recovery::of);
+    let seen_seq = reply.investigation.as_ref().and_then(|a| a.prior);
     match budget::fit(reply, budget, page_rows) {
         Some((text, mirror)) => success(text, mirror),
-        None => does_not_fit(SEARCH, recovery.as_ref(), budget),
+        None => does_not_fit(SEARCH, recovery.as_ref(), budget, seen_seq),
     }
 }
 
@@ -81,13 +82,14 @@ pub fn read(mut reply: ReadReply, budget: Budget, page_rows: u64) -> CallToolRes
     if let Some(cell) = &reply.cell {
         return match fit_cell(&reply, cell, budget) {
             Some((text, mirror)) => success(text, mirror),
-            None => does_not_fit(READ, Some(&Recovery::of_cell(cell)), budget),
+            None => does_not_fit(READ, Some(&Recovery::of_cell(cell)), budget, reply.seen_seq),
         };
     }
     let recovery = reply.result.as_ref().map(Recovery::of);
+    let seen_seq = reply.seen_seq;
     match budget::fit(reply, budget, page_rows) {
         Some((text, mirror)) => success(text, mirror),
-        None => does_not_fit(READ, recovery.as_ref(), budget),
+        None => does_not_fit(READ, recovery.as_ref(), budget, seen_seq),
     }
 }
 
@@ -104,6 +106,7 @@ pub fn search_text(reply: &SearchReply, budget: Budget) -> String {
         activity::attached_lines(attached, budget, &mut lines);
     }
     hint_lines(&reply.hints, &mut lines);
+    activity::cursor_line(reply.seen_seq, &mut lines);
     next_action_lines(&reply.next_actions, &mut lines);
     if let Some(view) = &reply.result {
         tail_lines(view, budget, !reply.next_actions.is_empty(), &mut lines);
@@ -129,6 +132,7 @@ pub fn read_text(reply: &ReadReply, budget: Budget) -> String {
     if let Some(entries) = &reply.entries {
         activity::board_lines(entries, budget, &mut lines);
     }
+    activity::cursor_line(reply.seen_seq, &mut lines);
     next_action_lines(&reply.next_actions, &mut lines);
     if let Some(view) = &reply.result {
         tail_lines(view, budget, !reply.next_actions.is_empty(), &mut lines);
@@ -243,12 +247,25 @@ impl Fit for SearchReply {
     fn validation_mut(&mut self) -> Option<&mut ValidationView> {
         self.validation.as_mut()
     }
+    fn update_cursor(&mut self) {
+        if let Some(attached) = &mut self.investigation {
+            activity::attached_progress(
+                attached,
+                &mut self.seen_seq,
+                &mut self.next_actions,
+                self.result.as_mut(),
+            );
+        }
+    }
     fn activity_mut(&mut self) -> Option<&mut crate::reply::ActivityView> {
         self.investigation.as_mut()?.activity.as_mut()
     }
 }
 
 impl Fit for ReadReply {
+    fn update_cursor(&mut self) {
+        activity::carry_cursor(self.seen_seq, &mut self.next_actions, self.result.as_mut());
+    }
     fn text(&self, budget: Budget) -> String {
         read_text(self, budget)
     }
@@ -311,7 +328,13 @@ impl Recovery {
 /// The cell call, when there is one, comes right after the fixed first
 /// sentence, where the error's cap at [`refusal::MAX_ERROR_BYTES`] cannot
 /// cut it.
-fn does_not_fit(tool: &str, recovery: Option<&Recovery>, budget: Budget) -> CallToolResult {
+fn does_not_fit(
+    tool: &str,
+    recovery: Option<&Recovery>,
+    budget: Budget,
+    seen_seq: Option<u64>,
+) -> CallToolResult {
+    let cursor = crate::tools::investigation::cursor_argument(seen_seq);
     let bytes = budget.bytes();
     let unfit = "even without rows, facets, hints, next calls or the search URL.";
     let Some(recovery) = recovery else {
@@ -325,7 +348,7 @@ fn does_not_fit(tool: &str, recovery: Option<&Recovery>, budget: Budget) -> Call
         return refusal::error_result(format!(
             "{tool} answered, but its reply does not fit max_bytes={bytes} {unfit} The result \
              {id} is kept: read it with a larger max_bytes, at most {}, or print only the \
-             columns you name with read action=page result_id={id} columns=[…], at most \
+             columns you name with read action=page result_id={id} columns=[…]{cursor}, at most \
              {PAGE_MAX_COLUMNS} names of the columns fields source=result result_id={id} \
              describes.",
             Budget::HARD.bytes()
@@ -338,7 +361,7 @@ fn does_not_fit(tool: &str, recovery: Option<&Recovery>, budget: Budget) -> Call
     if let Some((row, column)) = recovery.cell {
         let _ = write!(
             text,
-            " read action=cell result_id={id} row={row} column={column} prints row {row}'s cell \
+            " read action=cell result_id={id} row={row} column={column}{cursor} prints row {row}'s cell \
              at captured column {column}, the page's first; a cell reply prints neither the \
              executed query nor the columns line, and the same call with another column reads \
              the row's other cells."
@@ -347,7 +370,7 @@ fn does_not_fit(tool: &str, recovery: Option<&Recovery>, budget: Budget) -> Call
     let _ = write!(
         text,
         " The result {id} is kept: fields source=result result_id={id} describes its columns, \
-         and read action=page result_id={id} columns=[…], at most {PAGE_MAX_COLUMNS} names, \
+         and read action=page result_id={id} columns=[…]{cursor}, at most {PAGE_MAX_COLUMNS} names, \
          prints only the columns it names."
     );
     refusal::error_result(text)
@@ -435,6 +458,7 @@ fn most_cell_bytes(
             keep_cell_bytes(cut, kept);
         }
         budget::follow_cell_cut(&mut candidate, cell.next_offset);
+        candidate.update_cursor();
         candidate
     };
     let attempt = |kept: usize| budget::fitted(&keeping(kept), budget);

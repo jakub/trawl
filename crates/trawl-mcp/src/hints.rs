@@ -738,13 +738,7 @@ mod tests {
         };
         let input = serde_json::from_value(json!({"mode": "validate", "query": text})).unwrap();
         let now: DateTime<Utc> = "2026-03-14T10:00:00Z".parse().expect("an instant");
-        let (result, threads) = record::threads(search::run(
-            &validates,
-            &crate::session::Seen::default(),
-            input,
-            now,
-        ))
-        .await;
+        let (result, threads) = record::threads(search::run(&validates, input, now)).await;
         let mirror = result.structured_content.expect("a mirror");
         assert_eq!(mirror["hints"], json!(advice));
         assert_eq!(threads.len(), 1, "{threads:?}");
@@ -772,13 +766,7 @@ mod tests {
             ..Fake::default()
         };
         let input = serde_json::from_value(json!({"mode": "execute", "query": text})).unwrap();
-        let (result, threads) = record::threads(search::run(
-            &executes,
-            &crate::session::Seen::default(),
-            input,
-            now,
-        ))
-        .await;
+        let (result, threads) = record::threads(search::run(&executes, input, now)).await;
         let mirror = result.structured_content.expect("a mirror");
         assert_eq!(mirror["hints"][0], json!(advice[0]), "{mirror}");
         assert_eq!(mirror["result"]["result_id"], json!(RESULT_ID));

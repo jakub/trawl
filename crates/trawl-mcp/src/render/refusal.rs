@@ -41,6 +41,34 @@ pub fn error_result(text: String) -> CallToolResult {
     result
 }
 
+/// Keep the acknowledgement at the front and recovery advice, retry and
+/// request id at the end even when the server message filled the cap.
+pub(crate) fn with_cursor(result: &CallToolResult, seq: u64) -> CallToolResult {
+    let body = error_body(result);
+    let cursor = format!("seen_seq={seq}");
+    let text = if body.len() + 1 + cursor.len() <= BODY_BYTES {
+        format!("{body}\n{cursor}")
+    } else if let Some((head, tail)) = body.rsplit_once(CUT_MARKER) {
+        // Shorten an existing cut without losing any of the trailer.
+        let end = floor_char_boundary(head, head.len().saturating_sub(cursor.len() + 1));
+        format!("{}{CUT_MARKER}{tail}\n{cursor}", &head[..end])
+    } else {
+        // Keep whole trailing lines (including the recovery advice) when
+        // adding a cursor is what first pushes the error over the cap.
+        let start = floor_char_boundary(body, BODY_BYTES / 2);
+        let split = body[start..].find('\n').map_or(body.len(), |i| start + i);
+        let (head, tail) = body.split_at(split);
+        let end = floor_char_boundary(
+            head,
+            BODY_BYTES - CUT_MARKER.len() - tail.len() - 1 - cursor.len(),
+        );
+        format!("{}{CUT_MARKER}{tail}\n{cursor}", &head[..end])
+    };
+    let mut result = error_result(text);
+    result.structured_content.as_mut().expect("error mirror")["seen_seq"] = seq.into();
+    result
+}
+
 /// A write acknowledgement may wrap an already marked
 /// error. Only the outer result supplies the notice.
 pub(crate) fn error_body(result: &CallToolResult) -> &str {

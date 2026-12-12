@@ -1111,6 +1111,31 @@ async fn an_append_carries_the_other_actors_activity_since_its_seen_seq() {
     assert_eq!(activity.through_seq, 5 + ACTIVITY_LIMIT);
 }
 
+/// A client carries its own `seen_seq` (ADR-0072), so one from another
+/// board, or a stale guess, can be ahead of this board: trawld answers no
+/// activity rather than refusing the write.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_append_with_a_seen_seq_ahead_of_the_board_answers_no_activity() {
+    let (server, keys) = boot().await;
+    create(&server, &keys.agent, 1).await;
+    appended(&server, &keys.operator, 1, &note("operator 1")).await;
+    let other = appended(&server, &keys.operator, 1, &note("operator 2")).await;
+    let ahead = other.entry.seq + 100;
+
+    let answer = appended(
+        &server,
+        &keys.agent,
+        1,
+        &json!({ "kind": "note", "text": "agent", "seen_seq": ahead }),
+    )
+    .await;
+    assert_eq!(answer.entry.seq, other.entry.seq + 1);
+    let activity = answer.activity.expect("a seen_seq asks for activity");
+    assert!(activity.entries.is_empty(), "{activity:?}");
+    assert!(!activity.more, "{activity:?}");
+    assert_eq!(activity.through_seq, ahead, "{activity:?}");
+}
+
 /// The read's session runs through the answer-holding proxy, which holds
 /// Postgres's answer to the activity statement; the test terminates that
 /// session before letting the answer through, so the read meets a closed

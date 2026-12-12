@@ -12,7 +12,6 @@ use super::correlation_read;
 use super::schema::{SIGHTINGS, SightingsInput};
 use crate::backend::Backend;
 use crate::render::Budget;
-use crate::session::Seen;
 
 const CALLER: Caller = Caller {
     tool: SIGHTINGS,
@@ -21,12 +20,16 @@ const CALLER: Caller = Caller {
     answer: "sightings answer",
 };
 
-pub async fn run<B: Backend>(backend: &B, seen: &Seen, input: SightingsInput) -> CallToolResult {
-    let attachment =
-        match attach::attachment(CALLER, input.investigation.as_ref(), input.purpose.as_ref()) {
-            Ok(attachment) => attachment,
-            Err(refusal) => return refusal,
-        };
+pub async fn run<B: Backend>(backend: &B, input: SightingsInput) -> CallToolResult {
+    let attachment = match attach::attachment(
+        CALLER,
+        input.investigation.as_ref(),
+        input.purpose.as_ref(),
+        input.seen_seq,
+    ) {
+        Ok(attachment) => attachment,
+        Err(refusal) => return refusal,
+    };
     let budget = Budget::new(input.max_bytes);
     let fields = input.fields.unwrap_or_default();
     let window = (input.earliest.is_some() || input.latest.is_some() || input.last.is_some())
@@ -41,7 +44,7 @@ pub async fn run<B: Backend>(backend: &B, seen: &Seen, input: SightingsInput) ->
         fields,
         investigation: None,
     };
-    correlation_read(backend, seen, CALLER, attachment, budget, |attach| {
+    correlation_read(backend, CALLER, attachment, budget, |attach| {
         let request = SightingsRequest {
             investigation: attach,
             ..request

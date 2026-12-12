@@ -16,12 +16,11 @@
 //! and stays on its line.
 //!
 //! The activity of an attached call is the same lines for the entries
-//! other keys changed since the session's `seen_seq`, with two rules that
-//! keep each entry printed exactly once per session:
+//! other keys changed since the caller's `seen_seq`, with two rules:
 //!
 //! - An entry whose line is longer than [`ENTRY_ALLOWANCE_BYTES`] prints
 //!   abbreviated: its header and a marker naming the bytes left out and
-//!   the read that prints it whole. Every entry fits, so the session can
+//!   the read that prints it whole. Every entry fits, so the caller can
 //!   count it as seen.
 //! - The budget cuts entries from the end, never from the middle, and the
 //!   block says how many it dropped. A cut, or trawld's `more`, ends the
@@ -44,12 +43,8 @@
 //! whole text is, in the text and the mirror alike. Every reply but one
 //! whose attribution alone is larger than the budget fits.
 //!
-//! The reply's `printed_through` is the `updated_seq` of the last entry the
-//! fitted reply printed, read from its mirror by [`printed_through`]: the
-//! mirror is the fitted reply, so it holds exactly what the text printed.
-//! A board read has seen the board through trawld's `through_seq` when its
-//! reply printed every entry trawld sent and trawld holds none past them,
-//! even when there were none to print ([`board_through`]).
+//! Progress and continuations are computed together on each fitting
+//! attempt. Only the candidate that fits reaches the caller (ADR-0072).
 
 use std::fmt::Write as _;
 
@@ -67,7 +62,7 @@ use super::rows::{as_u64, json_string, json_text};
 use super::{MAX_NEXT_ACTIONS, one_line, plural, plural_u64};
 use crate::reply::{
     AbbreviatedText, ActivityView, ActorView, AttachedView, EntryView, InvestigationReply,
-    InvestigationSummaryView, InvestigationView, NextAction, ReadReply,
+    InvestigationSummaryView, InvestigationView, NextAction, ReadReply, ResultView,
 };
 use crate::tools::orient::object;
 use crate::tools::schema::{HARD_MAX_BYTES, INVESTIGATION, READ};
@@ -239,36 +234,66 @@ fn abbreviate(view: &mut EntryView, read_with: &str) {
     view.abbreviated = Some(format!("+{omitted} bytes: {read_with}"));
 }
 
-#[must_use]
-pub fn printed_through(result: &CallToolResult, part: &[&str]) -> Option<u64> {
-    if result.is_error == Some(true) {
-        return None;
+/// Recompute from the input for every candidate. A page and a cursor
+/// can start at different positions. Only a complete board read can
+/// advance through changes that did not print (including an empty page).
+fn progress(view: &mut ActivityView, prior: Option<u64>, board: bool) -> u64 {
+    let next = match prior {
+        Some(seq) if view.since > seq => seq,
+        _ => {
+            let mut through = view.printed_through.unwrap_or(0);
+            if board && !view.trawld_holds_more && view.entries_dropped_to_fit == 0 {
+                through = through.max(view.through_seq);
+            }
+            through.max(prior.unwrap_or(0))
+        }
+    };
+    for entry in &mut view.entries {
+        if let Some(marker) = &mut entry.abbreviated {
+            let _ = write!(marker, " seen_seq={next}");
+        }
     }
-    let mut at = result.structured_content.as_ref()?;
-    for key in part {
-        at = at.get(key)?;
+    if let Some(action) = &mut view.continuation {
+        action.arguments.insert("seen_seq".into(), json!(next));
     }
-    at.get("printed_through")?.as_u64()
+    next
 }
 
-/// trawld's `through_seq` when the reply printed every entry trawld sent and
-/// trawld holds none past them, so a read that printed no entry has still
-/// seen the board through there.
-#[must_use]
-pub fn board_through(result: &CallToolResult, part: &[&str]) -> Option<u64> {
-    let printed = printed_through(result, part);
-    if result.is_error == Some(true) {
-        return None;
+pub(crate) fn attached_progress(
+    attached: &mut AttachedView,
+    cursor: &mut Option<u64>,
+    actions: &mut [NextAction],
+    result: Option<&mut ResultView>,
+) {
+    if let Some(view) = &mut attached.activity {
+        *cursor = Some(progress(view, Some(view.since), false));
     }
-    let mut at = result.structured_content.as_ref()?;
-    for key in part {
-        at = at.get(key)?;
+    carry_cursor(*cursor, actions, result);
+}
+
+/// Each result belongs to at most one investigation. Plain search
+/// suggestions (for a key that cannot attach) must stay unattached.
+pub(crate) fn carry_cursor(
+    cursor: Option<u64>,
+    actions: &mut [NextAction],
+    result: Option<&mut ResultView>,
+) {
+    let Some(seq) = cursor else { return };
+    if let Some(view) = result {
+        super::rows::carry_cell_cursor(view, seq);
     }
-    let whole = at.get("entries_dropped_to_fit").and_then(Json::as_u64) == Some(0)
-        && at.get("trawld_holds_more").and_then(Json::as_bool) == Some(false);
-    match at.get("through_seq").and_then(Json::as_u64) {
-        Some(through) if whole => Some(printed.map_or(through, |printed| printed.max(through))),
-        _ => printed,
+    for action in actions {
+        if action.tool == READ || action.arguments.contains_key("investigation") {
+            action.arguments.insert("seen_seq".into(), json!(seq));
+        }
+    }
+}
+
+pub(crate) fn cursor_line(seq: Option<u64>, lines: &mut Vec<String>) {
+    if let Some(seq) = seq {
+        lines.push(format!(
+            "Pass seen_seq={seq} on the next call for this investigation."
+        ));
     }
 }
 
@@ -607,6 +632,7 @@ pub fn investigation_text(reply: &InvestigationReply, budget: Budget) -> String 
     if !reply.investigations.is_empty() || reply.investigations_dropped_to_fit > 0 {
         list_lines(reply, budget, &mut lines);
     }
+    cursor_line(reply.seen_seq, &mut lines);
     for action in reply.next_actions.iter().take(MAX_NEXT_ACTIONS) {
         lines.push(next_line(action));
     }
@@ -646,6 +672,7 @@ pub fn summary_line(summary: &InvestigationSummaryView) -> String {
 
 pub(crate) trait Entries: Serialize + Clone {
     fn text(&self, budget: Budget) -> String;
+    fn seen_seq(&self) -> Option<u64>;
     fn cut(&mut self) -> Option<Cut<'_>>;
     fn next_actions_mut(&mut self) -> &mut Vec<NextAction>;
     fn written_mut(&mut self) -> Option<&mut EntryView> {
@@ -657,6 +684,7 @@ pub(crate) trait Entries: Serialize + Clone {
 pub(crate) enum Cut<'a> {
     Block {
         view: &'a mut ActivityView,
+        cursor: &'a mut Option<u64>,
         board: bool,
         tool: Continue,
     },
@@ -676,6 +704,9 @@ impl Cut<'_> {
 }
 
 impl Entries for InvestigationReply {
+    fn seen_seq(&self) -> Option<u64> {
+        self.seen_seq
+    }
     fn text(&self, budget: Budget) -> String {
         investigation_text(self, budget)
     }
@@ -683,6 +714,7 @@ impl Entries for InvestigationReply {
         if let Some(view) = self.entries.as_mut() {
             return Some(Cut::Block {
                 view,
+                cursor: &mut self.seen_seq,
                 board: true,
                 tool: Continue::Investigation,
             });
@@ -690,6 +722,7 @@ impl Entries for InvestigationReply {
         if let Some(view) = self.activity.as_mut() {
             return Some(Cut::Block {
                 view,
+                cursor: &mut self.seen_seq,
                 board: false,
                 tool: Continue::Investigation,
             });
@@ -714,12 +747,16 @@ impl Entries for InvestigationReply {
 }
 
 impl Entries for ReadReply {
+    fn seen_seq(&self) -> Option<u64> {
+        self.seen_seq
+    }
     fn text(&self, budget: Budget) -> String {
         super::read_text(self, budget)
     }
     fn cut(&mut self) -> Option<Cut<'_>> {
         self.entries.as_mut().map(|view| Cut::Block {
             view,
+            cursor: &mut self.seen_seq,
             board: true,
             tool: Continue::Read,
         })
@@ -733,6 +770,7 @@ impl Entries for ReadReply {
 }
 
 pub(crate) fn fit_entries<R: Entries>(reply: R, budget: Budget, tool: &str) -> CallToolResult {
+    let prior = reply.seen_seq();
     let first = first_entry(&reply);
     let hard = (budget != Budget::HARD)
         .then(|| reply.clone())
@@ -743,7 +781,7 @@ pub(crate) fn fit_entries<R: Entries>(reply: R, budget: Budget, tool: &str) -> C
             Some((id, entry, tool)) => {
                 let fits_hard =
                     hard.is_some_and(|reply| fit_reply(reply, Budget::HARD, None).is_some());
-                entry_does_not_fit(&id, &entry, tool, budget, fits_hard)
+                entry_does_not_fit(&id, &entry, tool, budget, fits_hard, prior)
             }
             None => does_not_fit(tool, budget),
         }),
@@ -756,6 +794,7 @@ fn first_entry<R: Entries>(reply: &R) -> Option<(String, EntryView, Continue)> {
             view,
             board: true,
             tool,
+            ..
         }) => Some((
             view.investigation_id.clone(),
             view.entries.first()?.clone(),
@@ -771,8 +810,12 @@ fn entry_does_not_fit(
     tool: Continue,
     budget: Budget,
     fits_hard: bool,
+    prior: Option<u64>,
 ) -> String {
-    let past = tool.call(id, entry.updated_seq, "");
+    let mut past = tool.call(id, entry.updated_seq, "");
+    if let Some(seq) = prior {
+        past.arguments.insert("seen_seq".into(), json!(seq));
+    }
     let larger = if fits_hard {
         format!("; a larger max_bytes, at most {HARD_MAX_BYTES}, prints it abbreviated")
     } else {
@@ -917,12 +960,38 @@ fn fitted<R: Entries>(candidate: &R, budget: Budget) -> Option<(String, Json)> {
 fn keeping<R: Entries>(reply: &R, kept: usize, total: usize) -> R {
     let mut candidate = reply.clone();
     match candidate.cut() {
-        Some(Cut::Block { view, tool, .. }) => keep_entries(view, kept, total, tool),
+        Some(Cut::Block {
+            view,
+            tool,
+            board,
+            cursor,
+        }) => {
+            keep_entries(view, kept, total, tool);
+            *cursor = Some(progress(view, *cursor, board));
+        }
         Some(Cut::List { rows, dropped }) => {
             rows.truncate(kept);
             *dropped = as_u64(total.saturating_sub(kept));
         }
         None => {}
+    }
+    // A written entry or header may have been shortened before the
+    // activity cut. Only this candidate knows where its recovery reads
+    // should leave the caller.
+    if let Some(seq) = candidate.seen_seq() {
+        if let Some(marker) = candidate
+            .written_mut()
+            .and_then(|entry| entry.abbreviated.as_mut())
+        {
+            let _ = write!(marker, " seen_seq={seq}");
+        }
+        if let Some(header) = candidate.header_mut() {
+            for cut in &mut header.abbreviated {
+                if cut.marker.contains("investigation action=read ") {
+                    let _ = write!(cut.marker, " seen_seq={seq}");
+                }
+            }
+        }
     }
     candidate
 }
@@ -966,6 +1035,7 @@ fn first_abbreviated<R: Entries>(
 ) -> Option<(String, Json)> {
     let mut candidate = keeping(reply, 1, total);
     let fits_hard = fitted(&candidate, Budget::HARD).is_some();
+    let seq = candidate.seen_seq()?;
     {
         let Some(Cut::Block {
             view, board: true, ..
@@ -977,7 +1047,7 @@ fn first_abbreviated<R: Entries>(
         let entry = view.entries.first_mut()?;
         let read_with = if fits_hard {
             format!(
-                "investigation action=read id={id} since={} max_bytes={HARD_MAX_BYTES}",
+                "investigation action=read id={id} since={} max_bytes={HARD_MAX_BYTES} seen_seq={seq}",
                 entry.updated_seq.saturating_sub(1)
             )
         } else {
@@ -987,8 +1057,8 @@ fn first_abbreviated<R: Entries>(
         };
         abbreviate(entry, &read_with);
     }
-    if let Some(Cut::Block { view, tool, .. }) = candidate.cut() {
-        keep_entries(view, 1, total, tool);
+    if let Some(Cut::Block { view, .. }) = candidate.cut() {
+        view.entries_abbreviated = 1;
     }
     fitted(&candidate, budget)
 }

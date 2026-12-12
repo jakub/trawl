@@ -10,9 +10,11 @@ use rmcp::model::CallToolResult;
 use serde_json::json;
 use trawl_api::CapabilitiesResponse;
 use trawl_api::value::{ColumnType, field_display_rank};
-use trawl_client::{CaptureRequest, CapturedResult, ClientError, ColumnFacts, ResultColumn};
+use trawl_client::{
+    Attach, CaptureRequest, CapturedResult, ClientError, ColumnFacts, ResultColumn,
+};
 
-use super::attach::{self, Attachment, Caller, Held};
+use super::attach::{self, Caller};
 use super::orient::object;
 use super::schema::{DEFAULT_ROWS, MAX_ROWS, SEARCH, SearchInput};
 use super::{continuations, failure_summary, first_page, listed_values, page_rows, result_view};
@@ -22,7 +24,6 @@ use crate::render::link::search_link;
 use crate::render::rows::json_string;
 use crate::render::{self, Budget, MAX_FACETS, refusal};
 use crate::reply::{AttachedView, Facet, Link, NextAction, SearchMode, SearchReply};
-use crate::session::Seen;
 
 const CALLER: Caller = Caller {
     tool: SEARCH,
@@ -32,16 +33,17 @@ const CALLER: Caller = Caller {
 };
 
 /// Run `search` against `backend`, with `now` the instant the nearest
-/// bounds hint clips its far end at, and `seen` the session's bookkeeping
-/// an attached search reads and advances.
+/// bounds hint clips its far end at.
 pub async fn run<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: SearchInput,
     now: DateTime<Utc>,
 ) -> CallToolResult {
     let budget = Budget::new(input.max_bytes);
     let rows = u64::from(input.rows.unwrap_or(DEFAULT_ROWS).clamp(1, MAX_ROWS));
+    if input.seen_seq.is_some() && input.investigation.is_none() {
+        return refusal::error_result("search takes seen_seq only with investigation.".to_owned());
+    }
     match input.mode {
         SearchMode::Validate => validate(backend, &input, budget, rows).await,
         SearchMode::Execute => {
@@ -49,11 +51,12 @@ pub async fn run<B: Backend>(
                 CALLER,
                 input.investigation.as_ref(),
                 input.purpose.as_ref(),
+                input.seen_seq,
             ) {
                 Ok(attach) => attach,
                 Err(refusal) => return refusal,
             };
-            execute(backend, seen, &input, attach, budget, rows, now).await
+            execute(backend, &input, attach, budget, rows, now).await
         }
     }
 }
@@ -107,10 +110,12 @@ async fn validate<B: Backend>(
     }
     let reply = SearchReply {
         outcome,
+        seen_seq: input.seen_seq,
         mode: SearchMode::Validate,
         validation: Some(view),
         result: None,
         investigation: input.investigation.as_ref().map(|id| AttachedView {
+            prior: input.seen_seq,
             id: id.clone(),
             result_id: None,
             activity: None,
@@ -125,46 +130,56 @@ async fn validate<B: Backend>(
 
 async fn execute<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: &SearchInput,
-    attach: Option<Attachment>,
+    attachment: Option<Attach>,
     budget: Budget,
     rows: u64,
     now: DateTime<Utc>,
 ) -> CallToolResult {
     let capabilities = backend.capabilities().await;
     let rows = page_rows(rows, capabilities.as_ref().ok());
-    let mut held = attach::hold(seen, attach).await;
     let request = CaptureRequest {
         query: input.query.clone(),
         window: None,
-        investigation: held.as_ref().map(Held::attach),
+        investigation: attachment.clone(),
     };
     let answer = match backend.capture(&request).await {
         Ok(answer) => answer,
         Err(error) => {
-            return match &held {
-                Some(held) => attach::refused(CALLER, held.id(), &error, Some(&input.query)),
+            return match &attachment {
+                Some(a) => attach::refused(CALLER, a, &error, Some(&input.query)),
                 None => refusal::refusal(SEARCH, &error, Some(&input.query)),
             };
         }
     };
     let captured = answer.result;
-    let seen_seq = held.as_ref().and_then(Held::seen_seq);
-    if let Some(unsound) = attach::unsound(CALLER, &captured, held.as_ref().map(Held::id), seen_seq)
-    {
+    let seen_seq = attachment.as_ref().and_then(|a| a.seen_seq);
+    if let Some(unsound) = attach::unsound(
+        CALLER,
+        &captured,
+        attachment.as_ref().map(|a| &a.id),
+        seen_seq,
+    ) {
         return unsound;
     }
     // From here on the search is a step of the attached investigation,
     // whatever this reply says, and every error opens by saying so.
-    let acknowledgement = held.as_ref().map_or_else(String::new, |held| {
-        attach::acknowledgement(CALLER, held.id(), &captured.id)
+    let acknowledgement = attachment.as_ref().map_or_else(String::new, |a| {
+        attach::acknowledgement(CALLER, &a.id, &captured.id)
     });
-    let (page, offset, encoded) =
-        match first_page(backend, SEARCH, &captured.id, rows, &acknowledgement).await {
-            Ok(first) => first,
-            Err(failed) => return failed,
-        };
+    let (page, offset, encoded) = match first_page(
+        backend,
+        SEARCH,
+        &captured.id,
+        rows,
+        &acknowledgement,
+        seen_seq,
+    )
+    .await
+    {
+        Ok(first) => first,
+        Err(failed) => return failed,
+    };
 
     let (mut found, nearest, unobserved) =
         hints::search_hints(backend, &captured, &input.query, now).await;
@@ -179,13 +194,16 @@ async fn execute<B: Backend>(
     let next_actions = continuations(&view);
     let reply = SearchReply {
         outcome: outcome(&captured),
+        seen_seq: attachment
+            .as_ref()
+            .map(|a| a.seen_seq.or(answer.step_seq).unwrap_or(0)),
         mode: SearchMode::Execute,
         validation: None,
         result: Some(view),
-        investigation: held.as_ref().map(|held| {
+        investigation: attachment.as_ref().map(|a| {
             attach::view(
                 CALLER,
-                held.id(),
+                &a.id,
                 &captured,
                 seen_seq,
                 answer.step_seq,
@@ -197,9 +215,6 @@ async fn execute<B: Backend>(
         advice_hint_count,
     };
     let result = render::search(reply, budget, rows);
-    if let Some(held) = held.as_mut() {
-        held.record(&result, &["investigation", "activity"], answer.step_seq);
-    }
     attach::acknowledged(&acknowledgement, result)
 }
 

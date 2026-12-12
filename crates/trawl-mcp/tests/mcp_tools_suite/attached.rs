@@ -21,9 +21,8 @@ use trawl_client::{
     FieldSightings, FocusRow, RateUnit, ResultPage, RowRange, ScopeUsed, SightingGroup,
     SightingsDenominators, SightingsFacts,
 };
-use trawl_mcp::session::Seen;
-use trawl_mcp::tools::schema::{SEARCH, SearchInput, tools};
-use trawl_mcp::tools::{investigation, orient, search};
+use trawl_mcp::tools::schema::{SEARCH, tools};
+use trawl_mcp::tools::{investigation, orient};
 
 use support::*;
 
@@ -89,9 +88,8 @@ fn unprintable_backend() -> Fake {
     }
 }
 
-async fn run(backend: &Fake, seen: &Seen, arguments: Json) -> CallToolResult {
-    let input: SearchInput = serde_json::from_value(arguments).expect("a search input");
-    search::run(backend, seen, input, now()).await
+async fn run(backend: &Fake, prior: Option<u64>, arguments: Json) -> CallToolResult {
+    call(SEARCH, backend, prior, arguments).await
 }
 
 fn execute(extra: Json) -> Json {
@@ -126,11 +124,9 @@ async fn an_attached_execute_sends_seen_seq_prints_the_activity_and_advances_see
         }),
         3,
     );
-    let seen = Seen::default();
-    seen.lock().await.touch(&id(), 1);
     let result = run(
         &backend,
-        &seen,
+        Some(1),
         execute(json!({"purpose": "find the first 502"})),
     )
     .await;
@@ -156,15 +152,14 @@ async fn an_attached_execute_sends_seen_seq_prints_the_activity_and_advances_see
         mirror["investigation"]["activity"]["printed_through"],
         json!(2)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(2));
+    assert_eq!(cursor(&result), Some(2));
     assert_valid_mirror(&result);
 }
 
 #[tokio::test]
 async fn the_first_attached_execute_sends_no_seen_seq_and_says_where_following_starts() {
     let backend = attached_backend(None, 7);
-    let seen = Seen::default();
-    let result = run(&backend, &seen, execute(json!({}))).await;
+    let result = run(&backend, None, execute(json!({}))).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         captures(&backend),
@@ -174,17 +169,18 @@ async fn the_first_attached_execute_sends_no_seen_seq_and_says_where_following_s
     );
     assert!(
         text_of(&result).contains(&format!(
-            "activity: this session follows this investigation from this step on; what \
+            "activity: following from this step on; what \
              other keys wrote before it is on the board, which investigation action=read \
-             id={INVESTIGATION_ID} since=0 prints"
+             id={INVESTIGATION_ID} since=0 seen_seq=7 prints"
         )),
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(7));
+    assert_eq!(cursor(&result), Some(7));
+    assert!(!text_of(&result).contains("session"));
     assert_valid_mirror(&result);
 
-    let result = run(&backend, &seen, execute(json!({}))).await;
+    let result = run(&backend, cursor(&result), execute(json!({}))).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         captures(&backend).last().unwrap(),
@@ -196,18 +192,17 @@ async fn the_first_attached_execute_sends_no_seen_seq_and_says_where_following_s
 async fn the_first_attached_execute_follows_its_step_only_after_its_reply_fits() {
     let mut failed_page = attached_backend(None, 7);
     failed_page.result_page = refuse(503, ErrorCode::ServiceUnavailable, "starting");
-    let seen = Seen::default();
-    let result = run(&failed_page, &seen, execute(json!({}))).await;
+    let result = run(&failed_page, None, execute(json!({}))).await;
     assert_eq!(result.is_error, Some(true), "{}", text_of(&result));
-    assert_eq!(seen.lock().await.get(&id()), None, "a failed page");
+    assert_eq!(cursor(&result), None, "a failed page");
 
     let unfitted = unprintable_backend();
-    let result = run(&unfitted, &seen, execute(json!({"max_bytes": 4096}))).await;
+    let result = run(&unfitted, None, execute(json!({"max_bytes": 4096}))).await;
     assert_eq!(result.is_error, Some(true), "{}", text_of(&result));
-    assert_eq!(seen.lock().await.get(&id()), None, "an unfitted reply");
+    assert_eq!(cursor(&result), None, "an unfitted reply");
 
     let fitted = attached_backend(None, 7);
-    let result = run(&fitted, &seen, execute(json!({}))).await;
+    let result = run(&fitted, None, execute(json!({}))).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         captures(&fitted),
@@ -216,7 +211,7 @@ async fn the_first_attached_execute_follows_its_step_only_after_its_reply_fits()
         )],
         "the failed calls left nothing to send"
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(7), "a fitted reply");
+    assert_eq!(cursor(&result), Some(7), "a fitted reply");
 }
 
 #[tokio::test]
@@ -227,12 +222,7 @@ async fn an_attached_search_that_succeeded_but_cannot_print_keeps_its_acknowledg
         ("failed page", failed_page),
         ("unfitted", unprintable_backend()),
     ] {
-        let result = run(
-            &backend,
-            &Seen::default(),
-            execute(json!({"max_bytes": 4096})),
-        )
-        .await;
+        let result = run(&backend, None, execute(json!({"max_bytes": 4096}))).await;
         assert_eq!(result.is_error, Some(true), "{label}: {}", text_of(&result));
         assert!(
             text_of(&result).starts_with(&format!(
@@ -301,7 +291,7 @@ async fn a_page_refusal_after_a_capture_keeps_its_acknowledgement_and_its_traile
                 } else {
                     json!({"mode": "execute", "query": "service=api"})
                 };
-                let result = run(&backend, &Seen::default(), arguments).await;
+                let result = run(&backend, None, arguments).await;
                 assert_eq!(result.is_error, Some(true), "{label}");
                 let text = text_of(&result);
                 assert!(text.len() <= MAX_ERROR_BYTES, "{label}: {}", text.len());
@@ -387,7 +377,7 @@ async fn the_longest_lead_and_tail_leave_the_head_nearly_all_of_the_cap() {
                 retry_after_secs: wait,
             })
         }));
-        let result = run(&backend, &Seen::default(), execute(json!({}))).await;
+        let result = run(&backend, None, execute(json!({}))).await;
         assert_eq!(result.is_error, Some(true), "{retry}");
         let text = text_of(&result);
         let tail = format!("{captured_line}\n{retry}{request}");
@@ -441,9 +431,7 @@ async fn an_attached_capture_answer_for_an_unreadable_or_foreign_result_certifie
             "its capture answer names no investigation the result is kept for",
         ),
     ] {
-        let seen = Seen::default();
-        seen.lock().await.touch(&id(), 4);
-        let result = run(&backend, &seen, execute(json!({}))).await;
+        let result = run(&backend, Some(4), execute(json!({}))).await;
         assert_eq!(result.is_error, Some(true), "{label}: {}", text_of(&result));
         let text = text_of(&result);
         assert_eq!(
@@ -451,8 +439,8 @@ async fn an_attached_capture_answer_for_an_unreadable_or_foreign_result_certifie
             format!(
                 "search with investigation cannot tell what trawld kept: {reason}. \
                  Investigation \"{INVESTIGATION_ID}\" may hold this search as a step; \
-                 investigation action=read id={INVESTIGATION_ID} since=4 prints the entries \
-                 changed after #4, and a step for this search names the result it keeps."
+                 investigation action=read id={INVESTIGATION_ID} since=4 seen_seq=4 prints the entries \
+                 changed after #4, and a step for this search names the result it keeps.\nseen_seq=4"
             ),
             "{label}"
         );
@@ -464,12 +452,11 @@ async fn an_attached_capture_answer_for_an_unreadable_or_foreign_result_certifie
             "{label}: {:?}",
             backend.calls()
         );
-        assert_eq!(seen.lock().await.get(&id()), Some(4), "{label}");
+        assert_eq!(cursor(&result), Some(4), "{label}");
     }
 
     let backend = answering(MALFORMED_RESULT_ID, Some(INVESTIGATION_ID));
-    let seen = Seen::default();
-    let result = run(&backend, &seen, execute(json!({}))).await;
+    let result = run(&backend, None, execute(json!({}))).await;
     assert!(
         text_of(&result).contains(&format!(
             "investigation action=read id={INVESTIGATION_ID} since=0 prints"
@@ -477,14 +464,14 @@ async fn an_attached_capture_answer_for_an_unreadable_or_foreign_result_certifie
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), None);
+    assert_eq!(cursor(&result), None);
 }
 
 #[tokio::test]
 async fn a_capture_answer_with_a_malformed_result_id_reads_no_page() {
     let backend = answering(MALFORMED_RESULT_ID, None);
     let input = json!({"mode": "execute", "query": "service=api"});
-    let result = run(&backend, &Seen::default(), input).await;
+    let result = run(&backend, None, input).await;
     assert_eq!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         text_of(&result),
@@ -515,9 +502,7 @@ async fn a_cut_attached_activity_continues_from_the_last_entry_it_printed() {
         }),
         32,
     );
-    let seen = Seen::default();
-    seen.lock().await.touch(&id(), 1);
-    let result = run(&backend, &seen, execute(json!({"max_bytes": 4096}))).await;
+    let result = run(&backend, Some(1), execute(json!({"max_bytes": 4096}))).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert!(used_bytes(&result) <= 4096, "{}", used_bytes(&result));
     let mirror = result.structured_content.as_ref().unwrap();
@@ -528,12 +513,12 @@ async fn a_cut_attached_activity_continues_from_the_last_entry_it_printed() {
     assert_eq!(through, 1 + printed as u64);
     assert!(
         text_of(&result).contains(&format!(
-            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"since\":{through}}}"
+            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":{through},\"since\":{through}}}"
         )),
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(through));
+    assert_eq!(cursor(&result), Some(through));
     assert_valid_mirror(&result);
 }
 
@@ -569,9 +554,7 @@ async fn rows_give_way_before_activity_entries_do() {
         result_page: ok(page),
         ..Fake::default()
     };
-    let seen = Seen::default();
-    seen.lock().await.touch(&id(), 1);
-    let result = run(&backend, &seen, execute(json!({"max_bytes": 8192}))).await;
+    let result = run(&backend, Some(1), execute(json!({"max_bytes": 8192}))).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert!(used_bytes(&result) <= 8192, "{}", used_bytes(&result));
     let mirror = result.structured_content.as_ref().unwrap();
@@ -592,7 +575,7 @@ async fn rows_give_way_before_activity_entries_do() {
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(5));
+    assert_eq!(cursor(&result), Some(5));
 }
 
 #[tokio::test]
@@ -601,10 +584,9 @@ async fn validate_ignores_the_investigation_and_says_so() {
         validate: ok(serde_json::from_value(json!({"valid": true, "errors": []})).unwrap()),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let result = run(
         &backend,
-        &seen,
+        None,
         json!({"mode": "validate", "query": "service=api", "investigation": INVESTIGATION_ID,
                "purpose": "p"}),
     )
@@ -619,7 +601,7 @@ async fn validate_ignores_the_investigation_and_says_so() {
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), None);
+    assert_eq!(cursor(&result), None);
     assert_valid_mirror(&result);
 }
 
@@ -642,7 +624,7 @@ async fn validate_says_it_ignored_a_purpose_given_without_an_investigation() {
             .as_object_mut()
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
-        let result = run(&backend, &Seen::default(), arguments.clone()).await;
+        let result = run(&backend, None, arguments.clone()).await;
         assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
         let text = text_of(&result);
         let notice = format!(
@@ -681,11 +663,9 @@ async fn an_attached_execute_names_its_investigation_and_kept_result_at_every_bu
                 }),
                 5,
             );
-            let seen = Seen::default();
-            seen.lock().await.touch(&id(), 1);
             let result = run(
                 &backend,
-                &seen,
+                Some(1),
                 execute(
                     json!({"purpose": fill.to_string().repeat(PURPOSE_MAX_BYTES),
                                "max_bytes": max_bytes}),
@@ -725,7 +705,7 @@ async fn a_malformed_attachment_is_refused_before_any_request() {
             "search mode=execute takes purpose only with investigation",
         ),
     ] {
-        let result = run(&backend, &Seen::default(), arguments).await;
+        let result = run(&backend, None, arguments).await;
         assert_eq!(result.is_error, Some(true));
         assert!(
             text_of(&result).starts_with(expected),
@@ -743,14 +723,20 @@ async fn a_capped_attached_refusal_keeps_the_reopen_call() {
         capture: refuse(409, ErrorCode::InvestigationClosed, &"x".repeat(20_000)),
         ..Fake::default()
     };
-    let result = run(&backend, &Seen::default(), execute(json!({}))).await;
-    assert_eq!(result.is_error, Some(true));
-    let text = text_of(&result);
-    assert_eq!(text.matches("error text cut").count(), 1);
-    assert!(text.contains(&format!(
-        "investigation action=status id={INVESTIGATION_ID} status=open"
-    )));
-    assert!(text.ends_with("request id: req-0001"));
+    for prior in [None, Some(u64::MAX)] {
+        let result = run(&backend, prior, execute(json!({}))).await;
+        assert_eq!(result.is_error, Some(true));
+        assert_eq!(cursor(&result), prior);
+        let text = text_of(&result);
+        assert_eq!(text.matches("error text cut").count(), 1);
+        assert!(text.contains(&format!(
+            "investigation action=status id={INVESTIGATION_ID} status=open"
+        )));
+        if let Some(seq) = prior {
+            assert!(text.contains(&format!("status=open seen_seq={seq}")));
+        }
+        assert!(text.contains("request id: req-0001"));
+    }
 }
 
 #[tokio::test]
@@ -797,21 +783,19 @@ async fn a_refused_attached_capture_names_the_way_back_and_moves_nothing() {
             capture: refuse(status, code, message),
             ..Fake::default()
         };
-        let seen = Seen::default();
-        seen.lock().await.touch(&id(), 4);
-        let result = run(&backend, &seen, execute(json!({}))).await;
+        let result = run(&backend, Some(4), execute(json!({}))).await;
         assert_eq!(result.is_error, Some(true));
         let text = text_of(&result);
         for part in expected {
             assert!(text.contains(&part), "{part:?} not in {text}");
         }
         assert_eq!(backend.calls().len(), 2, "nothing retries");
-        assert_eq!(seen.lock().await.get(&id()), Some(4));
+        assert_eq!(cursor(&result), Some(4));
     }
 }
 
 #[tokio::test]
-async fn an_unattached_search_takes_no_session_lock() {
+async fn an_unattached_search_does_not_block_the_board() {
     let (captured, page) = two_rows();
     let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(0));
     let backend = Fake {
@@ -832,10 +816,9 @@ async fn an_unattached_search_takes_no_session_lock() {
         capture_gate: Some(std::sync::Arc::clone(&gate)),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let searching = run(
         &backend,
-        &seen,
+        None,
         json!({"mode": "execute", "query": "service=api"}),
     );
     let reading = async {
@@ -850,7 +833,6 @@ async fn an_unattached_search_takes_no_session_lock() {
             std::time::Duration::from_secs(3),
             investigation::run(
                 &backend,
-                &seen,
                 serde_json::from_value(json!({"action": "read", "id": INVESTIGATION_ID})).unwrap(),
             ),
         )
@@ -1039,11 +1021,19 @@ fn attached_to(extra: Json) -> Json {
     arguments
 }
 
-async fn call(tool: &str, backend: &Fake, seen: &Seen, arguments: Json) -> CallToolResult {
+async fn call(
+    tool: &str,
+    backend: &Fake,
+    prior: Option<u64>,
+    mut arguments: Json,
+) -> CallToolResult {
+    if let Some(seq) = prior {
+        arguments["seen_seq"] = json!(seq);
+    }
     let Json::Object(arguments) = arguments else {
         panic!("arguments are an object");
     };
-    trawl_mcp::tools::dispatch(tool, Some(arguments), backend, DisplayZone::Utc, seen)
+    trawl_mcp::tools::dispatch(tool, Some(arguments), backend, DisplayZone::Utc)
         .await
         .expect("a known tool")
 }
@@ -1226,12 +1216,10 @@ async fn an_attached_context_sends_seen_seq_prints_the_activity_and_advances_see
         }),
         3,
     );
-    let seen = Seen::default();
-    seen.lock().await.touch(&id(), 1);
     let result = call(
         "context",
         &backend,
-        &seen,
+        Some(1),
         correlation_arguments(
             "context",
             &attached_to(json!({"purpose": "what web-1 did around it"})),
@@ -1266,29 +1254,28 @@ async fn an_attached_context_sends_seen_seq_prints_the_activity_and_advances_see
         mirror["investigation"]["activity"]["printed_through"],
         json!(2)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(2));
+    assert_eq!(cursor(&result), Some(2));
     assert_valid_output("context", &result);
 }
 
 #[tokio::test]
 async fn the_first_attached_compare_follows_its_step_only_after_its_reply_fits() {
-    let seen = Seen::default();
     let arguments = correlation_arguments("compare", &attached_to(json!({"max_bytes": 4096})));
 
     let mut failed_page = attached_correlation("compare", None, 7);
     failed_page.result_page = refuse(503, ErrorCode::ServiceUnavailable, "starting");
-    let result = call("compare", &failed_page, &seen, arguments.clone()).await;
+    let result = call("compare", &failed_page, None, arguments.clone()).await;
     assert_eq!(result.is_error, Some(true), "{}", text_of(&result));
-    assert_eq!(seen.lock().await.get(&id()), None, "a failed page");
+    assert_eq!(cursor(&result), None, "a failed page");
 
     let (result, page) = correlated("compare", &format!("service=auth{}", " ".repeat(4096)));
     let unfitted = correlation_backend("compare", result, page, None, Some(7));
-    let result = call("compare", &unfitted, &seen, arguments.clone()).await;
+    let result = call("compare", &unfitted, None, arguments.clone()).await;
     assert_eq!(result.is_error, Some(true), "{}", text_of(&result));
-    assert_eq!(seen.lock().await.get(&id()), None, "an unfitted reply");
+    assert_eq!(cursor(&result), None, "an unfitted reply");
 
     let fitted = attached_correlation("compare", None, 7);
-    let result = call("compare", &fitted, &seen, arguments.clone()).await;
+    let result = call("compare", &fitted, None, arguments.clone()).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         request_of(&fitted, "compare")["investigation"],
@@ -1297,17 +1284,17 @@ async fn the_first_attached_compare_follows_its_step_only_after_its_reply_fits()
     );
     assert!(
         text_of(&result).contains(&format!(
-            "activity: this session follows this investigation from this step on; what \
+            "activity: following from this step on; what \
              other keys wrote before it is on the board, which investigation action=read \
-             id={INVESTIGATION_ID} since=0 prints"
+             id={INVESTIGATION_ID} since=0 seen_seq=7 prints"
         )),
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(7), "a fitted reply");
+    assert_eq!(cursor(&result), Some(7), "a fitted reply");
     assert_valid_output("compare", &result);
 
-    let result = call("compare", &fitted, &seen, arguments).await;
+    let result = call("compare", &fitted, cursor(&result), arguments).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         request_of(&fitted, "compare")["investigation"],
@@ -1344,12 +1331,10 @@ async fn an_attached_correlation_answer_for_an_unreadable_or_foreign_result_cert
             result_id.clone_into(&mut result.id);
             result.investigation_id = kept_for.map(|id| InvestigationId::parse(id).unwrap());
             let backend = correlation_backend(tool, result, page, None, Some(7));
-            let seen = Seen::default();
-            seen.lock().await.touch(&id(), 4);
             let answer = call(
                 tool,
                 &backend,
-                &seen,
+                Some(4),
                 correlation_arguments(tool, &attached_to(json!({}))),
             )
             .await;
@@ -1360,9 +1345,9 @@ async fn an_attached_correlation_answer_for_an_unreadable_or_foreign_result_cert
                 format!(
                     "{tool} with investigation cannot tell what trawld kept: its {tool} answer \
                      {reason}. Investigation \"{INVESTIGATION_ID}\" may hold this {noun} as a \
-                     step; investigation action=read id={INVESTIGATION_ID} since=4 prints the \
+                     step; investigation action=read id={INVESTIGATION_ID} since=4 seen_seq=4 prints the \
                      entries changed after #4, and a step for this {noun} names the result it \
-                     keeps."
+                     keeps.\nseen_seq=4"
                 ),
                 "{label}"
             );
@@ -1374,7 +1359,7 @@ async fn an_attached_correlation_answer_for_an_unreadable_or_foreign_result_cert
                 "{label}: {:?}",
                 backend.calls()
             );
-            assert_eq!(seen.lock().await.get(&id()), Some(4), "{label}");
+            assert_eq!(cursor(&answer), Some(4), "{label}");
         }
 
         let (mut result, page) = correlated(tool, "\"10.0.4.17\"");
@@ -1384,7 +1369,7 @@ async fn an_attached_correlation_answer_for_an_unreadable_or_foreign_result_cert
         let answer = call(
             tool,
             &backend,
-            &Seen::default(),
+            None,
             correlation_arguments(tool, &json!({})),
         )
         .await;
@@ -1442,12 +1427,10 @@ async fn a_refused_attached_sightings_names_the_way_back_and_moves_nothing() {
             sightings: refuse(status, code, message),
             ..Fake::default()
         };
-        let seen = Seen::default();
-        seen.lock().await.touch(&id(), 4);
         let result = call(
             "sightings",
             &backend,
-            &seen,
+            Some(4),
             correlation_arguments("sightings", &attached_to(json!({}))),
         )
         .await;
@@ -1461,7 +1444,7 @@ async fn a_refused_attached_sightings_names_the_way_back_and_moves_nothing() {
             ["capabilities", "sightings"],
             "nothing retries"
         );
-        assert_eq!(seen.lock().await.get(&id()), Some(4));
+        assert_eq!(cursor(&result), Some(4));
     }
 }
 
@@ -1490,13 +1473,7 @@ async fn a_correlation_tool_refuses_a_malformed_attachment_or_a_lone_purpose_bef
                 format!("{tool} takes purpose only with investigation"),
             ),
         ] {
-            let result = call(
-                tool,
-                &backend,
-                &Seen::default(),
-                correlation_arguments(tool, &extra),
-            )
-            .await;
+            let result = call(tool, &backend, None, correlation_arguments(tool, &extra)).await;
             assert_eq!(result.is_error, Some(true), "{tool} {extra}");
             assert!(
                 text_of(&result).starts_with(&expected),
@@ -1532,11 +1509,10 @@ async fn an_attached_correlation_read_that_cannot_print_keeps_its_acknowledgemen
         ("no facts", no_facts, "sent no correlation facts"),
         ("unfitted", unfitted, "does not fit max_bytes=4096"),
     ] {
-        let seen = Seen::default();
         let result = call(
             "context",
             &backend,
-            &seen,
+            None,
             correlation_arguments("context", &attached_to(json!({"max_bytes": 4096}))),
         )
         .await;
@@ -1547,7 +1523,7 @@ async fn an_attached_correlation_read_that_cannot_print_keeps_its_acknowledgemen
             "{label}: {text}"
         );
         assert!(text.contains(says), "{label}: {text}");
-        assert_eq!(seen.lock().await.get(&id()), None, "{label}");
+        assert_eq!(cursor(&result), None, "{label}");
     }
 }
 
@@ -1569,12 +1545,10 @@ async fn an_attached_sightings_cuts_activity_entries_before_its_lists() {
         "field counts are over the 5000 captured matches; service counts are over all 20000";
 
     let backend = sightings(50, 20);
-    let seen = Seen::default();
-    seen.lock().await.touch(&id(), 1);
     let result = call(
         "sightings",
         &backend,
-        &seen,
+        Some(1),
         correlation_arguments("sightings", &attached_to(json!({}))),
     )
     .await;
@@ -1597,21 +1571,19 @@ async fn an_attached_sightings_cuts_activity_entries_before_its_lists() {
     }
     assert!(
         text_of(&result).contains(&format!(
-            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"since\":{through}}}"
+            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":{through},\"since\":{through}}}"
         )),
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(through));
+    assert_eq!(cursor(&result), Some(through));
     assert_valid_output("sightings", &result);
 
     let backend = sightings(400, 6);
-    let seen = Seen::default();
-    seen.lock().await.touch(&id(), 1);
     let result = call(
         "sightings",
         &backend,
-        &seen,
+        Some(1),
         correlation_arguments("sightings", &attached_to(json!({"max_bytes": 4096}))),
     )
     .await;
@@ -1636,16 +1608,16 @@ async fn an_attached_sightings_cuts_activity_entries_before_its_lists() {
     );
     assert!(
         text.contains(&format!(
-            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"since\":1}}"
+            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":1,\"since\":1}}"
         )),
         "{text}"
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(1));
+    assert_eq!(cursor(&result), Some(1));
     assert_valid_output("sightings", &result);
 }
 
 #[tokio::test]
-async fn an_unattached_correlation_read_takes_no_session_lock() {
+async fn an_attached_correlation_read_does_not_block_the_board() {
     let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(0));
     let mut backend = attached_correlation("context", None, 7);
     backend.read_investigation = ok(InvestigationRead {
@@ -1655,12 +1627,11 @@ async fn an_unattached_correlation_read_takes_no_session_lock() {
         more: false,
     });
     backend.correlation_gate = Some(std::sync::Arc::clone(&gate));
-    let seen = Seen::default();
     let reading_context = call(
         "context",
         &backend,
-        &seen,
-        correlation_arguments("context", &json!({})),
+        None,
+        correlation_arguments("context", &attached_to(json!({}))),
     );
     let reading_board = async {
         while !backend.methods().contains(&"context".to_owned()) {
@@ -1670,7 +1641,6 @@ async fn an_unattached_correlation_read_takes_no_session_lock() {
             std::time::Duration::from_secs(3),
             investigation::run(
                 &backend,
-                &seen,
                 serde_json::from_value(json!({"action": "read", "id": INVESTIGATION_ID})).unwrap(),
             ),
         )
@@ -1686,27 +1656,6 @@ async fn an_unattached_correlation_read_takes_no_session_lock() {
     let read = read.expect("the board read completes while the context read is held");
     assert_ne!(read.is_error, Some(true), "{}", text_of(&read));
     assert_ne!(context.is_error, Some(true), "{}", text_of(&context));
-
-    let backend = attached_correlation("context", None, 7);
-    let seen = Seen::default();
-    let held = seen.lock().await;
-    let waiting = tokio::time::timeout(
-        std::time::Duration::from_millis(200),
-        call(
-            "context",
-            &backend,
-            &seen,
-            correlation_arguments("context", &attached_to(json!({}))),
-        ),
-    )
-    .await;
-    assert!(waiting.is_err(), "an attached read waits for the session");
-    assert!(
-        !backend.methods().contains(&"context".to_owned()),
-        "{:?}",
-        backend.calls()
-    );
-    drop(held);
 }
 
 #[tokio::test]
@@ -1715,7 +1664,7 @@ async fn an_attached_sightings_follow_up_carries_the_investigation_not_the_purpo
     let result = call(
         "sightings",
         &backend,
-        &Seen::default(),
+        None,
         correlation_arguments(
             "sightings",
             &attached_to(json!({"purpose": "who else saw it"})),
@@ -1739,6 +1688,7 @@ async fn an_attached_sightings_follow_up_carries_the_investigation_not_the_purpo
             "{search}"
         );
         assert!(!arguments.contains_key("purpose"), "{search}");
+        assert_eq!(arguments["seen_seq"], json!(7));
         let query = arguments["query"].as_str().unwrap();
         let parsed = trawl_core::parser::parse(query).expect("a follow-up parses");
         assert_eq!(
@@ -1757,4 +1707,198 @@ async fn an_attached_sightings_follow_up_carries_the_investigation_not_the_purpo
         "{text}"
     );
     assert_valid_output("sightings", &result);
+}
+
+#[tokio::test]
+async fn a_kept_sightings_page_passes_the_cursor_on_to_the_proposed_search() {
+    let first = attached_correlation("sightings", None, 7);
+    let result = call(
+        "sightings",
+        &first,
+        None,
+        correlation_arguments("sightings", &attached_to(json!({}))),
+    )
+    .await;
+    let proposed = |reply: &CallToolResult, tool: &str| {
+        reply.structured_content.as_ref().unwrap()["next_actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["tool"] == tool)
+            .unwrap()["arguments"]
+            .clone()
+    };
+    let read_args = proposed(&result, "read");
+    assert_eq!(read_args["action"], "page");
+    let (captured, _) = correlated("sightings", "\"10.0.4.17\"");
+    let later = Fake {
+        capabilities: ok(capabilities(None)),
+        result_page: ok(page(&captured, vec![vec![s("three")], vec![s("four")]], 2)),
+        whoami: ok(whoami(&[
+            "query",
+            "investigation_read",
+            "investigation_write",
+        ])),
+        ..Fake::default()
+    };
+    let page = call("read", &later, None, read_args.clone()).await;
+    assert_ne!(page.is_error, Some(true), "{}", text_of(&page));
+    let search_args = proposed(&page, "search");
+    let search = attached_backend(None, 57);
+    let ran = call("search", &search, None, search_args.clone()).await;
+    assert_ne!(ran.is_error, Some(true), "{}", text_of(&ran));
+    let capture = captures(&search);
+    assert!(
+        capture[0].ends_with(&format!(
+            "attach {{\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":7}}"
+        )),
+        "{capture:?}"
+    );
+    assert_eq!(read_args["seen_seq"], 7);
+    assert_eq!(cursor(&page), Some(7));
+    assert_eq!(search_args["seen_seq"], 7);
+    assert_eq!(cursor(&ran), Some(7));
+    assert_valid_output("read", &page);
+}
+
+#[tokio::test]
+async fn kept_cells_preserve_the_cursor_even_when_the_budget_creates_the_next_read() {
+    let (mut captured, _) = two_rows();
+    captured.investigation_id = Some(id());
+    let wire = format!("\"{}\"", "z".repeat(12_000));
+    let backend = Fake {
+        result_page: ok(page(&captured, vec![], 1)),
+        capabilities: ok(capabilities(None)),
+        result_cell: ok(trawl_client::ResultCell {
+            ty: ColumnType::String,
+            offset: 0,
+            length: wire.len() as u64,
+            total_bytes: wire.len() as u64,
+            next_offset: None,
+            text: wire,
+        }),
+        ..Fake::default()
+    };
+    for prior in [None, Some(0), Some(40)] {
+        let result = call(
+            "read",
+            &backend,
+            prior,
+            json!({
+                "action":"cell", "result_id":RESULT_ID, "row":1, "column":0
+            }),
+        )
+        .await;
+        assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
+        assert_eq!(cursor(&result), prior);
+        let mirror = result.structured_content.as_ref().unwrap();
+        let arguments = &mirror["next_actions"][0]["arguments"];
+        assert_eq!(arguments["action"], "cell");
+        assert_eq!(arguments.get("seen_seq").and_then(Json::as_u64), prior);
+        assert_valid_output("read", &result);
+    }
+}
+
+#[tokio::test]
+async fn every_abbreviated_cell_on_a_kept_page_names_the_saved_cursor() {
+    let (mut captured, _) = two_rows();
+    captured.investigation_id = Some(id());
+    let long = s(&"a".repeat(900));
+    let backend = Fake {
+        capabilities: ok(capabilities(None)),
+        result_page: ok(page(&captured, vec![vec![long.clone()], vec![long]], 0)),
+        ..Fake::default()
+    };
+    let result = call(
+        "read",
+        &backend,
+        Some(40),
+        json!({"action":"page", "result_id": RESULT_ID}),
+    )
+    .await;
+    assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
+    assert_eq!(cursor(&result), Some(40));
+    let mirror = result.structured_content.as_ref().unwrap();
+    // There is a structured next call for just one of the two cells.
+    assert_eq!(mirror["next_actions"].as_array().unwrap().len(), 1);
+    for row in [1, 0] {
+        let hint = format!("read action=cell row={row} column=0 seen_seq=40]");
+        let cell = mirror["result"]["rows"][row][0].as_str().unwrap();
+        assert!(cell.ends_with(&hint), "{cell}");
+        assert!(text_of(&result).contains(&hint));
+    }
+}
+
+#[tokio::test]
+async fn recovering_a_failed_first_page_does_not_request_the_boards_history() {
+    let mut first = attached_correlation("sightings", None, 7);
+    first.result_page = refuse(503, ErrorCode::ServiceUnavailable, "starting");
+    let failed = call(
+        "sightings",
+        &first,
+        None,
+        correlation_arguments("sightings", &attached_to(json!({}))),
+    )
+    .await;
+    assert_eq!(failed.is_error, Some(true));
+    assert_eq!(cursor(&failed), None);
+    assert!(text_of(&failed).contains("read action=page."));
+    let (_, page) = correlated("sightings", "\"10.0.4.17\"");
+    let later = Fake {
+        capabilities: ok(capabilities(None)),
+        result_page: ok(page),
+        whoami: ok(whoami(&[
+            "query",
+            "investigation_read",
+            "investigation_write",
+        ])),
+        ..Fake::default()
+    };
+    let recovered = call(
+        "read",
+        &later,
+        None,
+        json!({"action":"page", "result_id":CORRELATED_ID}),
+    )
+    .await;
+    assert_ne!(recovered.is_error, Some(true), "{}", text_of(&recovered));
+    let actions = recovered.structured_content.as_ref().unwrap()["next_actions"]
+        .as_array()
+        .unwrap();
+    let search = actions.iter().find(|a| a["tool"] == "search").unwrap();
+    let backend = attached_backend(None, 57);
+    let ran = call("search", &backend, None, search["arguments"].clone()).await;
+    assert_ne!(ran.is_error, Some(true), "{}", text_of(&ran));
+    let capture = captures(&backend);
+    assert!(
+        capture[0].ends_with(&format!("attach {{\"id\":\"{INVESTIGATION_ID}\"}}")),
+        "{capture:?}"
+    );
+    assert_eq!(cursor(&recovered), None);
+    assert_eq!(cursor(&ran), Some(57));
+}
+
+#[tokio::test]
+async fn fields_does_not_restart_paging_without_the_kept_results_cursor() {
+    let (captured, _) = correlated("sightings", "\"10.0.4.17\"");
+    let backend = Fake {
+        result_page: ok(page(&captured, vec![], 0)),
+        ..Fake::default()
+    };
+    let fields = call(
+        "fields",
+        &backend,
+        None,
+        json!({
+            "source":"result", "result_id":CORRELATED_ID
+        }),
+    )
+    .await;
+    assert_ne!(fields.is_error, Some(true), "{}", text_of(&fields));
+    let reply = fields.structured_content.as_ref().unwrap();
+    assert_eq!(reply["next_actions"], json!([]), "{}", text_of(&fields));
+    assert!(text_of(&fields).contains("last seen_seq"));
+    assert!(!text_of(&fields).contains("next: read "));
+    assert_eq!(cursor(&fields), None);
+    assert_valid_output("fields", &fields);
 }

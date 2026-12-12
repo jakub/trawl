@@ -39,6 +39,7 @@ pub fn correlation(mut reply: CorrelationReply, budget: Budget, page_rows: u64) 
     normalize(&mut reply.result);
     reply.next_actions.truncate(MAX_NEXT_ACTIONS);
     let recovery = Recovery::of(&reply.result);
+    let seen_seq = reply.investigation.as_ref().and_then(|a| a.prior);
     let tool = match reply.correlation.kind {
         CorrelationKind::Context => crate::tools::schema::CONTEXT,
         CorrelationKind::Sightings => crate::tools::schema::SIGHTINGS,
@@ -46,7 +47,7 @@ pub fn correlation(mut reply: CorrelationReply, budget: Budget, page_rows: u64) 
     };
     match budget::fit(reply, budget, page_rows) {
         Some((text, mirror)) => success(text, mirror),
-        None => does_not_fit(tool, Some(&recovery), budget),
+        None => does_not_fit(tool, Some(&recovery), budget, seen_seq),
     }
 }
 
@@ -58,6 +59,7 @@ pub fn correlation_text(reply: &CorrelationReply, budget: Budget) -> String {
     if let Some(attached) = &reply.investigation {
         super::activity::attached_lines(attached, budget, &mut lines);
     }
+    super::activity::cursor_line(reply.seen_seq, &mut lines);
     next_action_lines(&reply.next_actions, &mut lines);
     tail_lines(
         &reply.result,
@@ -83,6 +85,16 @@ impl Fit for CorrelationReply {
     }
     fn correlation_mut(&mut self) -> Option<&mut CorrelationView> {
         Some(&mut self.correlation)
+    }
+    fn update_cursor(&mut self) {
+        if let Some(attached) = &mut self.investigation {
+            super::activity::attached_progress(
+                attached,
+                &mut self.seen_seq,
+                &mut self.next_actions,
+                Some(&mut self.result),
+            );
+        }
     }
     fn activity_mut(&mut self) -> Option<&mut crate::reply::ActivityView> {
         self.investigation.as_mut()?.activity.as_mut()

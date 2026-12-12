@@ -43,6 +43,7 @@ fn presentation() -> Presentation {
 fn reply_over(page: &QueryResult, rows_captured: u64) -> SearchReply {
     let encoded = encode_page(page, &[], 0).expect("the page encodes");
     SearchReply {
+        seen_seq: None,
         outcome: format!("{rows_captured} rows matched."),
         mode: SearchMode::Execute,
         validation: None,
@@ -466,6 +467,7 @@ fn a_cell_continuation_moves_to_the_bytes_the_budget_printed() {
     let text = format!("\"{}\"", "日".repeat(3000));
     let original_next = 100 + text.len() as u64;
     let reply = ReadReply {
+        seen_seq: None,
         outcome: "Cell 0, 0.".to_owned(),
         action: ReadAction::Cell,
         result: None,
@@ -827,6 +829,7 @@ fn rows_are_capped_at_two_hundred() {
 fn a_cell_range_prints_fewer_bytes_to_fit_and_says_where_the_rest_starts() {
     let text = format!("\"{}\"", "日".repeat(3000));
     let reply = ReadReply {
+        seen_seq: None,
         outcome: "Cell 0, 0.".to_owned(),
         action: ReadAction::Cell,
         result: None,
@@ -1027,6 +1030,7 @@ fn line_and_paragraph_separators_never_reach_an_excerpt_raw() {
             },
         );
         let reply = SearchReply {
+            seen_seq: None,
             outcome: render::validation_outcome(&view),
             mode: SearchMode::Validate,
             validation: Some(view),
@@ -1076,6 +1080,7 @@ fn excerpt_texts(sent: &str, needle: &str) -> [String; 2] {
         },
     );
     let reply = SearchReply {
+        seen_seq: None,
         outcome: render::validation_outcome(&view),
         mode: SearchMode::Validate,
         validation: Some(view),
@@ -1228,6 +1233,7 @@ fn a_failed_validation_is_a_successful_call_with_the_excerpt() {
     };
     let view = render::validation_view(sent, &response);
     let reply = SearchReply {
+        seen_seq: None,
         outcome: render::validation_outcome(&view),
         mode: SearchMode::Validate,
         validation: Some(view),
@@ -1264,6 +1270,7 @@ fn validation_render_shows_the_format_error() {
     };
     let view = render::validation_view("\"x\"", &response);
     let reply = SearchReply {
+        seen_seq: None,
         outcome: render::validation_outcome(&view),
         mode: SearchMode::Validate,
         validation: Some(view),
@@ -1351,6 +1358,7 @@ fn validate_reply() -> SearchReply {
     };
     let view = render::validation_view(&query, &response);
     SearchReply {
+        seen_seq: None,
         outcome: render::validation_outcome(&view),
         mode: SearchMode::Validate,
         validation: Some(view),

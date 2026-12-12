@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::Value as Json;
 use trawl_api::value::{ColumnType, QueryResult, Value, wire_cell_text};
 
-use crate::reply::{AbbreviatedCell, Column};
+use crate::reply::{AbbreviatedCell, Column, ResultView};
 
 /// A cell whose wire JSON text is longer than this many bytes prints
 /// abbreviated.
@@ -55,6 +55,30 @@ pub fn encode_page(
         rows,
         abbreviated,
     })
+}
+
+/// Only the first abbreviated cell gets a structured next call. Every
+/// printed marker needs the same cursor. Use the encoder's row-major
+/// metadata, never the contents of a log cell, to locate those markers.
+pub(crate) fn carry_cell_cursor(view: &mut ResultView, seq: u64) {
+    if view.abbreviated.is_empty() {
+        return;
+    }
+    let suffix = format!(" seen_seq={seq}");
+    let mut markers = view.abbreviated.iter().peekable();
+    for (index, row) in view.rows.iter_mut().enumerate() {
+        let position = view.offset + as_u64(index);
+        for (cell, col) in row.iter_mut().zip(&view.columns) {
+            if markers
+                .next_if(|cut| cut.row == position && cut.column == col.position)
+                .is_some()
+                && let Json::String(text) = cell
+                && text.ends_with(']')
+            {
+                text.insert_str(text.len() - 1, &suffix);
+            }
+        }
+    }
 }
 
 pub fn encode_cell(
