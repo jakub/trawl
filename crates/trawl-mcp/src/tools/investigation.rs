@@ -296,7 +296,21 @@ pub(crate) fn refused(
     error: &ClientError,
 ) -> CallToolResult {
     let caller = format!("investigation action={}", action_word(action));
-    let advice = advice(&caller, needs(action), action, id, error);
+    let mut advice = advice(&caller, needs(action), action, id, error);
+    if let (InvestigationAction::Create, Some(id)) = (action, id)
+        && !matches!(
+            error,
+            ClientError::Server {
+                status: 400 | 403,
+                ..
+            }
+        )
+    {
+        // Reserve recovery alongside the retry and request metadata before
+        // fitting the server's message, which may fill the entire error cap.
+        advice.push(recovery(id));
+        return refusal::refusal_after("", INVESTIGATION, error, &advice);
+    }
     refusal::refusal_with(INVESTIGATION, error, None, &advice)
 }
 
@@ -384,19 +398,7 @@ async fn create<B: Backend>(
     let mut guard = seen.lock().await;
     let (created, investigation) = match backend.create_investigation(id.as_str(), &request).await {
         Ok(answer) => answer,
-        Err(error) => {
-            let mut result = refused(InvestigationAction::Create, Some(&id), &error);
-            if !matches!(
-                &error,
-                ClientError::Server {
-                    status: 400 | 403,
-                    ..
-                }
-            ) {
-                result = with_recovery(&result, &id);
-            }
-            return result;
-        }
+        Err(error) => return refused(InvestigationAction::Create, Some(&id), &error),
     };
     let outcome = match (created, minted) {
         (true, true) => format!(
@@ -426,7 +428,7 @@ async fn create<B: Backend>(
             guard.touch(&id, investigation.seq);
             result
         }
-        Err(unfitted) => with_recovery(&unfitted, &id),
+        Err(unfitted) => unfitted,
     }
 }
 
@@ -440,22 +442,23 @@ fn acknowledged(
     id: &InvestigationId,
 ) -> Result<CallToolResult, CallToolResult> {
     let outcome = one_line(&reply.outcome);
+    let action = reply.action;
     activity::fit_written(reply, budget, id.as_str()).ok_or_else(|| {
-        error_result(format!(
-            "{outcome}\n{}",
-            activity::does_not_fit(INVESTIGATION, budget)
-        ))
+        let mut lines = vec![outcome, activity::does_not_fit(INVESTIGATION, budget)];
+        if action == InvestigationAction::Create {
+            lines.push(recovery(id));
+        }
+        error_result(lines.join("\n"))
     })
 }
 
-fn with_recovery(result: &CallToolResult, id: &InvestigationId) -> CallToolResult {
-    let text = refusal::error_body(result);
-    error_result(format!(
-        "{text}\nThis call sent id {}: send the same create with id={} to recover the \
+fn recovery(id: &InvestigationId) -> String {
+    format!(
+        "This call sent id {}: send the same create with id={} to recover the \
          investigation if trawld created it.",
         json_string(id.as_str()),
         id.as_str()
-    ))
+    )
 }
 
 pub(crate) async fn board<'a, B: Backend>(

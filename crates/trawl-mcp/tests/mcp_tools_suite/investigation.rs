@@ -200,6 +200,35 @@ async fn a_failed_create_prints_the_id_it_sent_to_recover_it() {
 }
 
 #[tokio::test]
+async fn a_capped_create_refusal_keeps_the_minted_id_and_retry_trailer() {
+    let backend = Fake {
+        create_investigation: Some(Box::new(|| {
+            Err(ClientError::Server {
+                status: 503,
+                error: ErrorEnvelope::simple(ErrorCode::ServiceUnavailable, "x".repeat(20_000)),
+                request_id: Some("req-0001".to_owned()),
+                retry_after_secs: Some(9),
+            })
+        })),
+        ..Fake::default()
+    };
+    let result = call(
+        &backend,
+        &Seen::default(),
+        json!({"action": "create", "title": "t", "question": "q"}),
+    )
+    .await;
+    assert_eq!(result.is_error, Some(true));
+    let minted = backend.calls()[0].split(' ').nth(1).unwrap().to_owned();
+    let body = text_of(&result);
+    assert!(body.contains(&format!(
+        "This call sent id \"{minted}\": send the same create with id={minted} to recover the investigation if trawld created it."
+    )));
+    assert!(body.contains("retry after: 9 seconds\nrequest id: req-0001"));
+    assert_eq!(body.matches("error text cut").count(), 1);
+}
+
+#[tokio::test]
 async fn a_field_the_action_does_not_take_is_refused_by_name_before_any_request() {
     let backend = Fake::default();
     let seen = Seen::default();

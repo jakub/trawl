@@ -41,7 +41,7 @@ pub fn error_result(text: String) -> CallToolResult {
     result
 }
 
-/// A write acknowledgement or recovery hint may wrap an already marked
+/// A write acknowledgement may wrap an already marked
 /// error. Only the outer result supplies the notice.
 pub(crate) fn error_body(result: &CallToolResult) -> &str {
     result.content[0]
@@ -181,10 +181,10 @@ fn refusal_lines(
     (head, trailer)
 }
 
-/// A lead and tail always leave room for a head: the longest lead names
-/// two validated ids, and the longest tail a validated result id, a `u32`
-/// wait and a request id trawl-client reads only up to
-/// [`trawl_client::MAX_REQUEST_ID_BYTES`], a few hundred bytes in all.
+/// Lead and tail leave room for the message. Acknowledgements and recovery
+/// advice use fixed wording, validated ids and sequence numbers. The trailer
+/// adds at most a `u32` wait and [`trawl_client::MAX_REQUEST_ID_BYTES`] bytes
+/// of request id plus labels.
 fn cap_between(lead: &str, head: &str, tail: &str) -> String {
     let (lead, head, tail) = (
         rows::block(lead.to_owned()),
