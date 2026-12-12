@@ -328,7 +328,6 @@ async fn a_failed_validation_is_a_successful_call_with_the_caret() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "validate", "query": query})),
         now(),
     )
@@ -363,7 +362,6 @@ async fn validate_a_long_unknown_stage(word_len: usize, max_bytes: u32) -> Json 
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "validate", "query": query, "max_bytes": max_bytes})),
         now(),
     )
@@ -424,7 +422,6 @@ async fn diagnostics_that_do_not_fit_are_dropped_from_the_end() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "validate", "query": "x", "max_bytes": 4096})),
         now(),
     )
@@ -466,7 +463,6 @@ async fn a_valid_query_proposes_its_execution() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "validate", "query": "service=api"})),
         now(),
     )
@@ -500,13 +496,7 @@ fn validates() -> Fake {
 }
 
 async fn validate(backend: &Fake, arguments: Json) -> CallToolResult {
-    search::run(
-        backend,
-        &trawl_mcp::session::Seen::default(),
-        search_input(arguments),
-        now(),
-    )
-    .await
+    search::run(backend, search_input(arguments), now()).await
 }
 
 #[tokio::test]
@@ -577,7 +567,6 @@ async fn search_execute_computes_query_advice() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "execute", "query": ADVISED, "rows": 1})),
         now(),
     )
@@ -817,7 +806,6 @@ async fn execute_captures_reads_one_page_and_reports_facets_truncation_and_hints
         .insert("status".to_owned(), status_observed_in_api());
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({
             "mode": "execute",
             "query": "service=api status>=500 | dedup host",
@@ -924,7 +912,6 @@ async fn a_zero_row_execute_names_the_nearest_bounds_for_the_same_search() {
         .insert("status".to_owned(), status_observed_in_api());
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "execute", "query": "service=api status>=500 last=1h"})),
         now(),
     )
@@ -989,7 +976,6 @@ async fn a_zero_row_stats_pipeline_says_nearest_bounds_were_not_computed() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "execute", "query": "service=api | stats count() by host"})),
         now(),
     )
@@ -1021,7 +1007,6 @@ async fn a_refused_capture_is_a_tool_error_with_the_wait() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "execute", "query": "service=api"})),
         now(),
     )
@@ -1047,7 +1032,6 @@ async fn read_pages_a_capture_without_running_anything() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "page", "result_id": RESULT_ID, "offset": 50, "rows": 2})),
     )
     .await;
@@ -1120,7 +1104,6 @@ async fn a_final_page_cut_to_fit_proposes_the_rest() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "page", "result_id": RESULT_ID, "rows": 50})),
     )
     .await;
@@ -1171,7 +1154,6 @@ async fn a_page_cut_to_fit_opens_with_the_rows_it_prints() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "page", "result_id": RESULT_ID, "rows": 20})),
     )
     .await;
@@ -1292,7 +1274,6 @@ async fn a_final_cell_range_cut_to_fit_proposes_the_rest() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "cell", "result_id": RESULT_ID, "row": 1, "column": 6})),
     )
     .await;
@@ -1320,7 +1301,6 @@ async fn follow(action: &Json, backend: &Fake) -> CallToolResult {
         action["arguments"].as_object().cloned(),
         backend,
         DisplayZone::Utc,
-        &trawl_mcp::session::Seen::default(),
     )
     .await
     .unwrap()
@@ -1397,7 +1377,6 @@ impl WideRow {
         };
         let result = read::run(
             &backend,
-            &trawl_mcp::session::Seen::default(),
             read_input(json!({
                 "action": "page", "result_id": RESULT_ID, "max_bytes": self.max_bytes,
             })),
@@ -1548,7 +1527,6 @@ async fn projected_row_page(first: &str, comment: usize) -> (Fake, CallToolResul
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "page", "result_id": RESULT_ID, "max_bytes": 32768})),
     )
     .await;
@@ -1668,7 +1646,6 @@ async fn named_cell(name: &str, max_bytes: usize) -> (Fake, CallToolResult) {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({
             "action": "cell", "result_id": RESULT_ID, "row": 0, "column": 0,
             "max_bytes": max_bytes,
@@ -2013,7 +1990,6 @@ async fn the_search_refusal_at_the_hard_cap_names_a_cell() {
     };
     let refused = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "execute", "query": "service=api", "max_bytes": 32768})),
         now(),
     )
@@ -2049,7 +2025,6 @@ async fn read_prints_one_cell_whole() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "cell", "result_id": RESULT_ID, "row": 1, "column": 5})),
     )
     .await;
@@ -2097,7 +2072,6 @@ async fn a_cell_read_asks_for_no_more_than_the_wire_limit() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "cell", "result_id": RESULT_ID, "row": 1, "column": 5})),
     )
     .await;
@@ -2129,7 +2103,6 @@ async fn a_cell_read_without_capabilities_asks_for_the_budget() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(
             json!({"action": "cell", "result_id": RESULT_ID, "row": 1, "column": 5, "max_bytes": 8192}),
         ),
@@ -2153,7 +2126,6 @@ async fn a_cell_read_needs_its_row_and_column() {
     let backend = Fake::default();
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "cell", "result_id": RESULT_ID, "row": 1})),
     )
     .await;
@@ -2173,7 +2145,6 @@ async fn an_expired_result_is_a_tool_error_naming_result_gone() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "page", "result_id": RESULT_ID})),
     )
     .await;
@@ -2610,7 +2581,6 @@ async fn a_default_execute_asks_for_no_more_rows_than_the_page_limit() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "execute", "query": "service=api"})),
         now(),
     )
@@ -2652,7 +2622,6 @@ async fn a_read_page_asks_for_no_more_rows_than_the_page_limit() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "page", "result_id": RESULT_ID, "rows": 50})),
     )
     .await;
@@ -2682,7 +2651,6 @@ async fn a_read_page_without_capabilities_asks_for_the_rows_the_call_named() {
     };
     let result = read::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         read_input(json!({"action": "page", "result_id": RESULT_ID})),
     )
     .await;
@@ -2718,7 +2686,6 @@ async fn an_execute_without_capabilities_asks_for_the_rows_the_call_named() {
     };
     let result = search::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         search_input(json!({"mode": "execute", "query": "service=api"})),
         now(),
     )
@@ -3232,6 +3199,7 @@ const STATIC_MIRROR_KEYS: &[&str] = &[
     "rows_omitted",
     "rows_produced",
     "sampled",
+    "seen_seq",
     "seq",
     "since",
     "status",
@@ -3414,7 +3382,6 @@ async fn an_unparseable_result_timestamp_prints_as_one_escaped_line() {
             arguments.as_object().cloned(),
             &backend,
             DisplayZone::Utc,
-            &trawl_mcp::session::Seen::default(),
         )
         .await
         .unwrap();
@@ -3469,7 +3436,6 @@ async fn a_proposed_call_in_the_mirror_runs_what_the_text_proposes_or_is_left_ou
             arguments.as_object().cloned(),
             &backend,
             DisplayZone::Utc,
-            &trawl_mcp::session::Seen::default(),
         )
         .await
         .unwrap();
@@ -3524,15 +3490,9 @@ async fn a_proposed_call_in_the_mirror_runs_what_the_text_proposes_or_is_left_ou
         capture: refuse(503, ErrorCode::ServiceUnavailable, "the capture is refused"),
         ..orient_backend(&["query", "schema_read"])
     };
-    let result = trawl_mcp::tools::dispatch(
-        "orient",
-        None,
-        &backend,
-        DisplayZone::Utc,
-        &trawl_mcp::session::Seen::default(),
-    )
-    .await
-    .unwrap();
+    let result = trawl_mcp::tools::dispatch("orient", None, &backend, DisplayZone::Utc)
+        .await
+        .unwrap();
     assert_ne!(result.is_error, Some(true));
     let proposed = next_calls(text_of(&result));
     let tools: Vec<&str> = proposed
@@ -3614,7 +3574,6 @@ async fn suggestions_contain_only_verified_queries() {
 
     let reply = trawl_mcp::tools::sightings::run(
         &backend,
-        &trawl_mcp::session::Seen::default(),
         serde_json::from_value(json!({"literal": "10.0.4.17"})).unwrap(),
     )
     .await;

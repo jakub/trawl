@@ -320,7 +320,14 @@ impl Mcp {
             "{tool}: structuredContent fails its outputSchema: {errors:?}\n{response}"
         );
         if is_error {
-            assert_eq!(mirror.as_object().unwrap().len(), 2);
+            let cursor = mirror.get("seen_seq");
+            assert_eq!(
+                mirror.as_object().unwrap().len(),
+                2 + usize::from(cursor.is_some())
+            );
+            if let Some(seq) = cursor {
+                assert!(seq.is_u64() && text.ends_with(&format!("seen_seq={seq}")));
+            }
             assert_eq!(
                 mirror["outcome"],
                 text.split_once('\n')

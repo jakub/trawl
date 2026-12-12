@@ -12,7 +12,6 @@ pub mod render;
 pub mod reply;
 pub mod serve;
 pub mod server;
-pub mod session;
 pub mod tools;
 
 // The tool tests' fake backend, for a unit test that needs one: it names

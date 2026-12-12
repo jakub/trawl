@@ -17,7 +17,6 @@ use trawl_client::{
     FocusRow, RateUnit, RowRange, ScopeUsed, SightingGroup, SightingsDenominators, SightingsFacts,
 };
 use trawl_mcp::render::correlation::NO_ORDER;
-use trawl_mcp::session::Seen;
 use trawl_mcp::tools::schema::{CompareInput, ContextInput, ReadInput, SightingsInput, tools};
 use trawl_mcp::tools::{compare, context, read, sightings};
 
@@ -159,7 +158,6 @@ async fn context_prints_equal_time_duplicates_as_two_rows_and_says_they_have_no_
     let backend = context_backend();
     let result = context::run(
         &backend,
-        &Seen::default(),
         input::<ContextInput>(json!({"result_id": RESULT_ID, "row": 3})),
     )
     .await;
@@ -271,7 +269,6 @@ async fn context_escapes_format_characters_in_the_focus_host() {
     };
     let result = context::run(
         &backend,
-        &Seen::default(),
         input::<ContextInput>(json!({"result_id": RESULT_ID, "row": 3})),
     )
     .await;
@@ -326,7 +323,6 @@ async fn a_correlation_answer_without_its_facts_is_refused_in_prose() {
     };
     let result = context::run(
         &backend,
-        &Seen::default(),
         input::<ContextInput>(json!({"result_id": RESULT_ID, "row": 3})),
     )
     .await;
@@ -344,7 +340,6 @@ async fn context_sends_the_scope_and_sizes_the_call_names() {
     let backend = context_backend();
     let result = context::run(
         &backend,
-        &Seen::default(),
         input::<ContextInput>(json!({
             "result_id": RESULT_ID, "row": 3, "scope": "host", "seconds": 5, "before": 0,
             "after": 50
@@ -383,7 +378,6 @@ async fn a_refused_correlation_read_names_the_code_message_request_id_and_wait()
     };
     let result = context::run(
         &focus,
-        &Seen::default(),
         input::<ContextInput>(json!({"result_id": RESULT_ID, "row": 0})),
     )
     .await;
@@ -404,7 +398,6 @@ async fn a_refused_correlation_read_names_the_code_message_request_id_and_wait()
     };
     let result = compare::run(
         &overlap,
-        &Seen::default(),
         input::<CompareInput>(json!({
             "filter": "service=auth",
             "foreground_earliest": "2026-03-14T03:00:00Z",
@@ -427,12 +420,7 @@ async fn a_refused_correlation_read_names_the_code_message_request_id_and_wait()
         sightings: refuse(400, ErrorCode::CorrelationInvalid, "the literal is empty"),
         ..Fake::default()
     };
-    let result = sightings::run(
-        &invalid,
-        &Seen::default(),
-        input::<SightingsInput>(json!({"literal": " "})),
-    )
-    .await;
+    let result = sightings::run(&invalid, input::<SightingsInput>(json!({"literal": " "}))).await;
     assert_eq!(result.is_error, Some(true));
     assert!(
         text_of(&result).starts_with(
@@ -555,7 +543,6 @@ async fn sightings_names_both_denominators_and_sums_the_groups() {
     let backend = sightings_backend(&sightings_facts(both_fields()));
     let result = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": LITERAL, "last": "1h"})),
     )
     .await;
@@ -617,7 +604,6 @@ async fn sightings_escapes_format_characters_in_the_literal() {
     let backend = sightings_backend(&Correlation::Sightings(facts));
     let result = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": literal})),
     )
     .await;
@@ -655,7 +641,6 @@ async fn sightings_counts_the_fields_trawld_did_not_list() {
     let backend = sightings_backend(&Correlation::Sightings(facts));
     let result = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": LITERAL})),
     )
     .await;
@@ -678,7 +663,6 @@ async fn sightings_proposes_its_follow_ups_over_the_same_bounds() {
     let backend = sightings_backend(&sightings_facts(both_fields()));
     let result = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": LITERAL})),
     )
     .await;
@@ -719,7 +703,6 @@ async fn fields_restrict_attribution_and_leave_the_counted_matches_alone() {
     let backend = sightings_backend(&restricted);
     let with_fields = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": LITERAL, "fields": ["client_ip"]})),
     )
     .await;
@@ -735,7 +718,6 @@ async fn fields_restrict_attribution_and_leave_the_counted_matches_alone() {
     );
     let without = sightings::run(
         &sightings_backend(&sightings_facts(both_fields())),
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": LITERAL})),
     )
     .await;
@@ -793,7 +775,6 @@ async fn a_fifty_group_sightings_answer_fits_the_default_budget_whole() {
     let backend = sightings_backend(&fifty_groups());
     let result = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": LITERAL})),
     )
     .await;
@@ -826,7 +807,6 @@ async fn a_sightings_block_too_wide_for_the_budget_says_what_it_left_off() {
     let backend = sightings_backend(&Correlation::Sightings(facts));
     let result = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({"literal": LITERAL, "max_bytes": 4096})),
     )
     .await;
@@ -950,7 +930,7 @@ const DEGRADED_LINE: &str = "warning degraded_pin on \"service\": field service 
 #[tokio::test]
 async fn compare_prints_both_windows_the_rate_unit_and_every_warning() {
     let backend = compare_backend(3);
-    let result = compare::run(&backend, &Seen::default(), compare_call(None)).await;
+    let result = compare::run(&backend, compare_call(None)).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         request_of(&backend, "compare"),
@@ -997,7 +977,7 @@ async fn compare_prints_both_windows_the_rate_unit_and_every_warning() {
 #[tokio::test]
 async fn compare_warnings_survive_a_budget_that_cuts_the_rows() {
     let backend = compare_backend(50);
-    let result = compare::run(&backend, &Seen::default(), compare_call(Some(4096))).await;
+    let result = compare::run(&backend, compare_call(Some(4096))).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert!(used_bytes(&result) <= 4096, "{}", used_bytes(&result));
     let view = &mirror(&result)["result"];
@@ -1033,7 +1013,7 @@ async fn compare_sends_an_explicit_baseline_and_min_count() {
     call.baseline_latest = Some("2026-03-13T04:00:00Z".to_owned());
     call.min_count = Some(5);
     call.group_by = None;
-    let result = compare::run(&backend, &Seen::default(), call).await;
+    let result = compare::run(&backend, call).await;
     assert_ne!(result.is_error, Some(true), "{}", text_of(&result));
     assert_eq!(
         request_of(&backend, "compare"),
@@ -1062,7 +1042,6 @@ async fn read_prints_the_block_and_warnings_on_every_page() {
     };
     let answer = read::run(
         &backend,
-        &Seen::default(),
         input::<ReadInput>(json!({"action": "page", "result_id": CORRELATED_ID, "offset": 50})),
     )
     .await;
@@ -1108,7 +1087,6 @@ async fn read_of_a_sightings_result_keeps_its_denominators() {
     };
     let answer = read::run(
         &backend,
-        &Seen::default(),
         input::<ReadInput>(json!({"action": "page", "result_id": CORRELATED_ID, "offset": 4999})),
     )
     .await;
@@ -1148,7 +1126,6 @@ async fn later_page_follow_ups(kept_for: Option<&str>, permissions: Option<&[&st
     };
     let answer = read::run(
         &backend,
-        &Seen::default(),
         input::<ReadInput>(json!({"action": "page", "result_id": CORRELATED_ID, "offset": 4999})),
     )
     .await;
@@ -1227,7 +1204,6 @@ async fn a_kept_sightings_page_with_no_room_for_follow_ups_does_not_ask_whoami()
     };
     let answer = read::run(
         &backend,
-        &Seen::default(),
         input::<ReadInput>(json!({"action": "page", "result_id": CORRELATED_ID, "rows": 1})),
     )
     .await;
@@ -1266,15 +1242,9 @@ async fn a_later_page_states_the_attribution_restriction_of_the_capture() {
     ] {
         let backend = sightings_backend(&restricted_sightings_facts(&attributed, fields));
         let arguments = json!({"literal": LITERAL, "fields": attributed});
-        let first = sightings::run(
-            &backend,
-            &Seen::default(),
-            input::<SightingsInput>(arguments),
-        )
-        .await;
+        let first = sightings::run(&backend, input::<SightingsInput>(arguments)).await;
         let later = read::run(
             &backend,
-            &Seen::default(),
             input::<ReadInput>(json!({"action": "page", "result_id": CORRELATED_ID, "offset": 1})),
         )
         .await;
@@ -1338,7 +1308,6 @@ async fn wide_context(comment: usize) -> (Fake, CallToolResult) {
     };
     let answer = context::run(
         &backend,
-        &Seen::default(),
         input::<ContextInput>(json!({"result_id": RESULT_ID, "row": 3})),
     )
     .await;
@@ -1369,7 +1338,6 @@ async fn proposes_the_correlation_row_at_the_hard_cap(backend: &Fake, answer: &C
         action["arguments"].as_object().cloned(),
         backend,
         DisplayZone::Utc,
-        &Seen::default(),
     )
     .await
     .unwrap();
@@ -1429,20 +1397,13 @@ async fn the_correlation_tools_dispatch_by_name() {
             .cloned(),
         &backend,
         DisplayZone::Utc,
-        &Seen::default(),
     )
     .await
     .unwrap();
     assert_ne!(answer.is_error, Some(true), "{}", text_of(&answer));
-    let unknown = trawl_mcp::tools::dispatch(
-        "correlate",
-        None,
-        &backend,
-        DisplayZone::Utc,
-        &Seen::default(),
-    )
-    .await
-    .unwrap_err();
+    let unknown = trawl_mcp::tools::dispatch("correlate", None, &backend, DisplayZone::Utc)
+        .await
+        .unwrap_err();
     assert!(
         unknown.message.contains("context, sightings, compare"),
         "{}",
@@ -1453,7 +1414,6 @@ async fn the_correlation_tools_dispatch_by_name() {
         json!({"literal": "x", "window": "1h"}).as_object().cloned(),
         &backend,
         DisplayZone::Utc,
-        &Seen::default(),
     )
     .await
     .unwrap();
@@ -1635,7 +1595,6 @@ async fn wide_sightings_stays_readable() {
 
     let first = sightings::run(
         &backend,
-        &Seen::default(),
         input::<SightingsInput>(json!({
             "literal": LITERAL, "last": "1h", "max_bytes": WIDE_MAX_BYTES,
         })),
@@ -1643,7 +1602,6 @@ async fn wide_sightings_stays_readable() {
     .await;
     let later = read::run(
         &backend,
-        &Seen::default(),
         input::<ReadInput>(json!({
             "action": "page", "result_id": CORRELATED_ID, "offset": 2, "rows": 2,
             "max_bytes": WIDE_MAX_BYTES,
@@ -1684,7 +1642,6 @@ async fn wide_sightings_stays_readable() {
         proposed["arguments"].as_object().cloned(),
         &backend,
         DisplayZone::Utc,
-        &Seen::default(),
     )
     .await
     .unwrap();

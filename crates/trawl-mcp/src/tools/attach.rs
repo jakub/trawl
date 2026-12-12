@@ -9,11 +9,10 @@ use trawl_api::investigations::PURPOSE_MAX_BYTES;
 use trawl_client::{Activity, Attach, CapturedResult, ClientError, InvestigationId, is_result_id};
 
 use crate::backend::Backend;
-use crate::render::activity::{activity_view, printed_through};
+use crate::render::activity::activity_view;
 use crate::render::refusal;
 use crate::render::rows::json_string;
 use crate::reply::{AttachedView, InvestigationAction};
-use crate::session::{Seen, SeenGuard};
 
 const ATTACHED_NEEDS: &str = "query, investigation_read and investigation_write";
 
@@ -43,20 +42,19 @@ pub(crate) struct Caller {
     pub answer: &'static str,
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct Attachment {
-    pub id: InvestigationId,
-    /// The sentence the step records.
-    pub purpose: Option<String>,
-}
-
 pub(crate) fn attachment(
     caller: Caller,
     investigation: Option<&String>,
     purpose: Option<&String>,
-) -> Result<Option<Attachment>, CallToolResult> {
+    seen_seq: Option<u64>,
+) -> Result<Option<Attach>, CallToolResult> {
     let input = caller.input;
     let Some(id) = investigation else {
+        if seen_seq.is_some() {
+            return Err(refusal::error_result(format!(
+                "{input} takes seen_seq only with investigation."
+            )));
+        }
         if purpose.is_some() {
             return Err(refusal::error_result(format!(
                 "{input} takes purpose only with investigation: the purpose is recorded on the \
@@ -85,63 +83,11 @@ pub(crate) fn attachment(
             "{input}: purpose holds a NUL character, which a step cannot record."
         )));
     }
-    Ok(Some(Attachment {
+    Ok(Some(Attach {
+        seen_seq,
         id,
         purpose: purpose.cloned(),
     }))
-}
-
-/// An attached call's hold on the session: the lock, taken before the call
-/// sends anything, and the `seen_seq` it sends.
-pub(crate) struct Held<'a> {
-    attachment: Attachment,
-    guard: SeenGuard<'a>,
-    seen_seq: Option<u64>,
-}
-
-/// The session's lock for an attached call, `None` for a call attached to
-/// nothing. An attached call holds it across the request and the render,
-/// so the session's next call sends the seq this one printed through. An
-/// unattached call reads and writes nothing of `seen`, so it takes no
-/// lock and never waits on, or holds up, another call.
-pub(crate) async fn hold(seen: &Seen, attachment: Option<Attachment>) -> Option<Held<'_>> {
-    let attachment = attachment?;
-    let guard = seen.lock().await;
-    let seen_seq = guard.get(&attachment.id);
-    Some(Held {
-        attachment,
-        guard,
-        seen_seq,
-    })
-}
-
-impl Held<'_> {
-    pub(crate) fn id(&self) -> &InvestigationId {
-        &self.attachment.id
-    }
-
-    pub(crate) fn seen_seq(&self) -> Option<u64> {
-        self.seen_seq
-    }
-
-    pub(crate) fn attach(&self) -> Attach {
-        Attach {
-            id: self.attachment.id.clone(),
-            seen_seq: self.seen_seq,
-            purpose: self.attachment.purpose.clone(),
-        }
-    }
-
-    pub(crate) fn record(&mut self, result: &CallToolResult, part: &[&str], step_seq: Option<u64>) {
-        let id = &self.attachment.id;
-        match (self.seen_seq, step_seq) {
-            (Some(since), _) => self.guard.printed(id, since, printed_through(result, part)),
-            (None, Some(step_seq)) if result.is_error != Some(true) => {
-                self.guard.advance(id, step_seq);
-            }
-            _ => {}
-        }
-    }
 }
 
 /// The error for an answer nothing here can stand behind, before anything
@@ -223,7 +169,7 @@ pub(crate) fn view(
         (None, _) if step_seq.is_some() => (
             None,
             Some(format!(
-                "this session follows this investigation from this step on; what other keys \
+                "following from this step on; what other keys \
                  wrote before it is on the board, which investigation action=read id={} \
                  since=0 prints",
                 id.as_str()
@@ -232,7 +178,7 @@ pub(crate) fn view(
         (None, _) => (
             None,
             Some(format!(
-                "this session starts following this investigation at its next write here; what \
+                "trawld sent no step sequence, so start from zero; what \
                  other keys wrote is on the board, which investigation action=read id={} \
                  since=0 prints",
                 id.as_str()

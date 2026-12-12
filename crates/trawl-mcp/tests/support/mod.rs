@@ -715,10 +715,12 @@ pub fn text_of(result: &CallToolResult) -> &str {
     let mirror = result.structured_content.as_ref().expect("a mirror");
     assert_eq!(mirror["untrusted_text_notice"], NOTICE);
     if result.is_error == Some(true) {
-        assert_eq!(
-            mirror,
-            &json!({"untrusted_text_notice": NOTICE, "outcome": body.replace('\n', "\\n").replace('\t', "\\t")})
-        );
+        let mut expected = json!({"untrusted_text_notice": NOTICE, "outcome": body.replace('\n', "\\n").replace('\t', "\\t")});
+        if let Some(seq) = mirror.get("seen_seq") {
+            assert!(seq.is_u64() && body.ends_with(&format!("seen_seq={seq}")));
+            expected["seen_seq"] = seq.clone();
+        }
+        assert_eq!(mirror, &expected);
         assert!(block(result).len() <= trawl_mcp::render::refusal::MAX_ERROR_BYTES);
     }
     body
@@ -732,4 +734,25 @@ pub fn used_bytes(result: &CallToolResult) -> usize {
             .unwrap()
             .to_string()
             .len()
+}
+
+pub fn cursor(result: &CallToolResult) -> Option<u64> {
+    let seq = result
+        .structured_content
+        .as_ref()
+        .unwrap()
+        .get("seen_seq")
+        .map(|n| n.as_u64().unwrap());
+    let text = text_of(result);
+    if let Some(n) = seq {
+        assert!(
+            text.lines().any(|line| line
+                == format!("Pass seen_seq={n} on the next call for this investigation.")
+                || line == format!("seen_seq={n}")),
+            "{text}"
+        );
+    } else {
+        assert!(!text.contains("seen_seq="), "{text}");
+    }
+    seq
 }

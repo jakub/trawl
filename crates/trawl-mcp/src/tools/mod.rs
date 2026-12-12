@@ -29,7 +29,7 @@ use trawl_client::{
 };
 use trawl_core::ast::{PipeStage, Spanned, TimeBound};
 
-use attach::{Attachment, Caller, Held};
+use attach::Caller;
 
 use crate::backend::Backend;
 use crate::blocking::parse_work;
@@ -40,7 +40,6 @@ use crate::reply::{
     Bounds, CorrelationReply, DslEffects, Facet, FacetValue, Link, NextAction, PageRead,
     Presentation, ResultView,
 };
-use crate::session::Seen;
 use schema::{
     COMPARE, CONTEXT, CompareInput, ContextInput, DEFAULT_ROWS, FIELDS, FieldsInput, INVESTIGATION,
     InvestigationInput, ORIENT, OrientInput, READ, ReadInput, SEARCH, SIGHTINGS, SearchInput,
@@ -52,31 +51,34 @@ pub async fn dispatch<B: Backend>(
     arguments: Option<JsonObject>,
     backend: &B,
     display_zone: DisplayZone,
-    seen: &Seen,
 ) -> Result<CallToolResult, ErrorData> {
-    match name {
+    // Keep a valid cursor even if another argument fails to decode.
+    let seen_seq = arguments
+        .as_ref()
+        .and_then(|args| args.get("seen_seq")?.as_u64());
+    let result = match name {
         ORIENT => Ok(match decode::<OrientInput>(name, arguments) {
             Ok(_input) => orient::run(backend, display_zone, Utc::now()).await,
             Err(refusal) => refusal,
         }),
         SEARCH => Ok(match decode::<SearchInput>(name, arguments) {
-            Ok(input) => search::run(backend, seen, input, Utc::now()).await,
+            Ok(input) => search::run(backend, input, Utc::now()).await,
             Err(refusal) => refusal,
         }),
         READ => Ok(match decode::<ReadInput>(name, arguments) {
-            Ok(input) => read::run(backend, seen, input).await,
+            Ok(input) => read::run(backend, input).await,
             Err(refusal) => refusal,
         }),
         CONTEXT => Ok(match decode::<ContextInput>(name, arguments) {
-            Ok(input) => context::run(backend, seen, input).await,
+            Ok(input) => context::run(backend, input).await,
             Err(refusal) => refusal,
         }),
         SIGHTINGS => Ok(match decode::<SightingsInput>(name, arguments) {
-            Ok(input) => sightings::run(backend, seen, input).await,
+            Ok(input) => sightings::run(backend, input).await,
             Err(refusal) => refusal,
         }),
         COMPARE => Ok(match decode::<CompareInput>(name, arguments) {
-            Ok(input) => compare::run(backend, seen, input).await,
+            Ok(input) => compare::run(backend, input).await,
             Err(refusal) => refusal,
         }),
         FIELDS => Ok(match decode::<FieldsInput>(name, arguments) {
@@ -84,7 +86,7 @@ pub async fn dispatch<B: Backend>(
             Err(refusal) => refusal,
         }),
         INVESTIGATION => Ok(match decode::<InvestigationInput>(name, arguments) {
-            Ok(input) => investigation::run(backend, seen, input).await,
+            Ok(input) => investigation::run(backend, input).await,
             Err(refusal) => refusal,
         }),
         _ => Err(ErrorData::invalid_params(
@@ -92,7 +94,13 @@ pub async fn dispatch<B: Backend>(
              fields and investigation",
             None,
         )),
-    }
+    }?;
+    Ok(match seen_seq {
+        Some(seq) if result.is_error == Some(true) && !matches!(name, FIELDS | ORIENT) => {
+            refusal::with_cursor(&result, seq)
+        }
+        _ => result,
+    })
 }
 
 fn decode<I: DeserializeOwned>(
@@ -275,9 +283,8 @@ pub(crate) async fn first_page<B: Backend>(
 
 pub(crate) async fn correlation_read<B, F, Fut>(
     backend: &B,
-    seen: &Seen,
     caller: Caller,
-    attachment: Option<Attachment>,
+    attachment: Option<Attach>,
     budget: Budget,
     send: F,
 ) -> CallToolResult
@@ -288,12 +295,11 @@ where
 {
     let tool = caller.tool;
     let capabilities = backend.capabilities().await;
-    let mut held = attach::hold(seen, attachment).await;
-    let response = match send(held.as_ref().map(Held::attach)).await {
+    let response = match send(attachment.clone()).await {
         Ok(response) => response,
         Err(error) => {
-            return match &held {
-                Some(held) => attach::refused(caller, held.id(), &error, None),
+            return match &attachment {
+                Some(a) => attach::refused(caller, &a.id, &error, None),
                 None => refusal::refusal(tool, &error, None),
             };
         }
@@ -304,15 +310,19 @@ where
         step_seq,
         ..
     } = response;
-    let seen_seq = held.as_ref().and_then(Held::seen_seq);
-    if let Some(unsound) = attach::unsound(caller, &captured, held.as_ref().map(Held::id), seen_seq)
-    {
+    let seen_seq = attachment.as_ref().and_then(|a| a.seen_seq);
+    if let Some(unsound) = attach::unsound(
+        caller,
+        &captured,
+        attachment.as_ref().map(|a| &a.id),
+        seen_seq,
+    ) {
         return unsound;
     }
     // From here on the read is a step of the attached investigation,
     // whatever this reply says, and every error opens by saying so.
-    let acknowledgement = held.as_ref().map_or_else(String::new, |held| {
-        attach::acknowledgement(caller, held.id(), &captured.id)
+    let acknowledgement = attachment.as_ref().map_or_else(String::new, |a| {
+        attach::acknowledgement(caller, &a.id, &captured.id)
     });
     let Some(facts) = captured.correlation.as_ref() else {
         return refusal::error_after(
@@ -344,15 +354,18 @@ where
     let correlation = render::correlation::view(facts);
     let view = result_view(&captured, offset, encoded, Vec::new(), link).await;
     let mut next_actions = continuations(&view);
-    next_actions.extend(follow_ups(facts, &captured, held.as_ref().map(Held::id)).await);
+    next_actions.extend(follow_ups(facts, &captured, attachment.as_ref().map(|a| &a.id)).await);
     let reply = CorrelationReply {
+        seen_seq: attachment
+            .as_ref()
+            .map(|a| a.seen_seq.or(step_seq).unwrap_or(0)),
         outcome: render::correlation::outcome(&captured, &correlation),
         correlation,
         result: view,
-        investigation: held.as_ref().map(|held| {
+        investigation: attachment.as_ref().map(|a| {
             attach::view(
                 caller,
-                held.id(),
+                &a.id,
                 &captured,
                 seen_seq,
                 step_seq,
@@ -362,9 +375,6 @@ where
         next_actions,
     };
     let result = render::correlation(reply, budget, rows);
-    if let Some(held) = held.as_mut() {
-        held.record(&result, &["investigation", "activity"], step_seq);
-    }
     attach::acknowledged(&acknowledgement, result)
 }
 

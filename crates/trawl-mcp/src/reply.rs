@@ -549,6 +549,10 @@ pub struct FieldView {
 /// `search`: a validation verdict, or a captured result.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchReply {
+    /// Pass this cursor on the next call for this investigation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "u64")]
+    pub seen_seq: Option<u64>,
     /// The outcome line.
     pub outcome: String,
     /// Which mode ran.
@@ -580,6 +584,10 @@ pub struct SearchReply {
 /// investigation's entries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ReadReply {
+    /// Pass this cursor on the next call for this investigation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "u64")]
+    pub seen_seq: Option<u64>,
     /// The outcome line.
     pub outcome: String,
     /// Which action ran.
@@ -636,6 +644,10 @@ pub struct CellView {
 /// the first page of the result it captured.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct CorrelationReply {
+    /// Pass this cursor on the next call for this investigation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "u64")]
+    pub seen_seq: Option<u64>,
     /// The outcome line.
     pub outcome: String,
     /// What the read established, printed before any row and never
@@ -946,7 +958,7 @@ pub struct ActivityView {
     /// Printed entries abbreviated to their header line.
     pub entries_abbreviated: u64,
     /// The `updated_seq` of the last printed entry; absent when none was
-    /// printed. This session counts the entries through it as seen.
+    /// printed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printed_through: Option<u64>,
     /// The call that prints the entries after the printed ones: present
@@ -964,8 +976,7 @@ pub struct AttachedView {
     /// The captured result trawld kept for it, absent for a validation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result_id: Option<String>,
-    /// The entries other keys changed since this session last saw the
-    /// investigation; absent the first time this session touches it.
+    /// The entries other keys changed since `seen_seq`. Absent on first touch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity: Option<ActivityView>,
     /// What the activity is or is not, in one sentence, when it is absent.
@@ -976,6 +987,10 @@ pub struct AttachedView {
 /// `investigation`: what the action wrote or read.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct InvestigationReply {
+    /// Pass this cursor on the next call for this investigation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "u64")]
+    pub seen_seq: Option<u64>,
     /// The outcome line.
     pub outcome: String,
     /// Which action ran.
@@ -990,8 +1005,7 @@ pub struct InvestigationReply {
     /// The entries changed after the call's `since`, for `read`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entries: Option<ActivityView>,
-    /// The entries other keys changed since this session last saw the
-    /// investigation, for `note`, `finding`, `keep`, `finding_status` and
+    /// The entries other keys changed since `seen_seq`, for `note`, `finding`, `keep`, `finding_status` and
     /// `status`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity: Option<ActivityView>,

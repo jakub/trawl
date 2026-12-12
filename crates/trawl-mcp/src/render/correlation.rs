@@ -58,6 +58,7 @@ pub fn correlation_text(reply: &CorrelationReply, budget: Budget) -> String {
     if let Some(attached) = &reply.investigation {
         super::activity::attached_lines(attached, budget, &mut lines);
     }
+    super::activity::cursor_line(reply.seen_seq, &mut lines);
     next_action_lines(&reply.next_actions, &mut lines);
     tail_lines(
         &reply.result,
@@ -83,6 +84,15 @@ impl Fit for CorrelationReply {
     }
     fn correlation_mut(&mut self) -> Option<&mut CorrelationView> {
         Some(&mut self.correlation)
+    }
+    fn update_cursor(&mut self) {
+        if let Some(attached) = &mut self.investigation {
+            super::activity::attached_progress(
+                attached,
+                &mut self.seen_seq,
+                &mut self.next_actions,
+            );
+        }
     }
     fn activity_mut(&mut self) -> Option<&mut crate::reply::ActivityView> {
         self.investigation.as_mut()?.activity.as_mut()

@@ -15,7 +15,6 @@ use super::schema::{CONTEXT, ContextInput};
 use crate::backend::Backend;
 use crate::render::Budget;
 use crate::reply::ContextScope;
-use crate::session::Seen;
 
 const CALLER: Caller = Caller {
     tool: CONTEXT,
@@ -24,12 +23,16 @@ const CALLER: Caller = Caller {
     answer: "context answer",
 };
 
-pub async fn run<B: Backend>(backend: &B, seen: &Seen, input: ContextInput) -> CallToolResult {
-    let attachment =
-        match attach::attachment(CALLER, input.investigation.as_ref(), input.purpose.as_ref()) {
-            Ok(attachment) => attachment,
-            Err(refusal) => return refusal,
-        };
+pub async fn run<B: Backend>(backend: &B, input: ContextInput) -> CallToolResult {
+    let attachment = match attach::attachment(
+        CALLER,
+        input.investigation.as_ref(),
+        input.purpose.as_ref(),
+        input.seen_seq,
+    ) {
+        Ok(attachment) => attachment,
+        Err(refusal) => return refusal,
+    };
     let budget = Budget::new(input.max_bytes);
     let request = ContextRequest {
         result_id: input.result_id,
@@ -44,7 +47,7 @@ pub async fn run<B: Backend>(backend: &B, seen: &Seen, input: ContextInput) -> C
         after: input.after.unwrap_or(CONTEXT_DEFAULT_SIDE_ROWS),
         investigation: None,
     };
-    correlation_read(backend, seen, CALLER, attachment, budget, |attach| {
+    correlation_read(backend, CALLER, attachment, budget, |attach| {
         let request = ContextRequest {
             investigation: attach,
             ..request

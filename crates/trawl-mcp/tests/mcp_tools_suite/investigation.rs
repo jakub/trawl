@@ -18,7 +18,6 @@ use trawl_api::investigations::{
 };
 use trawl_client::{ClientError, ErrorCode, ErrorEnvelope};
 use trawl_mcp::render::activity::ENTRY_ALLOWANCE_BYTES;
-use trawl_mcp::session::Seen;
 use trawl_mcp::tools::schema::{INVESTIGATION, InvestigationInput, ReadInput, tools};
 use trawl_mcp::tools::{investigation, read};
 
@@ -28,12 +27,18 @@ fn input(arguments: Json) -> InvestigationInput {
     serde_json::from_value(arguments).expect("the arguments decode")
 }
 
-async fn call(backend: &Fake, seen: &Seen, arguments: Json) -> CallToolResult {
-    investigation::run(backend, seen, input(arguments)).await
-}
-
-fn id() -> InvestigationId {
-    InvestigationId::parse(INVESTIGATION_ID).unwrap()
+async fn call(backend: &Fake, prior: Option<u64>, mut arguments: Json) -> CallToolResult {
+    if let Some(seq) = prior {
+        arguments["seen_seq"] = json!(seq);
+    }
+    trawl_mcp::tools::dispatch(
+        INVESTIGATION,
+        Some(arguments.as_object().unwrap().clone()),
+        backend,
+        trawl_api::zone::DisplayZone::Utc,
+    )
+    .await
+    .unwrap()
 }
 
 fn sent(call: &str) -> Json {
@@ -102,15 +107,14 @@ fn the_tool_is_listed_last_with_honest_annotations() {
 }
 
 #[tokio::test]
-async fn create_mints_an_id_prints_it_first_and_starts_the_session_there() {
+async fn create_mints_an_id_prints_it_first_and_starts_the_cursor_there() {
     let backend = Fake {
         create_investigation: ok((true, investigation(0))),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let result = call(
         &backend,
-        &seen,
+        None,
         json!({"action": "create", "title": "502s", "question": "why?"}),
     )
     .await;
@@ -128,7 +132,7 @@ async fn create_mints_an_id_prints_it_first_and_starts_the_session_there() {
         "{first}"
     );
     let minted = InvestigationId::parse(&minted).unwrap();
-    assert_eq!(seen.lock().await.get(&minted), Some(0));
+    assert_eq!(cursor(&result), Some(0));
 
     let backend_again = Fake {
         create_investigation: ok((true, investigation(0))),
@@ -136,7 +140,7 @@ async fn create_mints_an_id_prints_it_first_and_starts_the_session_there() {
     };
     let _ = call(
         &backend_again,
-        &seen,
+        None,
         json!({"action": "create", "title": "502s", "question": "why?"}),
     )
     .await;
@@ -152,10 +156,9 @@ async fn create_with_an_id_replays_and_keeps_it() {
         create_investigation: ok((false, investigation(7))),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let result = call(
         &backend,
-        &seen,
+        None,
         json!({"action": "create", "id": INVESTIGATION_ID, "title": "502s", "question": "why?",
                "scope": "checkout"}),
     )
@@ -170,7 +173,7 @@ async fn create_with_an_id_replays_and_keeps_it() {
         "{}",
         text_of(&result)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(7));
+    assert_eq!(cursor(&result), Some(7));
 }
 
 #[tokio::test]
@@ -186,7 +189,7 @@ async fn a_failed_create_prints_the_id_it_sent_to_recover_it() {
     };
     let result = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({"action": "create", "title": "t", "question": "q"}),
     )
     .await;
@@ -214,7 +217,7 @@ async fn a_capped_create_refusal_keeps_the_minted_id_and_retry_trailer() {
     };
     let result = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({"action": "create", "title": "t", "question": "q"}),
     )
     .await;
@@ -231,11 +234,10 @@ async fn a_capped_create_refusal_keeps_the_minted_id_and_retry_trailer() {
 #[tokio::test]
 async fn a_field_the_action_does_not_take_is_refused_by_name_before_any_request() {
     let backend = Fake::default();
-    let seen = Seen::default();
     for (arguments, expected) in [
         (
             json!({"action": "note", "id": INVESTIGATION_ID, "text": "n", "statement": "s"}),
-            "investigation action=note does not take statement; it reads id, text and max_bytes.",
+            "investigation action=note does not take statement; it reads id, text, seen_seq and max_bytes.",
         ),
         (
             json!({"action": "list", "id": INVESTIGATION_ID}),
@@ -264,7 +266,7 @@ async fn a_field_the_action_does_not_take_is_refused_by_name_before_any_request(
             "investigation action=keep: rows lists 201; it may list at most 200.",
         ),
     ] {
-        let result = call(&backend, &seen, arguments).await;
+        let result = call(&backend, None, arguments).await;
         assert_eq!(result.is_error, Some(true));
         assert!(
             text_of(&result).starts_with(expected),
@@ -276,7 +278,7 @@ async fn a_field_the_action_does_not_take_is_refused_by_name_before_any_request(
 }
 
 #[tokio::test]
-async fn every_write_sends_its_request_and_the_sessions_seen_seq() {
+async fn every_write_sends_its_request_and_the_callers_seen_seq() {
     let backend = Fake {
         append_entry: answers(vec![
             appended(note(1, agent(), "first"), None),
@@ -327,7 +329,7 @@ async fn every_write_sends_its_request_and_the_sessions_seen_seq() {
         )),
         ..Fake::default()
     };
-    let seen = Seen::default();
+    let mut prior = None;
     for arguments in [
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "first"}),
         json!({"action": "keep", "id": INVESTIGATION_ID, "result_id": RESULT_ID, "rows": [0, 2],
@@ -340,7 +342,9 @@ async fn every_write_sends_its_request_and_the_sessions_seen_seq() {
         json!({"action": "status", "id": INVESTIGATION_ID, "status": "closed",
                "expected_seq": 4}),
     ] {
-        assert_ok(&call(&backend, &seen, arguments).await);
+        let result = call(&backend, prior, arguments).await;
+        assert_ok(&result);
+        prior = cursor(&result);
     }
     let calls = backend.calls();
     assert_eq!(
@@ -368,11 +372,11 @@ async fn every_write_sends_its_request_and_the_sessions_seen_seq() {
         sent(&calls[4]),
         json!({"expected_seq": 4, "seen_seq": 1, "status": "closed"})
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(1));
+    assert_eq!(prior, Some(1));
 }
 
 #[tokio::test]
-async fn activity_prints_the_other_keys_entries_exactly_once_per_session() {
+async fn activity_prints_the_other_keys_entries_exactly_once_with_echoed_cursors() {
     let backend = Fake {
         append_entry: answers(vec![
             appended(note(1, agent(), "mine 1"), None),
@@ -387,19 +391,19 @@ async fn activity_prints_the_other_keys_entries_exactly_once_per_session() {
         ]),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let note_call = |text: &str| json!({"action": "note", "id": INVESTIGATION_ID, "text": text});
 
-    let first = call(&backend, &seen, note_call("mine 1")).await;
+    let first = call(&backend, None, note_call("mine 1")).await;
     assert_ok(&first);
     assert!(
-        text_of(&first)
-            .contains("activity: this session starts following this investigation at #1"),
+        text_of(&first).contains("activity: following from #1"),
         "{}",
         text_of(&first)
     );
 
-    let second = call(&backend, &seen, note_call("mine 2")).await;
+    assert!(!text_of(&first).contains("session"));
+    assert_eq!(cursor(&first), Some(1));
+    let second = call(&backend, cursor(&first), note_call("mine 2")).await;
     assert_ok(&second);
     let text = text_of(&second);
     assert!(
@@ -413,9 +417,9 @@ async fn activity_prints_the_other_keys_entries_exactly_once_per_session() {
     assert!(text.contains(r#"#3 note by Zy9x8w7v "jakub""#), "{text}");
     assert!(!text.contains("next: investigation"), "{text}");
     assert_eq!(block(&second, "activity")["printed_through"], json!(3));
-    assert_eq!(seen.lock().await.get(&id()), Some(3));
+    assert_eq!(cursor(&second), Some(3));
 
-    let third = call(&backend, &seen, note_call("mine 3")).await;
+    let third = call(&backend, cursor(&second), note_call("mine 3")).await;
     assert_ok(&third);
     assert!(
         text_of(&third).contains("activity by other keys since #3, in change order: none."),
@@ -442,26 +446,17 @@ async fn a_cut_activity_counts_only_what_it_printed_and_continues_from_there() {
                 Some(activity(theirs, true)),
             ),
         ]),
-        read_investigation: Some(Box::new(move || {
-            Ok(InvestigationRead {
-                investigation: investigation(60),
-                entries: rest.clone(),
-                through_seq: 41,
-                more: false,
-            })
-        })),
         ..Fake::default()
     };
-    let seen = Seen::default();
-    let _ = call(
+    let first = call(
         &backend,
-        &seen,
+        None,
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "mine"}),
     )
     .await;
     let cut = call(
         &backend,
-        &seen,
+        cursor(&first),
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "mine again",
                "max_bytes": 4096}),
     )
@@ -476,32 +471,34 @@ async fn a_cut_activity_counts_only_what_it_printed_and_continues_from_there() {
     assert_eq!(view["entries_dropped_to_fit"], json!(40 - printed));
     let text = text_of(&cut);
     let next = format!(
-        "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"since\":{through}}}"
+        "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":{through},\"since\":{through}}}"
     );
     assert!(text.contains(&next), "{text}");
     assert!(
         text.contains("to fit the 4096-byte budget it dropped"),
         "{text}"
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(through));
+    assert_eq!(cursor(&cut), Some(through));
 
-    let read = call(
-        &backend,
-        &seen,
-        json!({"action": "read", "id": INVESTIGATION_ID, "since": through}),
-    )
-    .await;
+    let page = Fake {
+        read_investigation: ok(trawld_read(&rest, through, 50)),
+        ..Fake::default()
+    };
+    let read = call(&page, None, view["continuation"]["arguments"].clone()).await;
+    assert_eq!(
+        block(&read, "entries")["entries"][0]["updated_seq"],
+        through + 1
+    );
     assert_ok(&read);
     assert!(
-        backend
-            .calls()
+        page.calls()
             .last()
             .unwrap()
             .ends_with(&format!("{through} Some(50)"))
     );
     let read_through = block(&read, "entries")["printed_through"].as_u64().unwrap();
     assert!(read_through > through);
-    assert_eq!(seen.lock().await.get(&id()), Some(read_through));
+    assert_eq!(cursor(&read), Some(read_through));
 }
 
 #[tokio::test]
@@ -514,16 +511,15 @@ async fn a_long_entry_prints_abbreviated_and_counts_as_seen() {
         ]),
         ..Fake::default()
     };
-    let seen = Seen::default();
-    let _ = call(
+    let first = call(
         &backend,
-        &seen,
+        None,
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "mine"}),
     )
     .await;
     let result = call(
         &backend,
-        &seen,
+        cursor(&first),
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "again"}),
     )
     .await;
@@ -543,7 +539,7 @@ async fn a_long_entry_prints_abbreviated_and_counts_as_seen() {
     let entry = &block(&result, "activity")["entries"][0];
     assert!(entry.get("payload").is_none(), "{entry}");
     assert_eq!(entry["abbreviated_bytes"], json!(3002));
-    assert_eq!(seen.lock().await.get(&id()), Some(2));
+    assert_eq!(cursor(&result), Some(2));
 }
 
 #[tokio::test]
@@ -555,21 +551,20 @@ async fn a_refused_write_moves_nothing() {
         ]),
         ..Fake::default()
     };
-    let seen = Seen::default();
-    let _ = call(
+    let first = call(
         &backend,
-        &seen,
+        None,
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "mine"}),
     )
     .await;
     let refused = call(
         &backend,
-        &seen,
+        cursor(&first),
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "again"}),
     )
     .await;
     assert_eq!(refused.is_error, Some(true));
-    assert_eq!(seen.lock().await.get(&id()), Some(1));
+    assert_eq!(cursor(&refused), Some(1));
 }
 
 fn theirs_printed(result: &CallToolResult) -> Vec<u64> {
@@ -612,7 +607,7 @@ async fn overwrites_print_unseen_activity_once() {
     let backend = Fake {
         patch_investigation: each(vec![
             // The reopen that first touches the investigation writes #5.
-            // The header says #6: whatever a header says, the session
+            // The header says #6: whatever a header says, the cursor
             // counts from the entry the call wrote, so it cannot skip #6.
             Ok(PatchResponse {
                 investigation: Investigation {
@@ -649,13 +644,11 @@ async fn overwrites_print_unseen_activity_once() {
         ]),
         ..Fake::default()
     };
-    let seen = Seen::default();
-    let seen_now = async || seen.lock().await.get(&id());
     let mut fitted = Vec::new();
 
     let reopened = call(
         &backend,
-        &seen,
+        None,
         json!({"action": "status", "id": INVESTIGATION_ID, "status": "open",
                "expected_seq": 4}),
     )
@@ -663,18 +656,18 @@ async fn overwrites_print_unseen_activity_once() {
     assert_ok(&reopened);
     assert!(
         text_of(&reopened).contains(
-            "activity: this session starts following this investigation at #5; what other \
+            "activity: following from #5; what other \
              keys wrote before it is on the board"
         ),
         "{}",
         text_of(&reopened)
     );
-    assert_eq!(seen_now().await, Some(5));
+    assert_eq!(cursor(&reopened), Some(5));
     fitted.push(reopened);
 
     let supported = call(
         &backend,
-        &seen,
+        Some(5),
         json!({"action": "finding_status", "id": INVESTIGATION_ID, "finding_seq": 3,
                "status": "supported", "expected_seq": 7}),
     )
@@ -686,12 +679,12 @@ async fn overwrites_print_unseen_activity_once() {
         text_of(&supported)
     );
     assert_eq!(theirs_printed(&supported), [6, 7]);
-    assert_eq!(seen_now().await, Some(7));
+    assert_eq!(cursor(&supported), Some(7));
     fitted.push(supported);
 
     let refuted = call(
         &backend,
-        &seen,
+        Some(7),
         json!({"action": "finding_status", "id": INVESTIGATION_ID, "finding_seq": 3,
                "status": "refuted", "expected_seq": 8}),
     )
@@ -702,12 +695,12 @@ async fn overwrites_print_unseen_activity_once() {
         "{}",
         text_of(&refuted)
     );
-    assert_eq!(seen_now().await, Some(7));
+    assert_eq!(cursor(&refuted), Some(7));
     fitted.push(refuted);
 
     let closed = call(
         &backend,
-        &seen,
+        Some(7),
         json!({"action": "status", "id": INVESTIGATION_ID, "status": "closed",
                "expected_seq": 9}),
     )
@@ -718,12 +711,12 @@ async fn overwrites_print_unseen_activity_once() {
         "{}",
         text_of(&closed)
     );
-    assert_eq!(seen_now().await, Some(7));
+    assert_eq!(cursor(&closed), Some(7));
     fitted.push(closed);
 
     let stale = call(
         &backend,
-        &seen,
+        Some(7),
         json!({"action": "status", "id": INVESTIGATION_ID, "status": "open",
                "expected_seq": 10}),
     )
@@ -734,20 +727,20 @@ async fn overwrites_print_unseen_activity_once() {
         "{}",
         text_of(&stale)
     );
-    assert_eq!(seen_now().await, Some(7));
+    assert_eq!(cursor(&stale), Some(7));
     let lost = call(
         &backend,
-        &seen,
+        Some(7),
         json!({"action": "finding_status", "id": INVESTIGATION_ID, "finding_seq": 3,
                "status": "supported", "expected_seq": 11}),
     )
     .await;
     assert_eq!(lost.is_error, Some(true));
-    assert_eq!(seen_now().await, Some(7));
+    assert_eq!(cursor(&lost), Some(7));
 
     let cut = call(
         &backend,
-        &seen,
+        Some(7),
         json!({"action": "finding_status", "id": INVESTIGATION_ID, "finding_seq": 3,
                "status": "supported", "expected_seq": 21, "max_bytes": 4096}),
     )
@@ -768,7 +761,7 @@ async fn overwrites_print_unseen_activity_once() {
         theirs_printed(&cut),
         (11..=printed_through).collect::<Vec<_>>()
     );
-    assert_eq!(seen_now().await, Some(printed_through));
+    assert_eq!(cursor(&cut), Some(printed_through));
     fitted.push(cut);
 
     let calls = backend.calls();
@@ -800,7 +793,7 @@ async fn overwrites_print_unseen_activity_once() {
     };
     let noted = call(
         &appends,
-        &seen,
+        Some(printed_through),
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "mine"}),
     )
     .await;
@@ -813,7 +806,7 @@ async fn overwrites_print_unseen_activity_once() {
         block(&noted, "activity")["entries_dropped_to_fit"],
         json!(0)
     );
-    assert_eq!(seen_now().await, Some(21));
+    assert_eq!(cursor(&noted), Some(21));
     fitted.push(noted);
 
     let printed: Vec<u64> = fitted.iter().flat_map(theirs_printed).collect();
@@ -847,7 +840,7 @@ async fn a_capped_conflict_keeps_the_sequences_and_recovery_call() {
     };
     let result = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({"action":"status", "id":INVESTIGATION_ID, "status":"closed", "expected_seq":4}),
     )
     .await;
@@ -964,8 +957,7 @@ fn refusal_cases() -> Vec<(Fake, Json, Vec<String>)> {
 #[tokio::test]
 async fn each_refusal_names_trawlds_code_and_the_way_back() {
     for (backend, arguments, expected) in refusal_cases() {
-        let seen = Seen::default();
-        let result = call(&backend, &seen, arguments.clone()).await;
+        let result = call(&backend, None, arguments.clone()).await;
         assert_eq!(result.is_error, Some(true), "{arguments}");
         let text = text_of(&result);
         for part in expected {
@@ -973,7 +965,7 @@ async fn each_refusal_names_trawlds_code_and_the_way_back() {
         }
         assert!(!text.contains("key_id"), "{text}");
         assert_eq!(backend.calls().len(), 1, "nothing retries");
-        assert_eq!(seen.lock().await.get(&id()), None);
+        assert_eq!(cursor(&result), None);
     }
 }
 
@@ -1093,10 +1085,9 @@ async fn a_board_read_prints_every_entry_kind_on_its_own_line() {
         read_investigation: ok(board),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let result = call(
         &backend,
-        &seen,
+        None,
         json!({"action": "read", "id": INVESTIGATION_ID}),
     )
     .await;
@@ -1150,11 +1141,12 @@ async fn a_board_read_prints_every_entry_kind_on_its_own_line() {
         "#9 question by abcd1234 \"agent\" at 2026-10-24T09:05:00.000000Z: the question is now \
          \"What exhausts the pool?\""
             .to_owned(),
+        "Pass seen_seq=9 on the next call for this investigation.".to_owned(),
     ];
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines, expected, "{text}");
     assert!(!text.contains('\u{1b}'));
-    assert_eq!(seen.lock().await.get(&id()), Some(9));
+    assert_eq!(cursor(&result), Some(9));
     assert_eq!(
         block(&result, "entries")["entries"][1]["payload"]["kind"],
         json!("step")
@@ -1173,16 +1165,15 @@ async fn the_read_tool_reads_a_board_with_the_same_renderer_and_continues_in_rea
         read_investigation: ok(board),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let read_input: ReadInput = serde_json::from_value(json!({
         "action": "investigation", "investigation_id": INVESTIGATION_ID, "since": 0
     }))
     .unwrap();
-    let from_read = read::run(&backend, &seen, read_input).await;
+    let from_read = read::run(&backend, read_input).await;
     assert_ok(&from_read);
     let from_tool = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({"action": "read", "id": INVESTIGATION_ID}),
     )
     .await;
@@ -1196,31 +1187,31 @@ async fn the_read_tool_reads_a_board_with_the_same_renderer_and_continues_in_rea
     assert_eq!(lines(&from_read), lines(&from_tool));
     assert!(
         text_of(&from_read).contains(&format!(
-            "next: read {{\"action\":\"investigation\",\"investigation_id\":\"{INVESTIGATION_ID}\",\"since\":9}}"
+            "next: read {{\"action\":\"investigation\",\"investigation_id\":\"{INVESTIGATION_ID}\",\"seen_seq\":9,\"since\":9}}"
         )),
         "{}",
         text_of(&from_read)
     );
     assert!(
         text_of(&from_tool).contains(&format!(
-            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"since\":9}}"
+            "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":9,\"since\":9}}"
         )),
         "{}",
         text_of(&from_tool)
     );
-    assert_eq!(seen.lock().await.get(&id()), Some(9));
+    assert_eq!(cursor(&from_read), Some(9));
 }
 
-async fn read_board(backend: &Fake, seen: &Seen, via_read: bool, since: u64) -> CallToolResult {
+async fn read_board(backend: &Fake, via_read: bool, since: u64) -> CallToolResult {
     if via_read {
         let arguments = json!({
             "action": "investigation", "investigation_id": INVESTIGATION_ID, "since": since
         });
-        read::run(backend, seen, serde_json::from_value(arguments).unwrap()).await
+        read::run(backend, serde_json::from_value(arguments).unwrap()).await
     } else {
         call(
             backend,
-            seen,
+            None,
             json!({"action": "read", "id": INVESTIGATION_ID, "since": since}),
         )
         .await
@@ -1228,7 +1219,7 @@ async fn read_board(backend: &Fake, seen: &Seen, via_read: bool, since: u64) -> 
 }
 
 #[tokio::test]
-async fn reading_an_empty_board_records_the_sessions_cursor_at_its_through_seq() {
+async fn reading_an_empty_board_records_the_cursor_at_its_through_seq() {
     for via_read in [false, true] {
         let backend = Fake {
             read_investigation: ok(InvestigationRead {
@@ -1243,12 +1234,11 @@ async fn reading_an_empty_board_records_the_sessions_cursor_at_its_through_seq()
             )]),
             ..Fake::default()
         };
-        let seen = Seen::default();
-        let read = read_board(&backend, &seen, via_read, 0).await;
+        let read = read_board(&backend, via_read, 0).await;
         assert_ok(&read);
         let appended = call(
             &backend,
-            &seen,
+            cursor(&read),
             json!({"action": "note", "id": INVESTIGATION_ID, "text": "mine"}),
         )
         .await;
@@ -1263,43 +1253,6 @@ async fn reading_an_empty_board_records_the_sessions_cursor_at_its_through_seq()
             text_of(&appended).contains(r#"#6 note by Zy9x8w7v "jakub""#),
             "via_read={via_read}: {}",
             text_of(&appended)
-        );
-    }
-}
-
-#[tokio::test]
-async fn an_empty_board_read_that_leaves_entries_unseen_moves_nothing() {
-    for via_read in [false, true] {
-        let empty = |more: bool| InvestigationRead {
-            investigation: investigation(5),
-            entries: vec![],
-            through_seq: 5,
-            more,
-        };
-
-        let backend = Fake {
-            read_investigation: ok(empty(true)),
-            ..Fake::default()
-        };
-        let seen = Seen::default();
-        assert_ok(&read_board(&backend, &seen, via_read, 0).await);
-        assert_eq!(
-            seen.lock().await.get(&id()),
-            None,
-            "more, via_read={via_read}"
-        );
-
-        let backend = Fake {
-            read_investigation: ok(empty(false)),
-            ..Fake::default()
-        };
-        let seen = Seen::default();
-        seen.lock().await.touch(&id(), 2);
-        assert_ok(&read_board(&backend, &seen, via_read, 3).await);
-        assert_eq!(
-            seen.lock().await.get(&id()),
-            Some(2),
-            "a gap, via_read={via_read}"
         );
     }
 }
@@ -1335,10 +1288,9 @@ async fn a_board_entry_too_long_for_the_budget_prints_abbreviated_and_the_read_a
             }),
             ..Fake::default()
         };
-        let seen = Seen::default();
         let result = call(
             &backend,
-            &seen,
+            None,
             json!({"action": "read", "id": INVESTIGATION_ID, "since": 2}),
         )
         .await;
@@ -1354,11 +1306,11 @@ async fn a_board_entry_too_long_for_the_budget_prints_abbreviated_and_the_read_a
         );
         assert!(
             text.contains(&format!(
-                "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"since\":3}}"
+                "next: investigation {{\"action\":\"read\",\"id\":\"{INVESTIGATION_ID}\",\"seen_seq\":3,\"since\":3}}"
             )),
             "{text}"
         );
-        assert_eq!(seen.lock().await.get(&id()), Some(3));
+        assert_eq!(cursor(&result), Some(3));
     }
 }
 
@@ -1378,10 +1330,9 @@ async fn a_board_entry_that_cannot_print_is_an_error_naming_it_and_the_read_past
             }),
             ..Fake::default()
         };
-        let seen = Seen::default();
         let result = call(
             &backend,
-            &seen,
+            None,
             json!({"action": "read", "id": INVESTIGATION_ID, "since": 0,
                    "max_bytes": max_bytes}),
         )
@@ -1400,7 +1351,7 @@ async fn a_board_entry_that_cannot_print_is_an_error_naming_it_and_the_read_past
                 "max_bytes={max_bytes}: {part:?} not in {text}"
             );
         }
-        assert_eq!(seen.lock().await.get(&id()), None, "max_bytes={max_bytes}");
+        assert_eq!(cursor(&result), None, "max_bytes={max_bytes}");
         assert!(!text.contains("a larger max_bytes"), "{text}");
     }
 
@@ -1423,7 +1374,7 @@ async fn a_board_entry_that_cannot_print_is_an_error_naming_it_and_the_read_past
     };
     let result = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({"action": "read", "id": INVESTIGATION_ID, "since": 0, "max_bytes": 4096}),
     )
     .await;
@@ -1445,7 +1396,7 @@ async fn a_board_entry_that_cannot_print_is_an_error_naming_it_and_the_read_past
     };
     let result = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({"action": "read", "id": INVESTIGATION_ID, "since": 1, "max_bytes": 4096}),
     )
     .await;
@@ -1532,7 +1483,6 @@ fn paging_facts(
 }
 
 async fn follow_continuations(
-    seen: &Seen,
     mut next: Option<Json>,
     board: &[LogEntry],
     page: usize,
@@ -1553,10 +1503,8 @@ async fn follow_continuations(
             ..Fake::default()
         };
         let result = match call["tool"].as_str() {
-            Some(INVESTIGATION) => investigation::run(&backend, seen, input(arguments)).await,
-            Some("read") => {
-                read::run(&backend, seen, serde_json::from_value(arguments).unwrap()).await
-            }
+            Some(INVESTIGATION) => investigation::run(&backend, input(arguments)).await,
+            Some("read") => read::run(&backend, serde_json::from_value(arguments).unwrap()).await,
             other => panic!("{label}: a continuation to {other:?}"),
         };
         assert_eq!(
@@ -1593,7 +1541,6 @@ async fn read_paged_board(case: &BoardCase, via_read: bool) {
         read_investigation: ok(trawld_read(&case.board, case.since, case.pages.0)),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let mut arguments = if via_read {
         json!({"action": "investigation", "investigation_id": INVESTIGATION_ID,
                "since": case.since})
@@ -1604,9 +1551,9 @@ async fn read_paged_board(case: &BoardCase, via_read: bool) {
         arguments["max_bytes"] = json!(max_bytes);
     }
     let result = if via_read {
-        read::run(&backend, &seen, serde_json::from_value(arguments).unwrap()).await
+        read::run(&backend, serde_json::from_value(arguments).unwrap()).await
     } else {
-        call(&backend, &seen, arguments).await
+        call(&backend, None, arguments).await
     };
     let budget = case
         .max_bytes
@@ -1616,7 +1563,7 @@ async fn read_paged_board(case: &BoardCase, via_read: bool) {
     assert_eq!(holds, case.holds, "{label}");
     assert_eq!(dropped > 0, case.drops, "{label}");
     assert_eq!(printed.is_empty(), case.none_printed, "{label}");
-    printed.extend(follow_continuations(&seen, next, &case.board, case.pages.1, &label).await);
+    printed.extend(follow_continuations(next, &case.board, case.pages.1, &label).await);
     let expected: Vec<u64> = case
         .board
         .iter()
@@ -1646,11 +1593,9 @@ async fn write_with_unprintable_activity(label: &str, theirs: u64, page: usize, 
         )),
         ..Fake::default()
     };
-    let seen = Seen::default();
-    seen.lock().await.touch(&id(), 0);
     let result = call(
         &backend,
-        &seen,
+        Some(0),
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "mine", "max_bytes": 4096}),
     )
     .await;
@@ -1659,7 +1604,7 @@ async fn write_with_unprintable_activity(label: &str, theirs: u64, page: usize, 
     assert_eq!(first_holds, holds, "{label}");
     assert!(dropped > 0, "{label}");
     assert!(printed.is_empty(), "{label}: {printed:?}");
-    printed.extend(follow_continuations(&seen, next, &board, 50, label).await);
+    printed.extend(follow_continuations(next, &board, 50, label).await);
     let expected: Vec<u64> = board.iter().map(|entry| entry.updated_seq).collect();
     assert_eq!(printed, expected, "{label}");
 }
@@ -1760,8 +1705,10 @@ async fn list_prints_every_investigation_on_one_line() {
         }),
         ..Fake::default()
     };
-    let result = call(&backend, &Seen::default(), json!({"action": "list"})).await;
+    let result = call(&backend, None, json!({"action": "list"})).await;
     assert_ok(&result);
+    assert_eq!(cursor(&result), None);
+    assert_eq!(backend.calls().len(), 1);
     let text = text_of(&result);
     assert!(text.starts_with("2 investigations, 1 open."), "{text}");
     assert!(
@@ -1804,15 +1751,16 @@ async fn every_reply_validates_against_the_output_schema() {
         create_investigation: ok((true, investigation(0))),
         ..Fake::default()
     };
-    let seen = Seen::default();
+    let mut prior = None;
     for arguments in [
         json!({"action": "create", "title": "t", "question": "q"}),
         json!({"action": "read", "id": INVESTIGATION_ID, "max_bytes": 4096}),
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "a"}),
         json!({"action": "note", "id": INVESTIGATION_ID, "text": "b"}),
     ] {
-        let result = call(&backend, &seen, arguments.clone()).await;
+        let result = call(&backend, prior, arguments.clone()).await;
         assert_ok(&result);
+        prior = cursor(&result);
         let mirror = result.structured_content.unwrap();
         let errors: Vec<String> = validator
             .iter_errors(&mirror)
@@ -1985,9 +1933,7 @@ async fn every_accepted_write_keeps_its_acknowledgement_at_every_budget() {
                 arguments["max_bytes"] = json!(max_bytes);
                 let action = arguments["action"].as_str().unwrap().to_owned();
                 let label = format!("{action} fill={fill:?} max_bytes={max_bytes}");
-                let seen = Seen::default();
-                seen.lock().await.touch(&id(), 1);
-                let result = call(&backend, &seen, arguments).await;
+                let result = call(&backend, Some(1), arguments).await;
                 assert_ne!(result.is_error, Some(true), "{label}: {}", text_of(&result));
                 assert!(used_bytes(&result) <= max_bytes as usize, "{label}");
                 validate_against(INVESTIGATION, &result);
@@ -2003,7 +1949,7 @@ async fn every_accepted_write_keeps_its_acknowledgement_at_every_budget() {
                     );
                     assert_eq!(mirror["investigation"]["seq"], json!(0), "{label}");
                     assert!(text.contains(", seq 0"), "{label}: {text}");
-                    assert_eq!(seen.lock().await.get(&id()), Some(1), "{label}");
+                    assert_eq!(cursor(&result), Some(1), "{label}");
                 } else {
                     assert!(
                         first.contains(&format!("#{seq}")) || first.contains(&format!("seq {seq}")),
@@ -2031,10 +1977,9 @@ async fn a_create_with_maximal_metadata_at_the_minimum_prints_the_id_first() {
             create_investigation: ok((true, board.clone())),
             ..Fake::default()
         };
-        let seen = Seen::default();
         let result = call(
             &backend,
-            &seen,
+            None,
             json!({"action": "create", "title": board.title, "question": board.question,
                    "scope": board.scope, "max_bytes": 4096}),
         )
@@ -2046,8 +1991,7 @@ async fn a_create_with_maximal_metadata_at_the_minimum_prints_the_id_first() {
             first.starts_with(&format!("Created investigation \"{minted}\"")),
             "{first}"
         );
-        let minted = InvestigationId::parse(&minted).unwrap();
-        assert_eq!(seen.lock().await.get(&minted), Some(0));
+        assert_eq!(cursor(&result), Some(0));
     }
 }
 
@@ -2068,7 +2012,7 @@ async fn an_empty_board_with_maximal_metadata_reads_at_every_budget() {
             let label = format!("fill={fill:?} max_bytes={max_bytes}");
             let from_tool = call(
                 &backend,
-                &Seen::default(),
+                None,
                 json!({"action": "read", "id": INVESTIGATION_ID, "max_bytes": max_bytes}),
             )
             .await;
@@ -2077,7 +2021,7 @@ async fn an_empty_board_with_maximal_metadata_reads_at_every_budget() {
                 "max_bytes": max_bytes
             }))
             .unwrap();
-            let from_read = read::run(&backend, &Seen::default(), read_input).await;
+            let from_read = read::run(&backend, read_input).await;
             for (tool, result) in [
                 (INVESTIGATION, &from_tool),
                 (trawl_mcp::tools::schema::READ, &from_read),
@@ -2169,11 +2113,9 @@ async fn the_read_an_abbreviated_echo_names_prints_the_entry_at_every_budget() {
         };
         for max_bytes in BUDGETS {
             let label = format!("fill={fill:?} max_bytes={max_bytes}");
-            let seen = Seen::default();
-            seen.lock().await.touch(&id(), 3);
             let result = call(
                 &backend,
-                &seen,
+                Some(3),
                 json!({"action": "read", "id": INVESTIGATION_ID, "since": 3,
                        "max_bytes": max_bytes}),
             )
@@ -2186,7 +2128,7 @@ async fn the_read_an_abbreviated_echo_names_prints_the_entry_at_every_budget() {
                 "{label}: {}",
                 text_of(&result)
             );
-            assert_eq!(seen.lock().await.get(&id()), Some(4), "{label}");
+            assert_eq!(cursor(&result), Some(4), "{label}");
         }
     }
 }
@@ -2238,11 +2180,7 @@ async fn seen_moves_only_after_a_fitted_success() {
         // A create never moves an existing cursor, so it runs untouched.
         let cursors: &[Option<u64>] = if create { &[None] } else { &[None, Some(1)] };
         for &cursor in cursors {
-            let seen = Seen::default();
-            if let Some(cursor) = cursor {
-                seen.lock().await.touch(&id(), cursor);
-            }
-            let result = call(&backend, &seen, arguments.clone()).await;
+            let result = call(&backend, cursor, arguments.clone()).await;
             assert_eq!(result.is_error, Some(true), "{arguments} {cursor:?}");
             let text = text_of(&result);
             assert!(text.contains(INVESTIGATION_ID), "{arguments}: {text}");
@@ -2259,23 +2197,21 @@ async fn seen_moves_only_after_a_fitted_success() {
                     "{arguments}: {text}"
                 );
             }
-            assert_eq!(seen.lock().await.get(&id()), cursor, "{arguments}");
+            assert_eq!(support::cursor(&result), cursor, "{arguments}");
         }
     }
     let backend = Fake {
         create_investigation: ok((true, investigation(0))),
         ..Fake::default()
     };
-    let seen = Seen::default();
-    assert_ok(
-        &call(
-            &backend,
-            &seen,
-            json!({"action": "create", "id": INVESTIGATION_ID, "title": "t", "question": "q"}),
-        )
-        .await,
-    );
-    assert_eq!(seen.lock().await.get(&id()), Some(0));
+    let result = call(
+        &backend,
+        None,
+        json!({"action": "create", "id": INVESTIGATION_ID, "title": "t", "question": "q"}),
+    )
+    .await;
+    assert_ok(&result);
+    assert_eq!(cursor(&result), Some(0));
 }
 
 use trawl_api::investigations::Actor;
@@ -2341,7 +2277,7 @@ async fn a_board_prints_format_characters_in_stored_text_escaped_in_the_text_and
     };
     let result = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({"action": "read", "id": INVESTIGATION_ID}),
     )
     .await;
@@ -2418,10 +2354,9 @@ async fn a_write_echo_and_its_activity_print_format_characters_escaped() {
         ]),
         ..Fake::default()
     };
-    let seen = Seen::default();
     let note_call = |text: &str| json!({"action": "note", "id": INVESTIGATION_ID, "text": text});
-    let _ = call(&backend, &seen, note_call("mine")).await;
-    let result = call(&backend, &seen, note_call(&hostile("echoed"))).await;
+    let first = call(&backend, None, note_call("mine")).await;
+    let result = call(&backend, cursor(&first), note_call(&hostile("echoed"))).await;
     assert_ok(&result);
     let text = text_of(&result);
     assert_no_raw_format_char(text);
@@ -2468,7 +2403,7 @@ async fn a_create_echo_prints_a_title_with_format_characters_escaped() {
     };
     let result = call(
         &backend,
-        &Seen::default(),
+        None,
         json!({
             "action": "create",
             "title": hostile("title"),
@@ -2500,4 +2435,126 @@ fn the_fitter_counts_a_format_character_as_its_escape() {
     // scalars (3 + 3 bytes) and leaves out the six bytes of the third.
     assert_eq!(cut_escaped(text, 12), Some((6, 6)));
     assert_eq!(cut_escaped(text, 11), Some((3, 12)));
+}
+
+#[tokio::test]
+async fn board_pages_keep_progress_separate_from_since_on_both_tools() {
+    for (tool, base) in [
+        (
+            "read",
+            json!({"action":"investigation", "investigation_id":INVESTIGATION_ID}),
+        ),
+        (
+            INVESTIGATION,
+            json!({"action":"read", "id":INVESTIGATION_ID}),
+        ),
+    ] {
+        for (since, last, through, more, expected) in [
+            (20, 30, 30, false, 10),
+            (20, 25, 25, true, 10),
+            (0, 5, 5, true, 10),
+            (10, 30, 30, false, 30),
+            (10, 10, 31, false, 31),
+            (10, 10, 31, true, 10),
+            (10, 15, 15, true, 15),
+            (0, 5, 5, false, 10),
+        ] {
+            let backend = Fake {
+                read_investigation: ok(InvestigationRead {
+                    investigation: investigation(through),
+                    entries: (since + 1..=last)
+                        .map(|seq| note(seq, human(), "entry"))
+                        .collect(),
+                    through_seq: through,
+                    more,
+                }),
+                ..Fake::default()
+            };
+            let mut args = base.clone();
+            args["since"] = json!(since);
+            args["seen_seq"] = json!(10);
+            let result = trawl_mcp::tools::dispatch(
+                tool,
+                Some(args.as_object().unwrap().clone()),
+                &backend,
+                trawl_api::zone::DisplayZone::Utc,
+            )
+            .await
+            .unwrap();
+            assert_ok(&result);
+            assert_eq!(cursor(&result), Some(expected), "{tool} {args}");
+            assert_eq!(
+                backend.calls(),
+                [format!(
+                    "read_investigation {INVESTIGATION_ID} {since} Some(50)"
+                )]
+            );
+            let page = block(&result, "entries");
+            assert_eq!(page["since"], since);
+            if more {
+                let next = &page["continuation"];
+                assert_eq!(next["tool"], tool);
+                assert_eq!(next["arguments"]["since"], last);
+                assert_eq!(next["arguments"]["seen_seq"], expected);
+                assert!(text_of(&result).contains(&format!("next: {tool} {}", next["arguments"])));
+            } else {
+                assert!(page.get("continuation").is_none());
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn list_refuses_a_board_cursor_before_dispatch_and_echoes_it() {
+    let backend = Fake::default();
+    let result = call(&backend, Some(10), json!({"action":"list"})).await;
+    assert_eq!(result.is_error, Some(true));
+    assert!(text_of(&result).contains("does not take seen_seq"));
+    assert_eq!(cursor(&result), Some(10));
+    assert!(backend.calls().is_empty());
+}
+
+#[tokio::test]
+async fn callers_on_one_board_each_get_activity_after_their_own_cursor() {
+    let response = |since: u64| {
+        appended(
+            note(6, agent(), "mine"),
+            Some(activity(
+                (since + 1..=5)
+                    .map(|seq| note(seq, human(), "theirs"))
+                    .collect(),
+                false,
+            )),
+        )
+    };
+    let backend = Fake {
+        append_entry: answers(vec![response(3), response(1), response(3)]),
+        ..Fake::default()
+    };
+    for (index, seq) in [3, 1, 3].into_iter().enumerate() {
+        let result = call(
+            &backend,
+            Some(seq),
+            json!({"action":"note","id":INVESTIGATION_ID,"text":"mine"}),
+        )
+        .await;
+        assert_ok(&result);
+        assert_eq!(sent(&backend.calls()[index])["seen_seq"], seq);
+        assert_eq!(theirs_printed(&result), (seq + 1..=5).collect::<Vec<_>>());
+        assert_eq!(cursor(&result), Some(5));
+    }
+}
+
+#[tokio::test]
+async fn a_decode_failure_still_echoes_a_valid_cursor() {
+    let backend = Fake::default();
+    let result = call(
+        &backend,
+        Some(12),
+        json!({"action":"read", "id":INVESTIGATION_ID, "since":-1}),
+    )
+    .await;
+    assert_eq!(result.is_error, Some(true));
+    assert_eq!(cursor(&result), Some(12));
+    assert!(backend.calls().is_empty());
 }

@@ -104,6 +104,7 @@ pub fn search_text(reply: &SearchReply, budget: Budget) -> String {
         activity::attached_lines(attached, budget, &mut lines);
     }
     hint_lines(&reply.hints, &mut lines);
+    activity::cursor_line(reply.seen_seq, &mut lines);
     next_action_lines(&reply.next_actions, &mut lines);
     if let Some(view) = &reply.result {
         tail_lines(view, budget, !reply.next_actions.is_empty(), &mut lines);
@@ -129,6 +130,7 @@ pub fn read_text(reply: &ReadReply, budget: Budget) -> String {
     if let Some(entries) = &reply.entries {
         activity::board_lines(entries, budget, &mut lines);
     }
+    activity::cursor_line(reply.seen_seq, &mut lines);
     next_action_lines(&reply.next_actions, &mut lines);
     if let Some(view) = &reply.result {
         tail_lines(view, budget, !reply.next_actions.is_empty(), &mut lines);
@@ -242,6 +244,11 @@ impl Fit for SearchReply {
     }
     fn validation_mut(&mut self) -> Option<&mut ValidationView> {
         self.validation.as_mut()
+    }
+    fn update_cursor(&mut self) {
+        if let Some(attached) = &mut self.investigation {
+            activity::attached_progress(attached, &mut self.seen_seq, &mut self.next_actions);
+        }
     }
     fn activity_mut(&mut self) -> Option<&mut crate::reply::ActivityView> {
         self.investigation.as_mut()?.activity.as_mut()

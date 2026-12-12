@@ -24,37 +24,31 @@ use trawl_client::{
 use super::schema::{INVESTIGATION, InvestigationInput, RowRef, StatusWord};
 use crate::backend::Backend;
 use crate::render::activity::{
-    self, Continue, activity_view, board_through, board_view, entry_view, investigation_view,
-    printed_through, summary_view,
+    self, Continue, activity_view, board_view, entry_view, investigation_view, summary_view,
 };
 use crate::render::refusal::{self, error_result};
 use crate::render::rows::json_string;
 use crate::render::{Budget, one_line};
 use crate::reply::{ActivityView, InvestigationAction, InvestigationReply, InvestigationView};
-use crate::session::{Seen, SeenGuard};
 
 /// The most entries one board read asks trawld for: as many as trawld's
 /// activity allowance, so a board page and an activity block print alike.
 pub const BOARD_PAGE_ENTRIES: u64 = 50;
 
-pub async fn run<B: Backend>(
-    backend: &B,
-    seen: &Seen,
-    input: InvestigationInput,
-) -> CallToolResult {
+pub async fn run<B: Backend>(backend: &B, input: InvestigationInput) -> CallToolResult {
     let budget = Budget::new(input.max_bytes);
     if let Err(refused) = check(&input) {
         return refused;
     }
     match input.action {
-        InvestigationAction::Create => create(backend, seen, &input, budget).await,
-        InvestigationAction::Read => read(backend, seen, &input, budget).await,
+        InvestigationAction::Create => create(backend, &input, budget).await,
+        InvestigationAction::Read => read(backend, &input, budget).await,
         InvestigationAction::List => list(backend, budget).await,
         InvestigationAction::Note | InvestigationAction::Finding | InvestigationAction::Keep => {
-            append(backend, seen, &input, budget).await
+            append(backend, &input, budget).await
         }
-        InvestigationAction::FindingStatus => finding_status(backend, seen, &input, budget).await,
-        InvestigationAction::Status => status(backend, seen, &input, budget).await,
+        InvestigationAction::FindingStatus => finding_status(backend, &input, budget).await,
+        InvestigationAction::Status => status(backend, &input, budget).await,
     }
 }
 
@@ -76,12 +70,12 @@ fn action_word(action: InvestigationAction) -> &'static str {
 fn takes(action: InvestigationAction) -> (&'static [&'static str], &'static [&'static str]) {
     match action {
         InvestigationAction::Create => (
-            &["id", "title", "question", "scope"],
+            &["id", "title", "question", "scope", "seen_seq"],
             &["title", "question"],
         ),
-        InvestigationAction::Read => (&["id", "since"], &["id"]),
+        InvestigationAction::Read => (&["id", "since", "seen_seq"], &["id"]),
         InvestigationAction::List => (&[], &[]),
-        InvestigationAction::Note => (&["id", "text"], &["id", "text"]),
+        InvestigationAction::Note => (&["id", "text", "seen_seq"], &["id", "text"]),
         InvestigationAction::Finding => (
             &[
                 "id",
@@ -90,19 +84,20 @@ fn takes(action: InvestigationAction) -> (&'static [&'static str], &'static [&'s
                 "references",
                 "counterevidence",
                 "remaining_question",
+                "seen_seq",
             ],
             &["id", "statement", "status"],
         ),
         InvestigationAction::Keep => (
-            &["id", "result_id", "rows", "reason"],
+            &["id", "result_id", "rows", "reason", "seen_seq"],
             &["id", "result_id", "rows", "reason"],
         ),
         InvestigationAction::FindingStatus => (
-            &["id", "finding_seq", "status", "expected_seq"],
+            &["id", "finding_seq", "status", "expected_seq", "seen_seq"],
             &["id", "finding_seq", "status", "expected_seq"],
         ),
         InvestigationAction::Status => (
-            &["id", "status", "expected_seq"],
+            &["id", "status", "expected_seq", "seen_seq"],
             &["id", "status", "expected_seq"],
         ),
     }
@@ -126,6 +121,7 @@ fn given(input: &InvestigationInput) -> Vec<&'static str> {
         ("finding_seq", input.finding_seq.is_some()),
         ("expected_seq", input.expected_seq.is_some()),
         ("since", input.since.is_some()),
+        ("seen_seq", input.seen_seq.is_some()),
     ]
     .into_iter()
     .filter_map(|(name, present)| present.then_some(name))
@@ -381,7 +377,6 @@ pub(crate) fn advice(
 
 async fn create<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: &InvestigationInput,
     budget: Budget,
 ) -> CallToolResult {
@@ -392,7 +387,6 @@ async fn create<B: Backend>(
         question: input.question.clone().unwrap_or_default(),
         scope: input.scope.clone().unwrap_or_default(),
     };
-    let mut guard = seen.lock().await;
     let (created, investigation) = match backend.create_investigation(id.as_str(), &request).await {
         Ok(answer) => answer,
         Err(error) => return refused(InvestigationAction::Create, Some(&id), &error),
@@ -410,6 +404,7 @@ async fn create<B: Backend>(
     };
     let reply = InvestigationReply {
         outcome,
+        seen_seq: input.seen_seq.or(Some(investigation.seq)),
         action: InvestigationAction::Create,
         investigation: Some(investigation_view(&investigation)),
         entry: None,
@@ -420,27 +415,16 @@ async fn create<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    match acknowledged(reply, budget, &id) {
-        Ok(result) => {
-            guard.touch(&id, investigation.seq);
-            result
-        }
-        Err(unfitted) => unfitted,
-    }
+    acknowledged(reply, budget, &id)
 }
 
 /// The reply to a write trawld accepted on investigation `id`, fitted
 /// under `budget`; or, when not even its acknowledgement fits, an error
-/// that still opens with it. The caller moves the session's bookkeeping
-/// only on `Ok`.
-fn acknowledged(
-    reply: InvestigationReply,
-    budget: Budget,
-    id: &InvestigationId,
-) -> Result<CallToolResult, CallToolResult> {
+/// that still opens with it.
+fn acknowledged(reply: InvestigationReply, budget: Budget, id: &InvestigationId) -> CallToolResult {
     let outcome = one_line(&reply.outcome);
     let action = reply.action;
-    activity::fit_written(reply, budget, id.as_str()).ok_or_else(|| {
+    activity::fit_written(reply, budget, id.as_str()).unwrap_or_else(|| {
         let mut lines = vec![outcome, activity::does_not_fit(INVESTIGATION, budget)];
         if action == InvestigationAction::Create {
             lines.push(recovery(id));
@@ -458,15 +442,13 @@ fn recovery(id: &InvestigationId) -> String {
     )
 }
 
-pub(crate) async fn board<'a, B: Backend>(
+pub(crate) async fn board<B: Backend>(
     backend: &B,
-    seen: &'a Seen,
     id: &InvestigationId,
     since: u64,
     tool: Continue,
     action: InvestigationAction,
-) -> Result<(InvestigationView, ActivityView, String, SeenGuard<'a>), CallToolResult> {
-    let guard = seen.lock().await;
+) -> Result<(InvestigationView, ActivityView, String), CallToolResult> {
     let read = backend
         .read_investigation(id.as_str(), since, Some(BOARD_PAGE_ENTRIES))
         .await
@@ -478,25 +460,18 @@ pub(crate) async fn board<'a, B: Backend>(
         view.status,
         view.seq
     );
-    Ok((
-        view,
-        board_view(id.as_str(), since, &read, tool),
-        outcome,
-        guard,
-    ))
+    Ok((view, board_view(id.as_str(), since, &read, tool), outcome))
 }
 
 async fn read<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: &InvestigationInput,
     budget: Budget,
 ) -> CallToolResult {
     let id = id_of(input);
     let since = input.since.unwrap_or(0);
-    let (view, entries, outcome, mut guard) = match board(
+    let (view, entries, outcome) = match board(
         backend,
-        seen,
         &id,
         since,
         Continue::Investigation,
@@ -509,6 +484,7 @@ async fn read<B: Backend>(
     };
     let reply = InvestigationReply {
         outcome,
+        seen_seq: input.seen_seq,
         action: InvestigationAction::Read,
         investigation: Some(view),
         entry: None,
@@ -519,9 +495,7 @@ async fn read<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    let result = activity::fit_entries(reply, budget, INVESTIGATION);
-    guard.printed(&id, since, board_through(&result, &["entries"]));
-    result
+    activity::fit_entries(reply, budget, INVESTIGATION)
 }
 
 async fn list<B: Backend>(backend: &B, budget: Budget) -> CallToolResult {
@@ -544,6 +518,7 @@ async fn list<B: Backend>(backend: &B, budget: Budget) -> CallToolResult {
                 "investigations"
             }
         ),
+        seen_seq: None,
         action: InvestigationAction::List,
         investigation: None,
         entry: None,
@@ -585,7 +560,7 @@ fn append_entry(input: &InvestigationInput, seen_seq: Option<u64>) -> AppendEntr
 
 fn first_touch(id: &InvestigationId, seq: u64) -> String {
     format!(
-        "this session starts following this investigation at #{seq}; what other keys wrote \
+        "following from #{seq}; what other keys wrote \
          before it is on the board, which investigation action=read id={} since=0 prints",
         id.as_str()
     )
@@ -607,35 +582,13 @@ fn written_activity(
     }
 }
 
-/// Record what the fitted reply `result` to a write showed. With no
-/// `seen_seq` sent, the session starts following `id` at `written`, the
-/// entry the write wrote, never at the investigation's header, which can
-/// count another key's later entry. With one, `seen` moves through the
-/// activity the reply printed and no further: not to trawld's
-/// `through_seq`, and not past an entry the budget dropped. The caller
-/// holds `guard` from the moment it read `seen_seq`.
-fn record_written(
-    guard: &mut SeenGuard<'_>,
-    id: &InvestigationId,
-    seen_seq: Option<u64>,
-    written: &LogEntry,
-    result: &CallToolResult,
-) {
-    match seen_seq {
-        None => guard.touch(id, written.updated_seq),
-        Some(since) => guard.printed(id, since, printed_through(result, &["activity"])),
-    }
-}
-
 async fn append<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: &InvestigationInput,
     budget: Budget,
 ) -> CallToolResult {
     let id = id_of(input);
-    let mut guard = seen.lock().await;
-    let seen_seq = guard.get(&id);
+    let seen_seq = input.seen_seq;
     let answer = match backend
         .append_entry(id.as_str(), &append_entry(input, seen_seq))
         .await
@@ -653,6 +606,7 @@ async fn append<B: Backend>(
             entry.seq,
             json_string(id.as_str())
         ),
+        seen_seq: Some(seen_seq.unwrap_or(answer.entry.updated_seq)),
         action: input.action,
         investigation: None,
         entry: Some(entry),
@@ -663,24 +617,17 @@ async fn append<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    let result = match acknowledged(reply, budget, &id) {
-        Ok(result) => result,
-        Err(unfitted) => return unfitted,
-    };
-    record_written(&mut guard, &id, seen_seq, &answer.entry, &result);
-    result
+    acknowledged(reply, budget, &id)
 }
 
 async fn finding_status<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: &InvestigationInput,
     budget: Budget,
 ) -> CallToolResult {
     let id = id_of(input);
     let finding_seq = input.finding_seq.unwrap_or_default();
-    let mut guard = seen.lock().await;
-    let seen_seq = guard.get(&id);
+    let seen_seq = input.seen_seq;
     let request = FindingStatusUpdate {
         expected_seq: input.expected_seq.unwrap_or_default(),
         seen_seq,
@@ -706,6 +653,7 @@ async fn finding_status<B: Backend>(
             word_of(request.status),
             entry.seq
         ),
+        seen_seq: Some(seen_seq.unwrap_or(answer.entry.updated_seq)),
         action: InvestigationAction::FindingStatus,
         investigation: None,
         entry: Some(entry),
@@ -716,12 +664,7 @@ async fn finding_status<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    let result = match acknowledged(reply, budget, &id) {
-        Ok(result) => result,
-        Err(unfitted) => return unfitted,
-    };
-    record_written(&mut guard, &id, seen_seq, &answer.entry, &result);
-    result
+    acknowledged(reply, budget, &id)
 }
 
 fn word_of(status: FindingStatus) -> &'static str {
@@ -735,7 +678,6 @@ fn word_of(status: FindingStatus) -> &'static str {
 
 async fn status<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: &InvestigationInput,
     budget: Budget,
 ) -> CallToolResult {
@@ -744,8 +686,7 @@ async fn status<B: Backend>(
         .status
         .and_then(investigation_status)
         .unwrap_or(InvestigationStatus::Open);
-    let mut guard = seen.lock().await;
-    let seen_seq = guard.get(&id);
+    let seen_seq = input.seen_seq;
     let request = PatchInvestigation {
         expected_seq: input.expected_seq.unwrap_or_default(),
         seen_seq,
@@ -767,6 +708,7 @@ async fn status<B: Backend>(
             view.status,
             view.seq
         ),
+        seen_seq: Some(seen_seq.unwrap_or(answer.entry.updated_seq)),
         action: InvestigationAction::Status,
         investigation: Some(view),
         entry: None,
@@ -777,12 +719,7 @@ async fn status<B: Backend>(
         investigations_dropped_to_fit: 0,
         next_actions: Vec::new(),
     };
-    let result = match acknowledged(reply, budget, &id) {
-        Ok(result) => result,
-        Err(unfitted) => return unfitted,
-    };
-    record_written(&mut guard, &id, seen_seq, &answer.entry, &result);
-    result
+    acknowledged(reply, budget, &id)
 }
 
 #[cfg(test)]

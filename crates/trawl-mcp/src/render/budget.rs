@@ -95,6 +95,7 @@ pub(crate) trait Fit: Serialize + Clone {
     fn correlation_mut(&mut self) -> Option<&mut CorrelationView> {
         None
     }
+    fn update_cursor(&mut self) {}
     fn activity_mut(&mut self) -> Option<&mut ActivityView> {
         None
     }
@@ -301,7 +302,7 @@ pub(crate) fn omit_columns(view: &mut ResultView, omit: impl Fn(usize) -> bool) 
 }
 
 /// An attached reply's activity entries are all gone first: a dropped entry
-/// prints again on the session's next attached call, and a dropped list
+/// prints again on the next call with the returned cursor, and a dropped list
 /// entry is part of the answer lost.
 fn most_entries<R: Fit>(
     reply: &R,
@@ -507,6 +508,7 @@ fn most_rows<R: Fit>(
 /// candidate says so instead.
 fn keeping<R: Fit>(reply: &R, kept: usize, rows: usize, page_rows: Option<u64>) -> R {
     let mut candidate = reply.clone();
+    candidate.update_cursor();
     let Some((result_id, offset, first_column, projection)) = candidate.view_mut().map(|view| {
         keep_rows(view, kept, rows);
         (

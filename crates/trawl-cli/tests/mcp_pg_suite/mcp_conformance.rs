@@ -858,6 +858,24 @@ async fn every_tool(
         "{case}: {}",
         investigations.text
     );
+    assert!(
+        !investigations.text.contains("seen_seq="),
+        "a list carries no board cursor, {case}: {}",
+        investigations.text
+    );
+    // A list spans boards, so a seen_seq sent to it is refused before
+    // trawld sees the call (not the permission refusal above) and printed
+    // back unchanged.
+    let cursor_on_list = mcp
+        .call("investigation", json!({"action": "list", "seen_seq": 7}))
+        .await;
+    assert!(cursor_on_list.is_error, "{case}: {}", cursor_on_list.raw);
+    assert!(
+        cursor_on_list.text.contains("seen_seq=7") && !cursor_on_list.text.contains("HTTP 403"),
+        "{case}: {}",
+        cursor_on_list.text
+    );
+    assert_eq!(cursor_on_list.structured.as_ref().unwrap()["seen_seq"], 7);
 
     let gone = mcp
         .call(

@@ -522,6 +522,34 @@ fn the_compare_input_accepts_its_windows_and_refuses_out_of_range_values() {
 }
 
 #[test]
+fn six_tools_accept_an_optional_unsigned_activity_cursor_and_echo_it_on_errors() {
+    for tool in tools() {
+        let name = tool.name.as_ref();
+        let schema = schema_value(&tool.input_schema);
+        let cursor = &schema["properties"]["seen_seq"];
+        if matches!(name, "orient" | "fields") {
+            assert!(cursor.is_null());
+            continue;
+        }
+        assert_eq!(cursor["type"], "integer", "{name}");
+        assert_eq!(cursor["minimum"].as_f64(), Some(0.0), "{name}");
+        assert!(
+            !schema["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("seen_seq"))
+        );
+        assert!(
+            validator(name, "output").is_valid(&json!({
+                "untrusted_text_notice": crate::support::NOTICE,
+                "outcome": "refused", "seen_seq": 10
+            })),
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn the_investigation_input_accepts_each_action_and_refuses_strays() {
     let investigation = validator("investigation", "input");
     for accepted in [
@@ -543,7 +571,7 @@ fn the_investigation_input_accepts_each_action_and_refuses_strays() {
         json!({"action": "delete", "id": "a"}),
         json!({"action": "status", "id": "a", "status": "gone"}),
         json!({"action": "finding", "references": [{"result_id": "r", "row": 1, "col": 2}]}),
-        json!({"action": "note", "id": "a", "text": "n", "seen_seq": 3}),
+        json!({"action": "note", "id": "a", "text": "n", "seen_seq": -1}),
         json!({"action": "read", "id": "a", "max_bytes": 32769}),
     ] {
         assert!(
@@ -556,6 +584,7 @@ fn the_investigation_input_accepts_each_action_and_refuses_strays() {
 #[test]
 fn a_filled_search_reply_validates_against_its_output_schema() {
     let reply = SearchReply {
+        seen_seq: None,
         outcome: "3 rows".to_owned(),
         mode: SearchMode::Execute,
         validation: None,
@@ -623,6 +652,7 @@ fn query_advice_metadata_is_not_in_the_output_schema() {
     assert!(names.iter().any(|name| name == "hints_dropped_to_fit"));
 
     let reply = SearchReply {
+        seen_seq: None,
         outcome: "The query is valid.".to_owned(),
         mode: SearchMode::Validate,
         validation: Some(ValidationView {
@@ -791,7 +821,7 @@ fn tool_schemas_have_only_standard_formats() {
             if direction == "output" {
                 let mut dependencies = serde_json::Map::new();
                 for key in expected["properties"].as_object().unwrap().keys() {
-                    if key != "outcome" {
+                    if key != "outcome" && key != "seen_seq" {
                         dependencies.insert(key.clone(), expected["required"].clone());
                     }
                 }

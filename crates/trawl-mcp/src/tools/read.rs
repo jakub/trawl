@@ -16,22 +16,26 @@ use super::orient::object;
 use super::schema::{DEFAULT_ROWS, MAX_ROWS, PAGE_MAX_COLUMNS, READ, ReadInput};
 use super::{continuations, follow_ups, page_rows, result_view, unencodable};
 use crate::backend::Backend;
-use crate::render::activity::{Continue, board_through};
+use crate::render::activity::Continue;
 use crate::render::budget::CELL_CONTINUATION;
 use crate::render::rows::{encode_page, json_string};
 use crate::render::{self, Budget, refusal};
 use crate::reply::InvestigationAction;
 use crate::reply::{CellView, Link, NextAction, ReadAction, ReadReply};
-use crate::session::Seen;
 
 pub const READ_LINK: &str = "read does not repeat the search URL; the search that captured this \
 result printed it";
 
-pub async fn run<B: Backend>(backend: &B, seen: &Seen, input: ReadInput) -> CallToolResult {
+pub async fn run<B: Backend>(backend: &B, input: ReadInput) -> CallToolResult {
     let budget = Budget::new(input.max_bytes);
     let rows = u64::from(input.rows.unwrap_or(DEFAULT_ROWS).clamp(1, MAX_ROWS));
     if input.action == ReadAction::Investigation {
-        return investigation(backend, seen, &input, budget).await;
+        return investigation(backend, &input, budget).await;
+    }
+    if input.seen_seq.is_some() {
+        return refusal::error_result(
+            "read takes seen_seq only with action=investigation.".to_owned(),
+        );
     }
     let Some(result_id) = input.result_id.as_deref() else {
         return refusal::error_result(format!(
@@ -51,7 +55,6 @@ pub async fn run<B: Backend>(backend: &B, seen: &Seen, input: ReadInput) -> Call
 
 async fn investigation<B: Backend>(
     backend: &B,
-    seen: &Seen,
     input: &ReadInput,
     budget: Budget,
 ) -> CallToolResult {
@@ -66,9 +69,8 @@ async fn investigation<B: Backend>(
         );
     };
     let since = input.since.unwrap_or(0);
-    let (view, entries, outcome, mut guard) = match super::investigation::board(
+    let (view, entries, outcome) = match super::investigation::board(
         backend,
-        seen,
         &id,
         since,
         Continue::Read,
@@ -80,6 +82,7 @@ async fn investigation<B: Backend>(
         Err(refused) => return refused,
     };
     let reply = ReadReply {
+        seen_seq: input.seen_seq,
         outcome,
         action: ReadAction::Investigation,
         result: None,
@@ -89,9 +92,7 @@ async fn investigation<B: Backend>(
         entries: Some(entries),
         next_actions: Vec::new(),
     };
-    let result = render::read(reply, budget, 0);
-    guard.printed(&id, since, board_through(&result, &["entries"]));
-    result
+    render::read(reply, budget, 0)
 }
 
 async fn page<B: Backend>(
@@ -146,6 +147,7 @@ async fn page<B: Backend>(
         None => None,
     };
     let reply = ReadReply {
+        seen_seq: None,
         outcome,
         action: ReadAction::Page,
         result: Some(view),
@@ -253,6 +255,7 @@ async fn cell<B: Backend>(
         .into_iter()
         .collect();
     let reply = ReadReply {
+        seen_seq: None,
         outcome: format!(
             "Cell at row {row}, column {column} of result {}: {} bytes of wire JSON text in all.",
             json_string(&meta.id),
