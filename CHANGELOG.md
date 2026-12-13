@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.7
+
+See the [0.9.7 release notes](docs/releases/v0.9.7.md) for the optional HTTP
+MCP listener, investigation cursors, untrusted text in tool replies, and
+fixes for live charts and terminal pastes.
+
 ## 0.9.6
 
 See the [0.9.6 release notes](docs/releases/v0.9.6.md) for batched HTTP ingest
