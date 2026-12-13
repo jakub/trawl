@@ -1,45 +1,45 @@
 Package: trawl-cli
-Version: 0.9.6-1
+Version: 0.9.7-1
 Architecture: amd64
 Maintainer: Jakub Burgis <mail@jakub.me>
-Installed-Size: 21982
-Depends: libc6 (>= 2.34), trawl-runtime (= 0.9.6-1)
-Filename: pool/trawl-cli_0.9.6-1_amd64.deb
-Size: 5864340
-MD5sum: f5de879f62a7b2d49a6ca8c626177885
-SHA1: 521f15b119cefcad5100b11b5237389cf65f5ab0
-SHA256: 5cded06fdb28882df1a5b8c572f9792ca3178d2eef7401d49b27a6c2b4c7c8b2
+Installed-Size: 22118
+Depends: libc6 (>= 2.34), trawl-runtime (= 0.9.7-1)
+Filename: pool/trawl-cli_0.9.7-1_amd64.deb
+Size: 5916284
+MD5sum: b0691a0af4508028853a3284d405758c
+SHA1: 866fe63a3670f80f261f903acc50df899093eabe
+SHA256: 296fef23a3a0ec623cfe80451575ce7eeaf97ab00f5b7e5a11e11c7a49c1e8f4
 Section: utils
 Priority: optional
 Description: CLI tool for querying logs via trawl
 
 Package: trawl-runtime
-Version: 0.9.6-1
+Version: 0.9.7-1
 Architecture: amd64
 Maintainer: Jakub Burgis <mail@jakub.me>
 Installed-Size: 68894
 Depends: libc6 (>= 2.34), libgcc-s1 (>= 3.4), libstdc++6 (>= 6)
-Filename: pool/trawl-runtime_0.9.6-1_amd64.deb
-Size: 18283668
-MD5sum: 054ae143cd21657ff8e722b9884643bd
-SHA1: a3e07212b7a55abb2abaca596c489929fa1a70a4
-SHA256: a7da1f305de7d1a102482946d21f63df33fdbc0b14d45c153c46155c3a15adae
+Filename: pool/trawl-runtime_0.9.7-1_amd64.deb
+Size: 18283710
+MD5sum: dcd7cae16778c57ae9abf9d0d7ce3bb3
+SHA1: 02808511fb695fde4f8a28ff140375ccbede8e45
+SHA256: a19d42be42289a57cb6c85ef93b42c7c77ab18cc51e28eddf4cb2c3c104187d2
 Section: libs
 Priority: optional
 Description: Trawl's verified DuckDB runtime
  Official DuckDB with built-in ICU, JSON, and Parquet support.
 
 Package: trawl-server
-Version: 0.9.6-1
+Version: 0.9.7-1
 Architecture: amd64
 Maintainer: Jakub Burgis <mail@jakub.me>
-Installed-Size: 58062
-Depends: libc6 (>= 2.34), trawl-runtime (= 0.9.6-1)
-Filename: pool/trawl-server_0.9.6-1_amd64.deb
-Size: 18223204
-MD5sum: c39332c68bc5a9b242c9cbfcbc07b659
-SHA1: 9e26b49a3be999851895792f1844c3cede8bc9f0
-SHA256: 5513c11cf72efc44f5282ba92f41a03bf63a58fbbfab99f5a35e2571903492ac
+Installed-Size: 66294
+Depends: libc6 (>= 2.34), trawl-runtime (= 0.9.7-1)
+Filename: pool/trawl-server_0.9.7-1_amd64.deb
+Size: 20223252
+MD5sum: 1d00205f0825cc6bb08ed51a0af781a0
+SHA1: a3fbf55711336596cbc8035c59d02ec0621cf5b6
+SHA256: 996905a651a215e8ba639d8f7d51ff1e7f160e255103901932b879cd10da7139
 Section: net
 Priority: optional
 Description: The trawld daemon — HTTP, Unix socket, and TCP+TLS listeners
