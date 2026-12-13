@@ -7,7 +7,7 @@
 
 use crate::common;
 use chrono::{SecondsFormat, TimeDelta, Utc};
-use common::mcp::{Call, Era, Mcp, home_as};
+use common::mcp::{Call, Era, Mcp, Session as _, home_as};
 use common::{Options, Server};
 use serde_json::{Value, json};
 use trawl_client::{
@@ -16,7 +16,7 @@ use trawl_client::{
 
 /// What the recipe in `reference/mcp.md` grants an agent that
 /// investigates.
-const INVESTIGATOR_PERMISSIONS: [&str; 5] = [
+pub(crate) const INVESTIGATOR_PERMISSIONS: [&str; 5] = [
     "query",
     "schema_read",
     "validate",
@@ -24,9 +24,9 @@ const INVESTIGATOR_PERMISSIONS: [&str; 5] = [
     "investigation_write",
 ];
 
-const EVENTS: usize = 40;
+pub(crate) const EVENTS: usize = 40;
 
-async fn server() -> (Server, String, String) {
+pub(crate) async fn server() -> (Server, String, String) {
     let server = Server::start_with(Options {
         envs: vec!["prod".to_owned()],
         ..Options::default()
@@ -60,7 +60,7 @@ async fn server() -> (Server, String, String) {
 /// The cursor a single-board reply printed (ADR-0072): `seen_seq=<n>` in
 /// its text and the same value at the top of its `structuredContent`. The
 /// next call on that board sends it back.
-fn seen_of(call: &Call) -> u64 {
+pub(crate) fn seen_of(call: &Call) -> u64 {
     let mirror = call
         .structured
         .as_ref()
@@ -99,12 +99,12 @@ fn echoes(call: &Call, sent: u64) {
     assert_eq!(seen_of(call), sent, "{}", call.raw);
 }
 
-fn id_of(mirror: &Value) -> InvestigationId {
+pub(crate) fn id_of(mirror: &Value) -> InvestigationId {
     InvestigationId::parse(mirror["investigation"]["id"].as_str().expect("an id"))
         .expect("a well-formed id")
 }
 
-async fn b_note(b: &trawl_client::HttpClient, id: &InvestigationId, text: &str) -> u64 {
+pub(crate) async fn b_note(b: &trawl_client::HttpClient, id: &InvestigationId, text: &str) -> u64 {
     b.append_entry(
         id.as_str(),
         &AppendEntry::Note {

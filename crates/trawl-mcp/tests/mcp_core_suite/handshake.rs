@@ -203,3 +203,33 @@ async fn the_dsl_reference_lists_and_reads_as_markdown_sections() {
         .await;
     assert!(missing["error"]["code"].is_i64(), "{missing}");
 }
+
+/// rmcp switches from JSON to SSE if a handler sends an intermediate
+/// message. Offer a progress token on each tool and check the first frame
+/// after every call, including the call after the final tool.
+#[tokio::test]
+async fn no_server_notifications_before_or_between_tool_replies() {
+    let mut client = start().await;
+    let table = client.request(2, "tools/list", json!({})).await;
+    for (index, tool) in table["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        let id = u64::try_from(index).unwrap() + 3;
+        let reply = client
+            .request(
+                id,
+                "tools/call",
+                json!({
+                    "name": tool["name"],
+                    "arguments": {},
+                    "_meta": { "progressToken": id }
+                }),
+            )
+            .await;
+        assert!(reply.get("method").is_none(), "{reply}");
+    }
+    client.request(100, "ping", json!({})).await;
+}

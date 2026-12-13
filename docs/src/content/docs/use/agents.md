@@ -3,7 +3,7 @@ title: Query with AI agents
 description: Connect Claude Code or Claude Desktop to Trawl through the MCP server and open search links in the browser.
 ---
 
-AI agents such as Claude can query Trawl in plain language through the local [MCP server](/reference/mcp/). Your agent runs `trawl mcp` on your machine, and `trawl mcp` talks to `trawld` using a dedicated API key.
+AI agents such as Claude can query Trawl in plain language through the local [MCP server](/reference/mcp/). Your agent runs `trawl mcp` on your machine, and `trawl mcp` talks to `trawld` using a dedicated API key. If your installation enables the MCP listener in `trawl-web`, an agent can instead connect over HTTP with no local install ([Connect over HTTP](#connect-over-http)).
 
 Before starting, make sure `trawl` is installed on the machine running your agent ([Install Trawl](/getting-started/)) and can reach your Trawl API endpoint.
 
@@ -87,6 +87,28 @@ On its first turn, Claude calls `orient` to discover your environments, services
 
 Claude Desktop launches the exact same command as Claude Code, so the same profile and environment-variable rules apply.
 
+## Connect over HTTP
+
+When an operator enables the [MCP listener](/reference/mcp/#http-transport) in `trawl-web` ([`[web.mcp]`](/reference/configuration/#webmcp), or `web.mcp` in the [Helm chart](/operate/deploy-kubernetes/#serve-mcp-over-http)), an agent connects to `/mcp` on that listener's address with its key in a header. No `trawl` binary or profile is needed on the agent's machine.
+
+1. Get a key with the five permissions in [Create a dedicated API key](#create-a-dedicated-api-key). See [A key for an HTTP MCP client or portal](/operate/access/#a-key-for-an-http-mcp-client-or-portal) for naming it.
+2. Register the server with Claude Code using the URL and host name the operator published. The header takes the form `--header "Authorization: Bearer YOUR_KEY"`. A literal key would appear in shell history and process listings. In Bash, read it from the private token file and let [Claude Code expand the header](https://code.claude.com/docs/en/mcp#environment-variable-expansion-in-mcp-json) when it connects. Keep the single quotes as shown.
+
+   ```bash
+   printf -v TRAWL_MCP_AUTH 'Bearer %s' "$(<homelab-mcp.token)"
+   export TRAWL_MCP_AUTH
+   claude mcp add --transport http trawl https://trawl-mcp.example.com/mcp \
+     --header 'Authorization: ${TRAWL_MCP_AUTH}'
+   ```
+
+3. Start `claude` in that shell and run `/mcp`. Confirm that `trawl` appears as connected. Set `TRAWL_MCP_AUTH` in each new shell before starting Claude Code.
+
+The host name in the URL must be one the operator listed in `allowed_hosts`. A request with any other `Host` header gets `403`.
+
+Over HTTP the server keeps no session. The tools and replies are the same as with `trawl mcp`. Each investigation reply carries the next `seen_seq`, and the agent passes it back on its next call for that board.
+
+Several clients can share one key, such as every chat behind an MCP portal. Their board entries then carry the same name, they do not see each other's writes as activity, and they share the key's rate and capture limits. See [A key for an HTTP MCP client or portal](/operate/access/#a-key-for-an-http-mcp-client-or-portal).
+
 ## Interpret agent results
 
 Every search response opens with a concise outcome summary followed by the metadata you need to verify the data:
@@ -127,3 +149,4 @@ See [`link_origin`](/reference/configuration/#server) for configuration details.
 - **The agent reports that the MCP server failed to start.** Run `trawl mcp --profile agent < /dev/null` in a terminal. Exit code `2` prints a single-line cause such as a blocked environment variable or a missing profile. Exit code `1` with `trawl: the MCP session did not start: the client closed the connection before initializing` confirms your profile is healthy and points to an issue in the agent's MCP configuration. See [MCP exit codes](/reference/mcp/#exit-codes).
 - **The first tool call fails.** Check the error code and request ID in the response. A `forbidden` error means the key is missing a required permission from the list above, while a rate-limit error states how long to wait before retrying.
 - **The server cannot be reached.** Because `trawl mcp` does not contact `trawld` at startup, connectivity errors appear on the first tool call. Run `trawl doctor -p agent` to see which check fails.
+- **An HTTP connection fails.** `401` means the header is missing, is not `Bearer`, or carries a key `trawld` refuses. `403` means the URL's host is not in `allowed_hosts`, or the request came from a browser. `503` means eight MCP requests are already running or `trawld` is unreachable; retry shortly. See [HTTP status codes](/reference/mcp/#http-status-codes).

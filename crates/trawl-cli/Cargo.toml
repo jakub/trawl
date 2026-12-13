@@ -55,14 +55,18 @@ clipboard = ["dep:arboard"]
 [dev-dependencies]
 axum = { workspace = true }
 fleet-auth = { workspace = true, features = ["fast-hash"] }
+hyper = { workspace = true }
+hyper-util = { workspace = true }
 insta = { workspace = true }
 jsonschema = { workspace = true }
 metrics-exporter-prometheus = { workspace = true }
 nix = { workspace = true, features = ["term"] }
+reqwest = { workspace = true }
 rustls = { workspace = true }
 sqlx = { workspace = true }
 tempfile = { workspace = true }
 tokio-rustls = { workspace = true }
+tower = { workspace = true }
 trawl-core = { workspace = true, features = ["test-support"] }
 trawl-server = { workspace = true }
 trawl-web = { workspace = true }

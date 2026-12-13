@@ -5,6 +5,9 @@
 //! A `trawl mcp` child driven over its pipes with hand-written JSON-RPC
 //! lines, for the suites that hold it to the MCP contract against a real
 //! trawld (ADR-0058, ADR-0059).
+//!
+//! [`Session`] is what those suites ask of a transport, so one body holds
+//! stdio and trawl-web's HTTP listener to the same contract (ADR-0072).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -178,16 +181,6 @@ impl Mcp {
         id
     }
 
-    pub async fn request(&mut self, method: &str, params: Value) -> Value {
-        let id = self.start(method, params).await;
-        self.response(id).await
-    }
-
-    pub async fn notify(&mut self, method: &str, params: Value) {
-        self.send(&json!({"jsonrpc": "2.0", "method": method, "params": params}))
-            .await;
-    }
-
     pub async fn response(&mut self, id: u64) -> Value {
         let answers = |line: &str| {
             serde_json::from_str::<Value>(line)
@@ -213,71 +206,6 @@ impl Mcp {
                 Err(elapsed) => panic!("no response to {id}: {elapsed}: {:?}", self.seen),
             }
         }
-    }
-
-    pub async fn open(&mut self) {
-        match self.era {
-            Era::Initialize => {
-                let init = self
-                    .request(
-                        "initialize",
-                        json!({
-                            "protocolVersion": self.era.version(),
-                            "capabilities": {},
-                            "clientInfo": {"name": "mcp_conformance", "version": "0"},
-                        }),
-                    )
-                    .await;
-                let result = &init["result"];
-                assert_eq!(result["protocolVersion"], self.era.version(), "{init}");
-                assert_eq!(result["serverInfo"]["name"], "trawl", "{init}");
-                self.notify("notifications/initialized", json!({})).await;
-            }
-            Era::Discover => {
-                let discover = self.request("server/discover", json!({})).await;
-                let result = &discover["result"];
-                let versions: Vec<&str> = result["supportedVersions"]
-                    .as_array()
-                    .unwrap_or_else(|| panic!("no supported versions: {discover}"))
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .collect();
-                assert!(versions.contains(&"2026-07-28"), "{discover}");
-                assert!(versions.contains(&"2025-11-25"), "{discover}");
-                assert_eq!(
-                    result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "trawl",
-                    "{discover}"
-                );
-                assert!(result["capabilities"]["tools"].is_object(), "{discover}");
-            }
-        }
-    }
-
-    pub async fn list_tools(&mut self) -> Vec<Value> {
-        let listed = self.request("tools/list", json!({})).await;
-        let tools = listed["result"]["tools"]
-            .as_array()
-            .unwrap_or_else(|| panic!("no tools: {listed}"))
-            .clone();
-        let names: Vec<&str> = tools
-            .iter()
-            .map(|tool| tool["name"].as_str().expect("a tool name"))
-            .collect();
-        assert_eq!(names, TOOLS, "{listed}");
-        for tool in &tools {
-            let name = tool["name"].as_str().unwrap().to_owned();
-            let validator = jsonschema::draft202012::new(&tool["outputSchema"])
-                .unwrap_or_else(|e| panic!("{name}'s outputSchema does not compile: {e}"));
-            self.outputs.insert(name, validator);
-        }
-        tools
-    }
-
-    pub async fn call(&mut self, tool: &str, arguments: Value) -> Call {
-        let response = self
-            .request("tools/call", json!({"name": tool, "arguments": arguments}))
-            .await;
-        Self::check(&self.outputs, tool, &response)
     }
 
     pub fn check(
@@ -376,6 +304,106 @@ impl Mcp {
             trailing: self.trailing,
             stderr: self.stderr.await.expect("the stderr reader"),
         }
+    }
+}
+
+/// One conversation with trawl's MCP server, over whichever transport
+/// carries it.
+pub trait Session {
+    fn era(&self) -> Era;
+
+    /// The output schemas [`Self::list_tools`] compiled, by tool name.
+    fn outputs(&mut self) -> &mut BTreeMap<String, jsonschema::Validator>;
+
+    /// Send one request and return the message that answers it.
+    async fn request(&mut self, method: &str, params: Value) -> Value;
+
+    async fn notify(&mut self, method: &str, params: Value);
+
+    async fn open(&mut self) {
+        match self.era() {
+            Era::Initialize => {
+                let version = self.era().version();
+                let init = self
+                    .request(
+                        "initialize",
+                        json!({
+                            "protocolVersion": version,
+                            "capabilities": {},
+                            "clientInfo": {"name": "mcp_conformance", "version": "0"},
+                        }),
+                    )
+                    .await;
+                let result = &init["result"];
+                assert_eq!(result["protocolVersion"], version, "{init}");
+                assert_eq!(result["serverInfo"]["name"], "trawl", "{init}");
+                self.notify("notifications/initialized", json!({})).await;
+            }
+            Era::Discover => {
+                let discover = self.request("server/discover", json!({})).await;
+                let result = &discover["result"];
+                let versions: Vec<&str> = result["supportedVersions"]
+                    .as_array()
+                    .unwrap_or_else(|| panic!("no supported versions: {discover}"))
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect();
+                assert!(versions.contains(&"2026-07-28"), "{discover}");
+                assert!(versions.contains(&"2025-11-25"), "{discover}");
+                assert_eq!(
+                    result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "trawl",
+                    "{discover}"
+                );
+                assert!(result["capabilities"]["tools"].is_object(), "{discover}");
+            }
+        }
+    }
+
+    async fn list_tools(&mut self) -> Vec<Value> {
+        let listed = self.request("tools/list", json!({})).await;
+        let tools = listed["result"]["tools"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no tools: {listed}"))
+            .clone();
+        let names: Vec<&str> = tools
+            .iter()
+            .map(|tool| tool["name"].as_str().expect("a tool name"))
+            .collect();
+        assert_eq!(names, TOOLS, "{listed}");
+        for tool in &tools {
+            let name = tool["name"].as_str().unwrap().to_owned();
+            let validator = jsonschema::draft202012::new(&tool["outputSchema"])
+                .unwrap_or_else(|e| panic!("{name}'s outputSchema does not compile: {e}"));
+            self.outputs().insert(name, validator);
+        }
+        tools
+    }
+
+    async fn call(&mut self, tool: &str, arguments: Value) -> Call {
+        let response = self
+            .request("tools/call", json!({"name": tool, "arguments": arguments}))
+            .await;
+        Mcp::check(self.outputs(), tool, &response)
+    }
+}
+
+impl Session for Mcp {
+    fn era(&self) -> Era {
+        self.era
+    }
+
+    fn outputs(&mut self) -> &mut BTreeMap<String, jsonschema::Validator> {
+        &mut self.outputs
+    }
+
+    async fn request(&mut self, method: &str, params: Value) -> Value {
+        let id = self.start(method, params).await;
+        self.response(id).await
+    }
+
+    async fn notify(&mut self, method: &str, params: Value) {
+        self.send(&json!({"jsonrpc": "2.0", "method": method, "params": params}))
+            .await;
     }
 }
 

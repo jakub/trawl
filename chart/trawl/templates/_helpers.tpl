@@ -162,3 +162,87 @@ Takes .key (the values path, for the error) and .addr.
 {{- end -}}
 {{- $port -}}
 {{- end }}
+
+{{/*
+Match trawl-config's check_allowed_host. Keep configured text out of errors.
+A bracketed IPv6 literal has eight words, or fewer with one :: gap.
+A dotted IPv4 tail takes the last two words.
+*/}}
+{{- define "trawl.validateMcpHost" -}}
+{{- $entry := .value -}}
+{{- $name := printf "web.mcp.allowedHosts[%d]" .index -}}
+{{- if or (not (typeIs "string" $entry)) (not (regexMatch `^([A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]+)?$` $entry)) -}}
+  {{- fail (printf "%s must be a host or host:port without a scheme or path. Enclose IPv6 addresses in brackets." $name) -}}
+{{- end -}}
+{{- with regexFind `:[0-9]+$` $entry -}}
+  {{- $port := regexReplaceAll "^:0*" . "" -}}
+  {{- if or (not $port) (gt (len $port) 5) (gt (atoi $port) 65535) -}}
+    {{- fail (printf "%s must use a port from 1 to 65535" $name) -}}
+  {{- end -}}
+{{- end -}}
+{{- if hasPrefix "[" $entry -}}
+  {{- $ip := first (splitList "]" (trimPrefix "[" $entry)) -}}
+  {{- $error := printf "%s must contain a valid IPv6 address inside brackets" $name -}}
+  {{- if contains "." $ip -}}
+    {{- $octet := "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])" -}}
+    {{- $ip = regexReplaceAll (printf `:%s(\.%s){3}$` $octet $octet) $ip ":0:0" -}}
+  {{- end -}}
+  {{- $parts := splitList "::" $ip -}}
+  {{- $words := 0 -}}
+  {{- range $parts -}}
+    {{- if . -}}
+      {{- if not (regexMatch `^[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*$` .) -}}
+        {{- fail $error -}}
+      {{- end -}}
+      {{- $words = add $words (len (splitList ":" .)) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not (or (and (eq (len $parts) 1) (eq $words 8)) (and (eq (len $parts) 2) (lt $words 8))) -}}
+    {{- fail $error -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Validate the enabled listener before rendering the shared trawld.toml.
+     Return the port and deadline as whole numbers for the pod and Services. */}}
+{{- define "trawl.webMcp" -}}
+{{- $mcp := .Values.web.mcp -}}
+{{- if not .Values.web.enabled -}}
+{{- fail "web.mcp.enabled=true requires web.enabled=true: the MCP listener runs in the trawl-web sidecar" -}}
+{{- end -}}
+{{- if or (not (kindIs "slice" $mcp.allowedHosts)) (not $mcp.allowedHosts) -}}
+{{- fail "web.mcp.enabled=true requires web.mcp.allowedHosts: list the Host header values MCP clients present, e.g. --set-string 'web.mcp.allowedHosts[0]=mcp.example.com'. It never falls back to loopback." -}}
+{{- end -}}
+{{- range $i, $entry := $mcp.allowedHosts -}}
+  {{- include "trawl.validateMcpHost" (dict "index" $i "value" $entry) -}}
+{{- end -}}
+{{- $port := include "trawl.wholeNumber" (dict "value" $mcp.port "max" "65535" "name" "web.mcp.port" "key" "[web.mcp] bind_addr") -}}
+{{- $timeout := include "trawl.wholeNumber" (dict "value" $mcp.toolTimeoutSecs "max" "59" "name" "web.mcp.toolTimeoutSecs" "key" "[web.mcp] tool_timeout_secs") -}}
+{{- $webPort := include "trawl.addrPort" (dict "key" "web.bindAddr" "addr" .Values.web.bindAddr) -}}
+{{- $apiPort := include "trawl.addrPort" (dict "key" "config.server.httpAddr" "addr" .Values.config.server.httpAddr) -}}
+{{- if or (eq (atoi $port) (atoi $webPort)) (eq (atoi $port) (atoi $apiPort)) -}}
+{{- fail (printf "web.mcp.port %s is already bound in the pod by web.bindAddr or config.server.httpAddr; choose another port" $port) -}}
+{{- end -}}
+{{- $syslog := .Values.config.syslog -}}
+{{- $service := .Values.service -}}
+{{/* The Service can still route to the named TCP port when ingestion is off. */}}
+{{- if and $syslog.enabled (or (and .Values.config.ingest.enabled $syslog.tcpEnabled) $service.syslog.enabled) -}}
+{{- $tcpPort := include "trawl.addrPort" (dict "key" "config.syslog.tcpAddr" "addr" $syslog.tcpAddr) -}}
+{{- if eq (atoi $port) (atoi $tcpPort) -}}
+{{- fail (printf "web.mcp.port %s conflicts with config.syslog.tcpAddr in the pod" $port) -}}
+{{- end -}}
+{{- end -}}
+{{- if $mcp.exposeOnMainService -}}
+{{- $ports := list ($service.port | int) ($service.webPort | default 8090 | int) -}}
+{{- if $service.syslog.enabled -}}
+{{- $ports = append $ports ($service.syslog.tcpPort | int) -}}
+{{- end -}}
+{{- if has (atoi $port) $ports -}}
+{{- fail (printf "web.mcp.port %s duplicates a TCP port on the main Service" $port) -}}
+{{- end -}}
+{{- end -}}
+{{- if or (not (typeIs "string" $mcp.timezone)) (not (regexMatch `^(utc|local|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$` ($mcp.timezone | trim | lower))) -}}
+{{- fail "web.mcp.timezone must be UTC, local or a fixed offset such as +02:00" -}}
+{{- end -}}
+{{- dict "port" $port "toolTimeoutSecs" $timeout | toJson -}}
+{{- end }}

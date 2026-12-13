@@ -56,6 +56,7 @@ pub const RESOURCES_TTL_MS: u64 = TOOLS_TTL_MS;
 pub struct TrawlServer<B> {
     backend: B,
     display_zone: DisplayZone,
+    deadline: Option<tokio::time::Instant>,
 }
 
 impl<B: Backend> TrawlServer<B> {
@@ -63,7 +64,14 @@ impl<B: Backend> TrawlServer<B> {
         Self {
             backend,
             display_zone,
+            deadline: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_deadline(mut self, deadline: tokio::time::Instant) -> Self {
+        self.deadline = Some(deadline);
+        self
     }
 
     pub fn backend(&self) -> &B {
@@ -112,15 +120,24 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        tokio::select! {
-            result = tools::dispatch(
-                &request.name,
-                request.arguments,
-                &self.backend,
-                self.display_zone,
-            ) => {
-                result.map(CallToolResponse::from)
+        let seen_seq = request
+            .arguments
+            .as_ref()
+            .and_then(|args| args.get("seen_seq")?.as_u64());
+        let dispatch = Box::pin(tools::dispatch(
+            &request.name,
+            request.arguments,
+            &self.backend,
+            self.display_zone,
+        ));
+        let call = async {
+            match self.deadline {
+                Some(deadline) => tools::deadline::run(deadline, seen_seq, dispatch).await,
+                None => dispatch.await,
             }
+        };
+        tokio::select! {
+            result = call => result.map(CallToolResponse::from),
             () = context.ct.cancelled() => {
                 Err(ErrorData::internal_error("the request was cancelled", None))
             }

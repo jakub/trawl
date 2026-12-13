@@ -292,6 +292,7 @@ pub(crate) fn upstream_client(
     connect: Option<&UpstreamConnect>,
 ) -> ClientBuilder {
     let builder = builder
+        .retry(reqwest::retry::never())
         .redirect(reqwest::redirect::Policy::none())
         .https_only(true)
         .no_proxy();

@@ -75,6 +75,27 @@ install -m 0600 /dev/null agent.token &&
 
 This role omits `stream`, `export`, `saved_query`, and `query_cancel` because no MCP tool uses them. The `--rate-rpm 60` flag caps the key at 60 requests per minute. Because a key's effective rate cap is the highest cap among its roles, keep the agent key on this role alone. When the 90-day key nears expiry, replace it using [Rotate or revoke an API key](#rotate-or-revoke-an-api-key).
 
+#### A key for an HTTP MCP client or portal
+
+A client of the [MCP listener](/reference/mcp/#http-transport) in `trawl-web` sends its key in an `Authorization: Bearer` header. It needs the same five permissions as the role above: `query`, `schema_read`, `validate`, `investigation_read`, and `investigation_write`. Leave out `server_manage`, which the MCP tools do not need and which would also let the key delete investigations.
+
+Name the key after who sends it, because every board entry it writes carries that name. Use a neutral name such as `homelab-mcp` for a portal that serves several AI providers, or `claude-ai` for an upstream that only claude.ai uses:
+
+```bash
+install -m 0600 /dev/null homelab-mcp.token &&
+  fleet-admin keys create --name homelab-mcp --kind service --role trawl-agent \
+    --expires 90d > homelab-mcp.token
+```
+
+Every client that sends the same static bearer, such as every chat behind one portal, acts as one key:
+
+- **Attribution.** Board entries from all of those clients carry the same key name, so a board cannot tell them apart.
+- **Activity.** An investigation's activity leaves out the caller's own key, so those clients never see each other's writes as activity. `read since=` still shows every entry.
+- **Revocation.** Revoking the key cuts off every client that uses it at once.
+- **Rate and capture limits.** The key's rate cap and `trawld`'s per-key capture limit apply to all of them together. `trawld` runs one capture at a time per key by default ([`[capture] per_key_running`](/reference/configuration/#capture)), so parallel searches queue behind each other and can approach the MCP deadline. If that happens, raise `per_key_running`, which applies to every key.
+
+Give a person or tool that should be told apart its own key. To rotate a portal's key without a gap, create the new key, change the portal's header, then revoke the old key.
+
 To let a person read agent investigations from the browser or their own `trawl mcp` profile, grant `query`, `schema_read`, and `investigation_read` (without `schema_read`, `orient` skips per-service fields as forbidden). Either assign a dedicated reader role or add the permission to an existing role:
 
 ```bash

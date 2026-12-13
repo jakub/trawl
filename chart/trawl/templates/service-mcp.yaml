@@ -1,0 +1,28 @@
+{{- /* ADR-0072: by default the MCP port gets its own ClusterIP Service, so
+     only in-cluster callers such as cloudflared reach it, whatever
+     service.type publishes. web.mcp.exposeOnMainService moves it onto the
+     main Service instead. */ -}}
+{{- if and .Values.web.mcp.enabled (not .Values.web.mcp.exposeOnMainService) -}}
+{{- $mcp := include "trawl.webMcp" . | fromJson -}}
+{{- $name := include "trawl.fullname" . -}}
+{{- if gt (len $name) 59 -}}
+{{- /* Keep shared prefixes distinct and stay shorter than the main Service
+       even when the original name already ends in -mcp. */ -}}
+{{- $name = printf "%s-%s" ($name | trunc 45 | trimSuffix "-") ($name | sha256sum | trunc 8) -}}
+{{- end -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-mcp
+  labels:
+    {{- include "trawl.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: mcp
+      port: {{ $mcp.port }}
+      targetPort: mcp
+      protocol: TCP
+  selector:
+    {{- include "trawl.selectorLabels" . | nindent 4 }}
+{{- end }}

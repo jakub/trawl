@@ -9,7 +9,9 @@
 use std::path::PathBuf;
 
 use clap::{CommandFactory as _, FromArgMatches as _, Parser};
+use futures::FutureExt as _;
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::prelude::*;
 use trawl_web::config::ResolvedConfig;
 use trawl_web::listener::{self, ConnectionTimeouts};
 use trawl_web::routes;
@@ -102,11 +104,24 @@ fn doctor_usage_error(error: &clap::Error) -> u8 {
 }
 
 async fn serve() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt()
-        .with_ansi(trawl_config::color::stdout_ansi())
-        .with_env_filter(
+    // rmcp logs whole messages at trace and rejected headers at warn.
+    // Transport tasks run outside the handler's span. Filter at the sink,
+    // independently of the operator's requested verbosity.
+    let safe_targets = tracing_subscriber::filter::filter_fn(|meta| {
+        matches!(
+            meta.target().split("::").next(),
+            Some("trawl_web" | "fleet_auth")
+        )
+    });
+    tracing_subscriber::registry()
+        .with(
             EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| EnvFilter::new(trawl_web::DEFAULT_LOG_FILTER)),
+        )
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(trawl_config::color::stdout_ansi())
+                .with_filter(safe_targets),
         )
         .init();
 
@@ -126,20 +141,42 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let bind_addr = resolved.bind_addr.clone();
+    let mcp_listener = if resolved.mcp.enabled {
+        let addr = resolved
+            .mcp
+            .bind_addr
+            .as_deref()
+            .expect("validated MCP bind address");
+        Some(tokio::net::TcpListener::bind(addr).await?)
+    } else {
+        None
+    };
     let state = AppState::from_config(resolved)?;
     // Held for the life of the process; `None` under the platform roots.
     let _ca_reread = state.spawn_upstream_ca_reread(CA_REREAD_INTERVAL);
-    let router = routes::build(state);
+    let router = routes::build(state.clone());
 
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
     tracing::info!(addr = %listener.local_addr()?, "trawl-web listening");
-    listener::serve(
+    let shutdown = shutdown_signal().shared();
+    let web = listener::serve(
         listener,
         router,
         ConnectionTimeouts::DEFAULT,
-        shutdown_signal(),
-    )
-    .await;
+        shutdown.clone(),
+    );
+    if let Some(mcp) = mcp_listener {
+        tracing::info!(addr = %mcp.local_addr()?, "MCP listening");
+        let tools = listener::serve(
+            mcp,
+            trawl_web::mcp::router(state),
+            ConnectionTimeouts::DEFAULT,
+            shutdown,
+        );
+        tokio::join!(web, tools);
+    } else {
+        web.await;
+    }
     Ok(())
 }
 

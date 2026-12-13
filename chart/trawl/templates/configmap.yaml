@@ -273,6 +273,16 @@ data:
     {{- with $trust.caPath }}
     upstream_ca_path = {{ . | toJson }}
     {{- end }}
+    {{- if .Values.web.mcp.enabled }}
+    {{- $mcp := include "trawl.webMcp" . | fromJson }}
+
+    [web.mcp]
+    enabled = true
+    bind_addr = {{ printf "0.0.0.0:%s" $mcp.port | quote }}
+    allowed_hosts = [{{ range $i, $h := .Values.web.mcp.allowedHosts }}{{ if $i }}, {{ end }}{{ $h | toJson }}{{ end }}]
+    tool_timeout_secs = {{ $mcp.toolTimeoutSecs }}
+    timezone = {{ .Values.web.mcp.timezone | toJson }}
+    {{- end }}
     {{- end }}
     {{- /* The data root holds the Parquet files and the WAL holds acknowledged
          events (ADR-0041), so both must land on the data volume (ADR-0056).

@@ -276,6 +276,16 @@ impl Server {
             .expect("unassign the role");
     }
 
+    /// The id of every investigation, read from the app-state database
+    /// itself and in id order: no route's filter or paging stands between
+    /// a test and the count.
+    pub async fn investigation_ids(&self) -> Vec<String> {
+        sqlx::query_scalar("SELECT id FROM investigations ORDER BY id")
+            .fetch_all(&self.pools[1])
+            .await
+            .expect("read the investigations table")
+    }
+
     pub fn client(&self, token: &str) -> trawl_client::HttpClient {
         let pem = std::fs::read(&self.cert_path).expect("read cert");
         trawl_client::HttpClient::with_trust(

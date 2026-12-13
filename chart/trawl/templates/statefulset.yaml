@@ -14,6 +14,10 @@
 {{- /* How the sidecar verifies trawld (ADR-0048), resolved and validated in
      _tls.tpl. The ConfigMap reads the same helper for its [web] keys. */ -}}
 {{- $trust := include "trawl.upstreamTrust" . | fromJson }}
+{{- $mcp := dict }}
+{{- if .Values.web.mcp.enabled }}
+{{- $mcp = include "trawl.webMcp" . | fromJson }}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -278,6 +282,11 @@ spec:
             - name: web
               containerPort: {{ include "trawl.addrPort" (dict "key" "web.bindAddr" "addr" .Values.web.bindAddr) }}
               protocol: TCP
+            {{- if $mcp }}
+            - name: mcp
+              containerPort: {{ $mcp.port }}
+              protocol: TCP
+            {{- end }}
           env:
             - name: HOME
               value: /var/lib/trawl

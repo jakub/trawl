@@ -1410,6 +1410,157 @@ pub struct WebConfig {
     /// in all apps). Unset or empty → no `Domain=` attribute; the cookie is
     /// origin-scoped (standalone mode).
     pub shared_domain: Option<String>,
+
+    /// The MCP listener (`[web.mcp]`, ADR-0072). Off by default.
+    #[serde(default)]
+    pub mcp: WebMcpConfig,
+}
+
+/// Default MCP tool-call deadline in seconds (ADR-0072).
+pub const DEFAULT_WEB_MCP_TOOL_TIMEOUT_SECS: u64 = 50;
+
+/// Exclusive upper bound on the MCP tool-call deadline. Cloudflare's MCP
+/// server portal ends each upstream tool call at 60 seconds, and trawl's own
+/// error text must reach the model before the portal's opaque one does.
+pub const WEB_MCP_TOOL_TIMEOUT_LIMIT_SECS: u64 = 60;
+
+/// Default display zone for MCP replies.
+pub const DEFAULT_WEB_MCP_TIMEZONE: &str = "UTC";
+
+/// `trawl-web`'s stateless streamable HTTP MCP listener (ADR-0072).
+///
+/// The listener holds no trawl key: every request carries the caller's own
+/// bearer, so there is deliberately no key setting here.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct WebMcpConfig {
+    /// Serve `POST /mcp` on its own listener. Default: `false`.
+    pub enabled: bool,
+
+    /// Bind address for the MCP listener, e.g. `"0.0.0.0:8091"`. Required
+    /// when enabled. Kept as a raw string: `trawl-web` owns the parse.
+    pub bind_addr: Option<String>,
+
+    /// `Host` header values the listener accepts. Required and non-empty
+    /// when enabled; never falls back to a loopback default. An entry with a
+    /// port (`trawl.example.com:8091`) matches only that port; a bare host
+    /// (`trawl.example.com`) matches it on any port. Hosts compare without
+    /// regard to case.
+    pub allowed_hosts: Vec<String>,
+
+    /// Deadline for one MCP request, from admission to reply, in seconds.
+    /// Default: 50. Must be between 1 and 59.
+    pub tool_timeout_secs: u64,
+
+    /// Display zone for times in MCP replies: `"UTC"`, `"local"` or a fixed
+    /// offset such as `"+02:00"`, as the CLI's `ui.timezone` takes. Default:
+    /// `"UTC"`. Both binaries validate it at startup.
+    pub timezone: String,
+}
+
+impl Default for WebMcpConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            bind_addr: None,
+            allowed_hosts: Vec::new(),
+            tool_timeout_secs: DEFAULT_WEB_MCP_TOOL_TIMEOUT_SECS,
+            timezone: DEFAULT_WEB_MCP_TIMEZONE.to_owned(),
+        }
+    }
+}
+
+impl WebMcpConfig {
+    /// Validate the listener settings and return the parsed display zone (ADR-0051).
+    ///
+    /// Errors name the setting and never echo a configured value.
+    pub fn validate(&self) -> Result<trawl_api::zone::DisplayZone, ConfigError> {
+        if !(1..WEB_MCP_TOOL_TIMEOUT_LIMIT_SECS).contains(&self.tool_timeout_secs) {
+            return Err(ConfigError::Validation(format!(
+                "web.mcp.tool_timeout_secs must be between 1 and {}",
+                WEB_MCP_TOOL_TIMEOUT_LIMIT_SECS - 1
+            )));
+        }
+        let zone = self.timezone.parse().map_err(|_| {
+            ConfigError::Validation(
+                "web.mcp.timezone must be UTC, local or a fixed offset such as +05:30".into(),
+            )
+        })?;
+        for (index, host) in self.allowed_hosts.iter().enumerate() {
+            if let Err(rule) = check_allowed_host(host) {
+                return Err(ConfigError::Validation(format!(
+                    "web.mcp.allowed_hosts[{index}] {rule}"
+                )));
+            }
+        }
+        if !self.enabled {
+            return Ok(zone);
+        }
+        if self
+            .bind_addr
+            .as_deref()
+            .is_none_or(|addr| addr.trim().is_empty())
+        {
+            return Err(ConfigError::Validation(
+                "web.mcp.bind_addr is required when web.mcp.enabled is true".into(),
+            ));
+        }
+        if self.allowed_hosts.is_empty() {
+            return Err(ConfigError::Validation(
+                "web.mcp.allowed_hosts must list at least one host when web.mcp.enabled is true"
+                    .into(),
+            ));
+        }
+        Ok(zone)
+    }
+}
+
+/// One `[web.mcp] allowed_hosts` entry is a `Host` authority: a host name or
+/// IP literal with an optional port, and nothing else.
+fn check_allowed_host(entry: &str) -> Result<(), &'static str> {
+    if entry.is_empty() {
+        return Err("cannot be empty");
+    }
+    if entry
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || "/@?#*,".contains(c))
+    {
+        return Err("must be a host or host:port, without scheme, path, user or wildcard");
+    }
+    let port = if let Some(rest) = entry.strip_prefix('[') {
+        let Some((literal, after)) = rest.split_once(']') else {
+            return Err("has an unclosed IPv6 bracket");
+        };
+        if literal.parse::<std::net::Ipv6Addr>().is_err() {
+            return Err("must contain a valid IPv6 address inside brackets");
+        }
+        match after {
+            "" => None,
+            _ => match after.strip_prefix(':') {
+                Some(port) => Some(port),
+                None => return Err("must be a host or host:port"),
+            },
+        }
+    } else {
+        let (host, port) = entry
+            .split_once(':')
+            .map_or((entry, None), |(host, port)| (host, Some(port)));
+        if host.is_empty()
+            || !host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
+        {
+            return Err("must be a host name or an IP address");
+        }
+        port
+    };
+    if let Some(port) = port
+        && (!port.bytes().all(|b| b.is_ascii_digit())
+            || port.parse::<u16>().ok().is_none_or(|port| port == 0))
+    {
+        return Err("has an invalid port");
+    }
+    Ok(())
 }
 
 fn default_audit_interval_secs() -> u64 {
@@ -2245,6 +2396,7 @@ impl Config {
         self.validate_retention_env_keys()?;
 
         self.validate_task_periods()?;
+        self.web.mcp.validate()?;
 
         // A zero interval would run normal compaction passes back to back
         // and turn the pressure cooldown (ADR-0043) into no wait at all.
@@ -4932,5 +5084,153 @@ severity_from = [7]
              evidence_installation_bytes = \"8MiB\"",
         )
         .unwrap();
+    }
+
+    fn with_web_mcp(table: &str) -> Result<Config, ConfigError> {
+        Config::from_toml(&format!(
+            "[server]\n[data]\npath = '/data'\n[web.mcp]\n{table}"
+        ))
+    }
+
+    const ENABLED_MCP: &str = "enabled = true\nbind_addr = '0.0.0.0:8091'\n\
+                               allowed_hosts = ['trawl-mcp.trawl.svc:8091']\n";
+
+    #[test]
+    fn web_mcp_is_off_by_default_with_the_adr_deadline_and_utc() {
+        let config = Config::from_toml("[server]\n[data]\npath = '/data'").unwrap();
+        assert_eq!(config.web.mcp, WebMcpConfig::default());
+        assert!(!config.web.mcp.enabled);
+        assert_eq!(config.web.mcp.tool_timeout_secs, 50);
+        assert_eq!(config.web.mcp.timezone, "UTC");
+        assert!(config.web.mcp.allowed_hosts.is_empty());
+    }
+
+    #[test]
+    fn web_mcp_enabled_parses_every_setting() {
+        let config = with_web_mcp(&format!(
+            "{ENABLED_MCP}tool_timeout_secs = 59\ntimezone = '+02:00'\n"
+        ))
+        .unwrap();
+        let mcp = &config.web.mcp;
+        assert!(mcp.enabled);
+        assert_eq!(mcp.bind_addr.as_deref(), Some("0.0.0.0:8091"));
+        assert_eq!(mcp.allowed_hosts, ["trawl-mcp.trawl.svc:8091"]);
+        assert_eq!(mcp.tool_timeout_secs, 59);
+        assert_eq!(mcp.timezone, "+02:00");
+    }
+
+    #[test]
+    fn web_mcp_enabled_requires_bind_addr_and_allowed_hosts() {
+        for (table, setting) in [
+            (
+                "enabled = true\nallowed_hosts = ['h']\n",
+                "web.mcp.bind_addr",
+            ),
+            (
+                "enabled = true\nbind_addr = ' '\nallowed_hosts = ['h']\n",
+                "web.mcp.bind_addr",
+            ),
+            (
+                "enabled = true\nbind_addr = '0.0.0.0:8091'\n",
+                "web.mcp.allowed_hosts",
+            ),
+            (
+                "enabled = true\nbind_addr = '0.0.0.0:8091'\nallowed_hosts = []\n",
+                "web.mcp.allowed_hosts",
+            ),
+        ] {
+            let error = with_web_mcp(table).unwrap_err().to_string();
+            assert!(error.contains(setting), "{table}: {error}");
+        }
+        // Disabled, neither is needed.
+        with_web_mcp("enabled = false\n").unwrap();
+    }
+
+    #[test]
+    fn web_mcp_tool_timeout_must_stay_under_the_portal_limit() {
+        for secs in [0, 60, 61, 3600] {
+            let error = with_web_mcp(&format!("{ENABLED_MCP}tool_timeout_secs = {secs}\n"))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("web.mcp.tool_timeout_secs"),
+                "{secs}: {error}"
+            );
+            assert!(error.contains("between 1 and 59"), "{secs}: {error}");
+        }
+        for secs in [1, 50, 59] {
+            with_web_mcp(&format!("{ENABLED_MCP}tool_timeout_secs = {secs}\n")).unwrap();
+        }
+    }
+
+    #[test]
+    fn web_mcp_timezone_uses_the_display_zone_grammar_even_when_disabled() {
+        for settings in [ENABLED_MCP, "enabled = false\n"] {
+            for invalid in ["", "Mars/Olympus", "+24:00", "-01:60", "+2:30"] {
+                let table = format!("{settings}timezone = '{invalid}'\n");
+                let Err(error) = with_web_mcp(&table) else {
+                    panic!("accepted {table}");
+                };
+                assert!(error.to_string().contains("web.mcp.timezone"), "{error}");
+                if !invalid.is_empty() {
+                    assert!(!format!("{error:?}").contains(invalid), "{error}");
+                }
+            }
+            for valid in ["UTC", " local ", "+05:30", "-23:59"] {
+                with_web_mcp(&format!("{settings}timezone = '{valid}'\n")).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn web_mcp_allowed_hosts_are_host_authorities_and_errors_hide_the_value() {
+        for good in [
+            "trawl.example.com",
+            "trawl.example.com:8091",
+            "TRAWL-MCP",
+            "10.0.0.5:8091",
+            "[::1]",
+            "[fd00::5]:8091",
+        ] {
+            let mcp = WebMcpConfig {
+                allowed_hosts: vec![good.to_owned()],
+                ..WebMcpConfig::default()
+            };
+            mcp.validate().unwrap_or_else(|e| panic!("{good}: {e}"));
+        }
+        for bad in [
+            "",
+            "https://secret-host.example",
+            "secret-host.example/mcp",
+            "user@secret-host.example",
+            "*.secret-host.example",
+            "secret host",
+            "secret-host.example:0",
+            "secret-host.example:99999",
+            "secret-host.example:",
+            "::1",
+            "[::1",
+            "[::1]8091",
+            "[secret]",
+            "secret]",
+            "secret:+8091",
+        ] {
+            let mcp = WebMcpConfig {
+                allowed_hosts: vec!["ok.example".to_owned(), bad.to_owned()],
+                ..WebMcpConfig::default()
+            };
+            let error = mcp.validate().expect_err(bad).to_string();
+            assert!(error.contains("web.mcp.allowed_hosts[1]"), "{bad}: {error}");
+            assert!(!error.contains("secret"), "{bad}: {error}");
+        }
+    }
+
+    #[test]
+    fn web_mcp_has_no_key_setting() {
+        let error =
+            with_web_mcp(&format!("{ENABLED_MCP}api_key = 'private-secret'\n")).unwrap_err();
+        assert!(error.to_string().contains("web.mcp.api_key"), "{error}");
+        assert!(error.to_string().contains("unknown setting"), "{error}");
+        assert!(!format!("{error:?}").contains("private-secret"));
     }
 }

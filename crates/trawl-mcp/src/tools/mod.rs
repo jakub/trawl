@@ -7,6 +7,7 @@
 mod attach;
 pub mod compare;
 pub mod context;
+pub(crate) mod deadline;
 pub mod fields;
 pub mod investigation;
 pub mod orient;
@@ -297,7 +298,13 @@ where
 {
     let tool = caller.tool;
     let capabilities = backend.capabilities().await;
-    let response = match send(attachment.clone()).await {
+    let response = match deadline::write(
+        attachment.as_ref().map(|a| &a.id),
+        false,
+        send(attachment.clone()),
+    )
+    .await
+    {
         Ok(response) => response,
         Err(error) => {
             return match &attachment {

@@ -232,6 +232,38 @@ Open `http://localhost:8090` (not `127.0.0.1`, which is a different browser orig
 
 When moving to an HTTPS ingress, update `web.publicOrigins` to the HTTPS origin, restore the `ingress` block, and set `web.allowInsecureCookies: false`. See [Set the browser origin](/operate/access/#set-the-browser-origin).
 
+### Serve MCP over HTTP
+
+The `trawl-web` sidecar can serve the [MCP tools over HTTP](/reference/mcp/#http-transport) on a port of its own, for AI agents and MCP portals. It is off by default and needs `web.enabled: true`. Add a `mcp` block under `web` in `trawl-values.yaml`:
+
+```yaml
+web:
+  mcp:
+    enabled: true
+    port: 8091
+    allowedHosts:
+      - mcp.example.com
+    toolTimeoutSecs: 50
+    timezone: UTC
+```
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `web.mcp.enabled` | `false` | Render the listener, its container port, and its Service |
+| `web.mcp.port` | `8091` | Port the listener binds on all pod interfaces. Choose a free TCP port distinct from web, API and syslog TCP ports |
+| `web.mcp.allowedHosts` | `[]` | Required `Host` header values, rendered to `[web.mcp] allowed_hosts`. The render fails on an empty list |
+| `web.mcp.toolTimeoutSecs` | `50` | Deadline for one MCP request, 1 to 59 seconds |
+| `web.mcp.timezone` | `UTC` | Display zone for times in replies: `UTC`, `local`, or a fixed offset such as `+02:00` |
+| `web.mcp.exposeOnMainService` | `false` | Publish the port on the main Service instead of a separate one |
+
+By default the chart renders the port on its own ClusterIP Service, `<fullname>-mcp` (`trawl-mcp` for a release named `trawl`), whatever `service.type` says. For full names longer than 59 characters, the chart shortens the name and includes a hash before `-mcp`. Check the rendered Service name when configuring the tunnel. List the HTTP `Host` values the listener receives in `allowedHosts`. A bare host matches any port, and `host:port` matches only that port.
+
+For example, a `cloudflared` tunnel can route `mcp.example.com` to `http://trawl-mcp.trawl.svc.cluster.local:8091` while forwarding the incoming `Host` of `mcp.example.com`. The example above allows that host. If you set [`originRequest.httpHostHeader`](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#httphostheader), list its value instead. For a client connecting directly to the ClusterIP Service by DNS, list the Service name it uses.
+
+Set `web.mcp.exposeOnMainService: true` to add the port to the main Service instead, for LAN or tailnet clients when `service.type` publishes it. Choose a TCP port that is also free on the main Service. No separate Service renders then. Add the name clients use to reach the main Service to `allowedHosts`.
+
+The listener speaks plain HTTP. Put TLS and any access policy in front of it. Each client sends its own key in an `Authorization: Bearer` header, and the chart stores no key. See [A key for an HTTP MCP client or portal](/operate/access/#a-key-for-an-http-mcp-client-or-portal) for the permissions and the effect of sharing one key, and [Connect over HTTP](/use/agents/#connect-over-http) to connect Claude Code.
+
 ## Storage and resource sizing
 
 The table below summarizes the default PVC layout and memory budgets in the chart.

@@ -4,6 +4,8 @@
 
 #[path = "packaging/log_filter_contract.rs"]
 mod log_filter_contract;
+#[path = "packaging/mcp_packaging_contract.rs"]
+mod mcp_packaging_contract;
 #[path = "packaging/public_origins_packaging_contract.rs"]
 mod public_origins_packaging_contract;
 #[path = "packaging/trust_modes.rs"]

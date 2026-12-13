@@ -15,14 +15,15 @@ use axum::routing::{any, get, post};
 
 use crate::assets;
 use crate::middleware::body_deadline;
-use crate::middleware::request_count::{PROXY_MAX_REQUESTS, RequestCount};
+use crate::middleware::request_count::RequestCount;
 use crate::middleware::security_headers;
 use crate::state::AppState;
 
 pub const ENV_SPA_DIR: &str = "TRAWL_WEB_SPA_DIR";
 
 pub fn build(state: AppState) -> Router {
-    build_with_count(state, RequestCount::new(PROXY_MAX_REQUESTS))
+    let count = state.requests().clone();
+    build_with_count(state, count)
 }
 
 /// Only `/healthz` is merged in outside the count, so the probes are never

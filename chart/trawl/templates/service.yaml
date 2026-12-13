@@ -20,6 +20,13 @@ spec:
       port: {{ .Values.service.webPort | default 8090 }}
       targetPort: web
       protocol: TCP
+    {{- if and .Values.web.mcp.enabled .Values.web.mcp.exposeOnMainService }}
+    {{- $mcp := include "trawl.webMcp" . | fromJson }}
+    - name: mcp
+      port: {{ $mcp.port }}
+      targetPort: mcp
+      protocol: TCP
+    {{- end }}
     {{- end }}
     {{- if .Values.service.syslog.enabled }}
     - name: syslog-udp

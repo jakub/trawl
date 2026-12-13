@@ -33,7 +33,7 @@ use output::{Row, SelectedPath, Selection, Text, UserName};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebCheck {
     /// The `--config` file reads and parses as the whole schema, and the
-    /// listen address resolves, as at startup.
+    /// enabled listen addresses resolve, as at startup.
     Config,
     /// The effective user and uid the doctor ran as.
     Identity,
@@ -431,6 +431,11 @@ async fn check_config(runner: &mut Runner, arg: &Path) -> (SelectedPath, Option<
                 Row::failed(check, "the configuration does not parse").next(fix.clone())
             }
         })?;
+        if config.web.mcp.validate().is_err() {
+            return Err(
+                Row::failed(check, "the MCP listener settings are invalid").next(fix.clone())
+            );
+        }
         let sources = Sources::resolve(
             &config.web,
             Some(&config.server),
@@ -440,18 +445,25 @@ async fn check_config(runner: &mut Runner, arg: &Path) -> (SelectedPath, Option<
             Ok(listen_at) => listen_at.clone(),
             Err(error) => return Err(bind_addr_fault(error)),
         };
-        let resolved = blocking_within(LISTEN_RESOLVE_DEADLINE, move || {
-            listen_addr_resolves(&listen_at.addr)
+        let mcp = config.web.mcp;
+        blocking_within(LISTEN_RESOLVE_DEADLINE, move || {
+            if !listen_addr_resolves(&listen_at.addr) {
+                return Err(unresolved_listen_addr(listen_at.from));
+            }
+            if mcp.enabled && !mcp.bind_addr.as_deref().is_some_and(listen_addr_resolves) {
+                return Err(Row::failed(
+                    check,
+                    "web.mcp.bind_addr is not a host:port that resolves",
+                )
+                .next(fix));
+            }
+            Ok(())
         })
         .await
         .map_err(|unfinished| {
             unfinished_config(unfinished, "resolving the listen address did not finish")
-        })?;
-        if resolved {
-            Ok((listen_at.from, sources))
-        } else {
-            Err(unresolved_listen_addr(listen_at.from))
-        }
+        })??;
+        Ok((listen_at.from, sources))
     }
     .await;
     match loaded {

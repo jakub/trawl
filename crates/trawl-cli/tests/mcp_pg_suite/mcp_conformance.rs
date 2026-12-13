@@ -9,12 +9,12 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use common::mcp::{DEADLINE, Era, Mcp, home, home_as};
+use common::mcp::{DEADLINE, Era, Mcp, Session, home, home_as};
 use common::{AGENT_PERMISSIONS, Options, Server};
 use serde_json::{Value, json};
 use trawl_server::results::ResultsClock;
 
-const LINK_ORIGIN: &str = "https://trawl.example";
+pub(crate) const LINK_ORIGIN: &str = "https://trawl.example";
 
 /// The `api` events: newest first, half a second apart, so every one is
 /// under [`trawl_mcp::hints::LAG_THRESHOLD_SECS`] old when ingested.
@@ -32,14 +32,14 @@ fn rfc3339(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Micros, true)
 }
 
-fn options() -> Options {
+pub(crate) fn options() -> Options {
     Options {
         envs: vec!["prod".to_owned(), "staging".to_owned()],
         ..Options::default()
     }
 }
 
-async fn seed(server: &mut Server) -> DateTime<Utc> {
+pub(crate) async fn seed(server: &mut Server) -> DateTime<Utc> {
     let now = Utc::now();
     let mut events = Vec::with_capacity(API_EVENTS + WORKER_EVENTS);
     for i in 0..API_EVENTS {
@@ -146,15 +146,15 @@ async fn executions(server: &Server, token: &str) -> (Vec<u64>, Vec<u64>, Vec<St
     )
 }
 
-async fn every_tool(
+/// Every tool, held to the contract both transports share (ADR-0072):
+/// `mcp` is a conversation nothing has opened yet, with the key `token`.
+pub(crate) async fn every_tool<S: Session>(
+    mcp: &mut S,
     server: &Server,
     token: &str,
-    home: &Path,
-    era: Era,
     now: DateTime<Utc>,
 ) -> Vec<Value> {
-    let case = format!("era {}", era.version());
-    let mut mcp = Mcp::spawn(home, era);
+    let case = format!("era {}", mcp.era().version());
     mcp.open().await;
     let tools = mcp.list_tools().await;
 
@@ -169,15 +169,6 @@ async fn every_tool(
         uris.contains(&"trawl://dsl/search-stage"),
         "{case}: {uris:?}"
     );
-
-    // ping is a session request: 2026-07-28 removed it from the inline
-    // lifecycle.
-    let ping_id = mcp.start("ping", json!({})).await;
-    let ping = mcp.response(ping_id).await;
-    match era {
-        Era::Initialize => assert!(ping["result"].is_object(), "{case}: {ping}"),
-        Era::Discover => assert_eq!(ping["error"]["code"], -32601, "{case}: {ping}"),
-    }
 
     let orient = mcp.call("orient", json!({})).await;
     assert!(!orient.is_error, "{case}: {}", orient.text);
@@ -885,6 +876,28 @@ async fn every_tool(
         .await;
     assert!(gone.is_error, "{case}: {}", gone.raw);
     assert!(gone.text.contains("HTTP 404"), "{case}: {}", gone.text);
+    tools
+}
+
+async fn every_tool_over_stdio(
+    server: &Server,
+    token: &str,
+    home: &Path,
+    era: Era,
+    now: DateTime<Utc>,
+) -> Vec<Value> {
+    let case = format!("era {}", era.version());
+    let mut mcp = Mcp::spawn(home, era);
+    let tools = every_tool(&mut mcp, server, token, now).await;
+
+    // ping is a session request: 2026-07-28 removed it from the inline
+    // lifecycle.
+    let ping_id = mcp.start("ping", json!({})).await;
+    let ping = mcp.response(ping_id).await;
+    match era {
+        Era::Initialize => assert!(ping["result"].is_object(), "{case}: {ping}"),
+        Era::Discover => assert_eq!(ping["error"]["code"], -32601, "{case}: {ping}"),
+    }
 
     let finished = mcp.finish().await;
     finished.assert_clean(&case);
@@ -921,7 +934,7 @@ async fn every_tool_answers_in_both_protocol_eras() {
             )
             .await;
         let home = home_as(&server, &token);
-        listed.push(every_tool(&server, &token, home.path(), era, now).await);
+        listed.push(every_tool_over_stdio(&server, &token, home.path(), era, now).await);
     }
     assert_eq!(
         listed[0], listed[1],
