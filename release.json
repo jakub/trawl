@@ -1,6 +1,6 @@
 {
-  "source_sha": "653b56c6478fe24d4fc4df6459d9329b4a1da523",
-  "workflow_sha": "653b56c6478fe24d4fc4df6459d9329b4a1da523",
-  "release_tag": "v0.9.6",
+  "source_sha": "71fdb0849b8fee6309dd3c3a7d17b6ab1fd7dfdd",
+  "workflow_sha": "71fdb0849b8fee6309dd3c3a7d17b6ab1fd7dfdd",
+  "release_tag": "v0.9.7",
   "channel": "release"
 }
