@@ -431,6 +431,8 @@ test('Agent skills · custom · an unconfirmed outcome locks the draft until a r
   await page.route(url => url.pathname === `${custom}/${name}/2`, r => r.fulfill({ status: 503 }), { times: 1 });
   await button(page, 'Publish changes').click();
   await expect(button(page, 'Check the revision again')).toBeVisible();
+  await picker(page).selectOption('');
+  await picker(page).selectOption(name);
   await expect(bodyBox(page)).toHaveAttribute('readonly', '');
   await expect(button(page, 'Preview changes')).toBeDisabled();
   await button(page, 'Check the revision again').click();
@@ -535,4 +537,102 @@ test('Agent skills · custom · drafts for several skills survive switching and 
   await button(page, 'Preview changes').click();
   await expect(page).toHaveURL(`/login?return_to=${encodeURIComponent(route)}`);
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain('First draft');
+});
+
+for (const operation of ['retire', 'restore'] as const) {
+  test(`Agent skills · custom · opening a cached skill after a remote ${operation}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const retiring = operation === 'retire';
+    const initial = seeded(name, !retiring, retiring ? 1 : 2);
+    const state = await publisher(page, [initial, seeded('other')]);
+    await page.goto(route);
+    const openRetired = () => button(page, 'Open retired ' + name).click();
+    if (retiring) {
+      await picker(page).selectOption(name);
+      await bodyBox(page).fill('My private edit');
+    } else {
+      await openRetired();
+      await expect(button(page, 'Preview restore')).toBeEnabled();
+    }
+    await picker(page).selectOption('other');
+    await bodyBox(page).fill('Change another skill to refresh the lists');
+    const revision = initial.revision + 1;
+    state.skills.set(name, {
+      ...initial, retired: retiring, revision,
+      last_change: change(revision, operation, 'elsewhere', 'Day shift'),
+    });
+    await button(page, 'Preview changes').click();
+    await button(page, 'Publish changes').click();
+    await expect(status(page)).toHaveText('Changes published.');
+    if (retiring) await openRetired();
+    else await picker(page).selectOption(name);
+    await expect(section(page).locator('#custom-current')).toHaveText(name);
+    await expect(section(page)).toContainText(/Revision [0-9]/);
+    if (process.env.SKILL_CAPTURES) {
+      await picker(page).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await capture(page, 'reopen-' + operation);
+    }
+    await expect(section(page)).toContainText('Day shift');
+    await expect(section(page)).toContainText('Revision ' + revision);
+    if (retiring) {
+      await expect(picker(page).locator('option:checked')).toHaveText(name + ' (retired)');
+      await expect(button(page, 'Preview restore')).toBeEnabled();
+      await expect(bodyBox(page)).toHaveCount(0);
+      await section(page).getByText('Your unsaved edit', { exact: true }).click();
+      await expect(section(page).getByText('My private edit')).toBeVisible();
+    } else {
+      await expect(bodyBox(page)).toHaveValue(initial.body);
+      await expect(button(page, 'Preview retirement')).toBeEnabled();
+      await expect(button(page, 'Preview restore')).toHaveCount(0);
+    }
+    expect(state.commits.map(c => c.draft.name)).toEqual(['other']);
+  });
+}
+
+test('Agent skills · custom · reopening after a read failure preserves the private draft and checks the new revision', async ({ page }) => {
+  const state = await publisher(page, [seeded(name)]);
+  await page.goto(route);
+  await picker(page).selectOption(name);
+  await bodyBox(page).fill('My version');
+  await picker(page).selectOption('');
+  state.skills.set(name, { ...seeded(name, false, 2), body: 'A newer version', last_change: change(2, 'edit', 'remote', 'Day shift') });
+  await page.route(url => url.pathname === `${custom}/${name}`, r => r.fulfill({ status: 503 }), { times: 1 });
+  await picker(page).selectOption(name);
+  await expect(bodyBox(page)).toHaveCount(0);
+  await button(page, 'Retry loading').click();
+  await expect(bodyBox(page)).toHaveValue('My version');
+  await expect(status(page)).toContainText('changed');
+  await section(page).getByText('Current published version').click();
+  await expect(page.getByLabel('Published instructions')).toHaveText('A newer version');
+  await button(page, 'Preview changes').click();
+  await expect(file(page)).toContainText('My version');
+  expect(state.previews.at(-1)?.expected_revision).toBe(2);
+  expect(state.commits).toHaveLength(0);
+});
+
+test('Agent skills · custom · a late read cannot undo a newer retirement on reopen', async ({ page }) => {
+  const first = seeded(name);
+  const state = await publisher(page, [first]);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const path = `${custom}/${name}`;
+  await page.route(url => url.pathname === path, async r => {
+    await held;
+    await r.fulfill({ json: first });
+  }, { times: 1 });
+  await page.goto(route);
+  const sent = page.waitForRequest(req => new URL(req.url()).pathname === path);
+  await picker(page).selectOption(name);
+  const older = await sent;
+  await picker(page).selectOption('');
+  state.skills.set(name, seeded(name, true, 2));
+  await picker(page).selectOption(name);
+  await expect(button(page, 'Preview restore')).toBeEnabled();
+  await expect(button(page, 'Open retired ' + name)).toBeVisible();
+  release();
+  await (await older.response())!.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(section(page)).toContainText('Revision 2');
+  await expect(bodyBox(page)).toHaveCount(0);
+  await expect(button(page, 'Preview restore')).toBeEnabled();
 });

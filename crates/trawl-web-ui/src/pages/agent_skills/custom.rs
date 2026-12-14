@@ -24,8 +24,10 @@ use crate::perms;
 
 #[derive(Clone)]
 enum Load {
-    Loading,
-    Failed,
+    // While the saved record is unavailable, keep the revision of any
+    // private edit so a failed read or retry cannot discard it.
+    Loading(Option<u64>),
+    Failed(Option<u64>),
     Ready(CustomSkill),
 }
 
@@ -126,19 +128,22 @@ impl Editor {
         self.creator
     }
 
+    fn draft_revision(self) -> Option<u64> {
+        self.record.with(|record| match record {
+            Load::Ready(skill) => (self.description.with(|d| d != &skill.description)
+                || self.body.with(|b| b != &skill.body))
+            .then_some(skill.revision),
+            Load::Loading(draft) | Load::Failed(draft) => *draft,
+        })
+    }
+
     fn edited(self) -> bool {
-        match self.skill() {
-            Some(skill) => {
-                self.description.with(|d| d != &skill.description)
-                    || self.body.with(|b| b != &skill.body)
-            }
-            // A named editor shows no fields until its record loads.
-            None if !self.creator => false,
-            None => {
-                self.name.with(|n| !n.is_empty())
-                    || self.description.with(|d| !d.is_empty())
-                    || self.body.with(|b| !b.is_empty())
-            }
+        if self.creating() {
+            self.name.with(|n| !n.is_empty())
+                || self.description.with(|d| !d.is_empty())
+                || self.body.with(|b| !b.is_empty())
+        } else {
+            self.draft_revision().is_some()
         }
     }
 
@@ -147,23 +152,45 @@ impl Editor {
         self.phase.set(Phase::Idle);
     }
 
-    fn load(self, name: String) {
-        self.record.set(Load::Loading);
+    fn load(self) {
+        // An uncertain commit must still be checked against its own receipt.
+        if self.creating() || self.phase.with_untracked(Phase::locked) {
+            return;
+        }
+        let draft = untrack(|| self.draft_revision());
+        let name = self.name.get_untracked();
+        self.invalidate();
+        let generation = self.generation.get_untracked();
+        self.record.set(Load::Loading(draft));
         spawn_local(async move {
             let result = api::custom_skill(&name).await;
-            if self.record.is_disposed() || leaves_for_sign_in(&result) {
+            if self.generation.try_get_untracked() != Some(generation)
+                || leaves_for_sign_in(&result)
+            {
                 return;
             }
             match result {
                 Ok(skill) => {
-                    if !untrack(|| self.edited()) {
+                    if draft.is_none() {
                         self.description.set(skill.description.clone());
                         self.body.set(skill.body.clone());
+                    } else if draft != Some(skill.revision) {
+                        self.phase.set(Phase::Error(
+                            "The published version changed. Your unsaved edit is still here. Review the current version before publishing.".into()
+                        ));
+                    }
+                    let catalog = self.catalog();
+                    if catalog.active.with_untracked(|active| {
+                        active
+                            .as_ref()
+                            .is_some_and(|names| names.contains(&name) == skill.retired)
+                    }) {
+                        catalog.refresh();
                     }
                     self.record.set(Load::Ready(skill));
                 }
                 Err(e) if revoked(self.catalog().me, &e) => (),
-                Err(_) => self.record.set(Load::Failed),
+                Err(_) => self.record.set(Load::Failed(draft)),
             }
         });
     }
@@ -378,12 +405,11 @@ impl Catalog {
         if let Some(editor) = self.editors.with_value(|map| map.get(name).copied()) {
             return editor;
         }
-        let editor = self.adopt(Load::Loading);
+        let editor = self.adopt(Load::Loading(None));
         editor.name.set(name.to_owned());
         self.editors.update_value(|map| {
             map.insert(name.to_owned(), editor);
         });
-        editor.load(name.to_owned());
         editor
     }
 
@@ -401,6 +427,10 @@ impl Catalog {
             .with_untracked(|p| matches!(p, Phase::Ready { .. } | Phase::Previewing))
         {
             old.invalidate();
+        }
+        // Cache private edits, but recheck the published state on every open.
+        if let Some(name) = &target {
+            self.editor(name).load();
         }
         self.selected.set(target);
     }
@@ -475,7 +505,7 @@ impl Catalog {
 #[component]
 pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
     let me = expect_context::<Identity>();
-    let creator = Editor::new(Load::Failed, true);
+    let creator = Editor::new(Load::Failed(None), true);
     let catalog = Catalog {
         me,
         active: RwSignal::new(None),
@@ -537,7 +567,10 @@ pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
             <Show when=move || catalog.list_failed.get()>
                 <div class="skill-actions">
                     <p role="status">"Could not load the custom skill lists."</p>
-                    <button class="btn-sec" type="button" on:click=move |_| catalog.refresh()>"Reload lists"</button>
+                    <button class="btn-sec" type="button" on:click=move |_| {
+                        catalog.refresh();
+                        untrack(|| catalog.current()).load();
+                    }>"Reload lists"</button>
                 </div>
             </Show>
             <div class="skill-picker">
@@ -675,18 +708,18 @@ fn CustomPanel(editor: Editor) -> impl IntoView {
                                 " · Revision "{s.revision}
                             </span>
                         }.into_any(),
-                        Load::Loading if !creating() => view! { <span>"Loading…"</span> }.into_any(),
+                        Load::Loading(_) if !creating() => view! { <span>"Loading…"</span> }.into_any(),
                         _ => view! { <span>{move || if editor.edited() { "Unsaved draft" } else { "" }}</span> }.into_any(),
                     }}</span>
                 </div>
                 {move || match record.get() {
-                    Load::Failed if !creating() => Some(view! {
+                    Load::Failed(_) if !creating() => Some(view! {
                         <div class="skill-actions">
                             <p role="status">"Could not load this custom skill."</p>
-                            <button class="btn-sec" type="button" on:click=move |_| editor.load(name.get_untracked())>"Retry loading"</button>
+                            <button class="btn-sec" type="button" on:click=move |_| editor.load()>"Retry loading"</button>
                         </div>
                     }.into_any()),
-                    Load::Loading if !creating() => Some(view! { <p role="status">"Loading custom skill…"</p> }.into_any()),
+                    Load::Loading(_) if !creating() => Some(view! { <p role="status">"Loading custom skill…"</p> }.into_any()),
                     _ => None,
                 }}
                 <Show when=move || creating() || record.with(|r| matches!(r, Load::Ready(_)))>
