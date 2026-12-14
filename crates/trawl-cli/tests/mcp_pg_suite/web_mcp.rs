@@ -265,6 +265,7 @@ struct Relay {
     upstream: String,
     client: reqwest::Client,
     fault: Mutex<Option<Fault>>,
+    received_paths: Mutex<Vec<String>>,
     answered: watch::Sender<Vec<Exchange>>,
 }
 
@@ -316,6 +317,7 @@ impl Proxy {
                 .build()
                 .expect("the client that reaches trawld"),
             fault: Mutex::new(None),
+            received_paths: Mutex::new(Vec::new()),
             answered: watch::Sender::new(Vec::new()),
         });
         let router = Router::new()
@@ -372,13 +374,9 @@ impl Proxy {
         *self.relay.fault.lock().unwrap() = Some(fault);
     }
 
+    /// Request paths in arrival order, including attempts still awaiting a reply.
     pub fn paths(&self) -> Vec<String> {
-        self.relay
-            .answered
-            .borrow()
-            .iter()
-            .map(|e| e.path.clone())
-            .collect()
+        self.relay.received_paths.lock().unwrap().clone()
     }
 
     /// The creates trawld has answered, in the order it answered them.
@@ -416,6 +414,12 @@ fn creates(seen: &[Exchange]) -> Vec<Exchange> {
 
 async fn relay_one(State(relay): State<Arc<Relay>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
+    // The caller can abandon a request at any await, even before the body arrives.
+    relay
+        .received_paths
+        .lock()
+        .unwrap()
+        .push(parts.uri.path().to_owned());
     let body = axum::body::to_bytes(body, usize::MAX)
         .await
         .expect("the request body");
@@ -487,4 +491,23 @@ impl Relay {
         });
         (status, headers, body)
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn proxy_counts_an_abandoned_request_without_an_answer() {
+    use futures::FutureExt as _;
+
+    let server = Server::start(false).await;
+    let proxy = Proxy::start(&server).await;
+    let pending = futures::stream::pending::<std::io::Result<Bytes>>();
+    let request = Request::builder()
+        .uri("/api/v1/skills")
+        .body(axum::body::Body::from_stream(pending))
+        .unwrap();
+    // Poll once and drop the handler while it is still waiting for the body.
+    let handler = relay_one(State(Arc::clone(&proxy.relay)), request);
+    assert!(handler.now_or_never().is_none());
+    assert!(proxy.relay.answered.borrow().is_empty());
+    assert_eq!(proxy.paths(), ["/api/v1/skills"]);
+    server.stop().await;
 }
