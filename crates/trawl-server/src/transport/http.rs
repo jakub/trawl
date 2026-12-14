@@ -97,6 +97,8 @@ pub fn router(state: AppState, http: &HttpConfig) -> Router {
         .route("/dashboard", get(handlers::dashboard))
         .route("/dashboard/stream", get(handlers::dashboard_stream))
         .route("/whoami", get(handlers::whoami))
+        .route("/skills", get(crate::skills::list))
+        .route("/skills/{name}", get(crate::skills::read))
         .route("/capabilities", get(handlers::capabilities))
         .route("/history", get(handlers::history).delete(handlers::clear_history))
         .route(

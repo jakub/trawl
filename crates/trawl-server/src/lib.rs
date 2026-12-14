@@ -56,6 +56,7 @@ pub mod scheduler;
 pub mod schema_refresh;
 pub(crate) mod shape;
 pub mod shutdown;
+mod skills;
 pub(crate) mod source;
 pub mod state;
 pub mod stats;

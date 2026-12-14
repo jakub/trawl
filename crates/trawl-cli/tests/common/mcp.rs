@@ -441,6 +441,10 @@ pub fn home(server: &Server) -> tempfile::TempDir {
 }
 
 pub fn home_as(server: &Server, token: &str) -> tempfile::TempDir {
+    home_at(&server.url, &server.cert_path, token)
+}
+
+pub fn home_at(url: &str, cert_path: &Path, token: &str) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("tempdir");
     let dir = home.path().join(".config/trawl");
     std::fs::create_dir_all(&dir).expect("config dir");
@@ -448,8 +452,8 @@ pub fn home_as(server: &Server, token: &str) -> tempfile::TempDir {
         dir.join("config.toml"),
         format!(
             "[ui]\ntimezone = \"UTC\"\n\n[profiles.{PROFILE}]\nurl = {:?}\nca_cert = {:?}\ntoken = {:?}\n",
-            server.url,
-            server.cert_path.to_str().expect("utf-8 cert path"),
+            url,
+            cert_path.to_str().expect("utf-8 cert path"),
             token,
         ),
     )

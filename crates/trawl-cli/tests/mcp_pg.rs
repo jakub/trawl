@@ -22,5 +22,7 @@ mod mcp_http;
 )]
 #[path = "mcp_pg_suite/mcp_investigation.rs"]
 mod mcp_investigation;
+#[path = "mcp_pg_suite/skills.rs"]
+mod skills;
 #[path = "mcp_pg_suite/web_mcp.rs"]
 mod web_mcp;

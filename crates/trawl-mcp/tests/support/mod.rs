@@ -27,6 +27,7 @@ use std::sync::Mutex;
 
 use rmcp::model::CallToolResult;
 use serde_json::json;
+use trawl_api::skills::{SkillCatalog, SkillFile};
 use trawl_api::value::{Column, ColumnType, QueryResult, Value};
 use trawl_api::{
     CapabilitiesResponse, CapabilityBounds, CaptureAdmission, CaptureQuotas, DslCapabilities,
@@ -51,6 +52,8 @@ pub type Handler<T> = Box<dyn Fn() -> Result<T, ClientError> + Send + Sync>;
 #[derive(Default)]
 pub struct Fake {
     pub calls: Mutex<Vec<String>>,
+    pub skill_catalog: Option<Handler<SkillCatalog>>,
+    pub skill_file: Option<Handler<SkillFile>>,
     pub whoami: Option<Handler<WhoAmIResponse>>,
     pub health: Option<Handler<(u16, HealthResponse)>>,
     pub capabilities: Option<Handler<CapabilitiesResponse>>,
@@ -143,6 +146,16 @@ pub fn server_error(status: u16, code: ErrorCode, message: &str) -> ClientError 
 }
 
 impl Backend for Fake {
+    async fn skill_catalog(&self) -> Result<SkillCatalog, ClientError> {
+        self.record("skill_catalog".to_owned());
+        self.answer("skill_catalog", self.skill_catalog.as_ref())
+    }
+
+    async fn skill_file(&self, name: &str) -> Result<SkillFile, ClientError> {
+        self.record(format!("skill_file {name}"));
+        self.answer("skill_file", self.skill_file.as_ref())
+    }
+
     async fn whoami(&self) -> Result<WhoAmIResponse, ClientError> {
         self.record("whoami".to_owned());
         self.answer("whoami", self.whoami.as_ref())

@@ -13,6 +13,7 @@ use rmcp::model::{
     ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse,
     ReadResourceResult, Resource, ResourceContents, ServerCapabilities, ServerConfig,
 };
+use rmcp::model::{GetSkillRequestParams, GetSkillResult, ListSkillsResult};
 use rmcp::service::{MaybeSendFuture, RequestContext};
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 
@@ -20,6 +21,8 @@ use trawl_api::zone::DisplayZone;
 
 use crate::backend::Backend;
 use crate::{dsl, tools};
+
+mod skills;
 
 pub const SERVER_NAME: &str = "trawl";
 
@@ -89,6 +92,7 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
             ServerCapabilities::builder()
                 .enable_tools()
                 .enable_resources()
+                .enable_skills()
                 .build(),
         )
         .with_server_info(
@@ -163,33 +167,64 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
             .with_cache_scope(CacheScope::Private)))
     }
 
-    /// One DSL reference section by URI; an unknown URI is
+    async fn list_skills(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListSkillsResult, ErrorData> {
+        if request.is_some_and(|p| p.cursor.is_some()) {
+            return Err(ErrorData::invalid_params("unknown skill cursor", None));
+        }
+        let skills = self.skills(&context).await?;
+        Ok(ListSkillsResult::with_all_items(skills)
+            .with_ttl_ms(0)
+            .with_cache_scope(CacheScope::Private))
+    }
+
+    async fn get_skill(
+        &self,
+        request: GetSkillRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<GetSkillResult, ErrorData> {
+        skills::name(&request.uri)?;
+        let skill = self
+            .skills(&context)
+            .await?
+            .into_iter()
+            .find(|s| s.uri == request.uri)
+            .ok_or_else(skills::missing)?;
+        Ok(GetSkillResult::new(skill)
+            .with_ttl_ms(0)
+            .with_cache_scope(CacheScope::Private))
+    }
+
+    /// One DSL reference section or published skill by URI; an unknown URI is
     /// resource-not-found, which rmcp sends as `-32602` to a 2026-07-28
     /// peer.
-    fn read_resource(
+    async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
-        _context: RequestContext<RoleServer>,
-    ) -> impl Future<Output = Result<ReadResourceResponse, ErrorData>> + MaybeSendFuture + '_ {
-        let result = match dsl::section(&request.uri) {
-            Some(section) => {
-                Ok(
-                    ReadResourceResult::new(vec![ResourceContents::TextResourceContents {
-                        uri: section.uri.clone(),
-                        mime_type: Some(dsl::MIME_TYPE.to_owned()),
-                        text: section.text.clone(),
-                        meta: None,
-                    }])
-                    .with_ttl_ms(RESOURCES_TTL_MS)
-                    .with_cache_scope(CacheScope::Private)
-                    .into(),
-                )
-            }
-            None => Err(ErrorData::resource_not_found(
-                "no such resource; resources/list names the trawl://dsl/ sections",
-                None,
-            )),
+        context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        let (text, ttl_ms) = if let Some(section) = dsl::section(&request.uri) {
+            (section.text.clone(), RESOURCES_TTL_MS)
+        } else {
+            let name = skills::name(&request.uri)?;
+            let file = self
+                .skill_request(&context, self.backend.skill_file(name))
+                .await?;
+            (file.text, 0)
         };
-        std::future::ready(result)
+        Ok(
+            ReadResourceResult::new(vec![ResourceContents::TextResourceContents {
+                uri: request.uri,
+                mime_type: Some(dsl::MIME_TYPE.to_owned()),
+                text,
+                meta: None,
+            }])
+            .with_ttl_ms(ttl_ms)
+            .with_cache_scope(CacheScope::Private)
+            .into(),
+        )
     }
 }

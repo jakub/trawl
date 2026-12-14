@@ -6,6 +6,7 @@ use std::pin::Pin;
 
 use futures::Stream;
 use reqwest::Client;
+use trawl_api::skills::{SKILL_MAX_BYTES, SkillCatalog, SkillFile, valid_name};
 use zeroize::Zeroizing;
 
 use crate::error::{ClientError, NetworkError, NetworkKind};
@@ -331,6 +332,28 @@ impl HttpClient {
         let req = self.client.get(&url);
         self.send_capped(req, CAPABILITIES_BODY_CAP, "capabilities")
             .await
+    }
+
+    pub async fn skill_catalog(&self) -> Result<SkillCatalog, ClientError> {
+        let req = self.client.get(self.endpoint("/api/v1/skills"));
+        self.send_capped(req, 64 * 1024, "the skill catalog").await
+    }
+
+    pub async fn skill_file(&self, name: &str) -> Result<SkillFile, ClientError> {
+        if !valid_name(name) {
+            return Err(ClientError::parse("invalid skill name"));
+        }
+        let req = self
+            .client
+            .get(self.endpoint(&format!("/api/v1/skills/{name}")));
+        // One byte can take six on the wire (e.g. a JSON Unicode escape).
+        let file: SkillFile = self
+            .send_capped(req, 6 * SKILL_MAX_BYTES + 64, "a skill file")
+            .await?;
+        if file.text.len() > SKILL_MAX_BYTES {
+            return Err(ClientError::parse("skill file exceeds 32 KiB"));
+        }
+        Ok(file)
     }
 
     /// Fetch active and recent queries from the daemon (needs `query`).

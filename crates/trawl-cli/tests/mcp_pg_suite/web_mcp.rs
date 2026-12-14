@@ -372,6 +372,15 @@ impl Proxy {
         *self.relay.fault.lock().unwrap() = Some(fault);
     }
 
+    pub fn paths(&self) -> Vec<String> {
+        self.relay
+            .answered
+            .borrow()
+            .iter()
+            .map(|e| e.path.clone())
+            .collect()
+    }
+
     /// The creates trawld has answered, in the order it answered them.
     pub fn creates(&self) -> Vec<Exchange> {
         creates(&self.relay.answered.borrow())
