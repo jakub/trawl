@@ -16,7 +16,7 @@ use super::docker::Args;
 
 pub const APP: &str = "trawl";
 
-pub const OPERATOR_PERMISSIONS: [&str; 11] = [
+pub const OPERATOR_PERMISSIONS: [&str; 12] = [
     "query",
     "schema_read",
     "validate",
@@ -28,6 +28,7 @@ pub const OPERATOR_PERMISSIONS: [&str; 11] = [
     "schema_write",
     "investigation_read",
     "investigation_write",
+    "skill_write",
 ];
 
 pub const INGEST_PERMISSIONS: [&str; 1] = ["ingest"];
@@ -555,7 +556,7 @@ mod tests {
              --perm trawl:query --perm trawl:schema_read --perm trawl:validate \
              --perm trawl:saved_query --perm trawl:export --perm trawl:stream \
              --perm trawl:query_cancel --perm trawl:server_manage --perm trawl:schema_write \
-             --perm trawl:investigation_read --perm trawl:investigation_write"
+             --perm trawl:investigation_read --perm trawl:investigation_write --perm trawl:skill_write"
         );
         assert_eq!(
             shown(role_create_args(TrialKey::Ingest)),

@@ -18,6 +18,9 @@ pub enum AdminError {
     #[error("migrations failed: {0}")]
     Migrate(#[from] sqlx::migrate::MigrateError),
 
+    #[error("Fleet schema is current but permission registration failed: {0}")]
+    RegisterPermissions(#[source] sqlx::Error),
+
     #[error(transparent)]
     Schema(#[from] fleet_auth::SchemaError),
 

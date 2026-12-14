@@ -9,6 +9,15 @@ use crate::error::AdminError;
 
 pub async fn run(pool: &PgPool) -> Result<(), AdminError> {
     migrate(pool).await?;
+    // Older consumers reject an unknown Fleet ledger entry. Keep this
+    // advisory vocabulary outside the numbered schema history (ADR-0073).
+    sqlx::query(
+        "INSERT INTO app_permissions (app, permission) VALUES ('trawl', 'skill_write')
+         ON CONFLICT (app, permission) DO NOTHING",
+    )
+    .execute(pool)
+    .await
+    .map_err(AdminError::RegisterPermissions)?;
     eprintln!("fleet-admin: migrations applied");
     Ok(())
 }

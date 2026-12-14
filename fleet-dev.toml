@@ -24,6 +24,7 @@ permissions = [
   "trawl:schema_write",
   "trawl:investigation_read",
   "trawl:investigation_write",
+  "trawl:skill_write",
 ]
 
 [preparation]
