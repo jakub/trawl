@@ -2665,8 +2665,27 @@ body .bdg {
 @media (min-width: 1024px) {
   .skill-columns { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
 }
+.bundled-skills, .custom-skills { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.custom-skills { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--line); }
+.bundled-skills > h2, .custom-skills h2, .custom-skills h3 { margin: 0; font-size: var(--fs-heading); font-weight: 600; color: var(--ink); }
+.custom-skills h3:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.custom-skills > p, .custom-retired p { margin: 0; color: var(--ink-2); line-height: 1.5; max-width: 65ch; }
+.custom-skills .custom-input {
+  width: 100%; margin: 0; font: var(--fs-control)/1.6 var(--font-mono);
+  background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius-ctl); padding: 8px 14px;
+}
+.custom-skills .custom-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.custom-skills [aria-invalid="true"] { border-color: var(--red); }
+.custom-skills .custom-full { color: var(--red); }
+.custom-panel textarea#custom-description { min-height: 4.5rem; }
+.custom-retired { display: flex; flex-direction: column; gap: 10px; align-items: start; }
+.custom-retired ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; max-width: 100%; }
+.custom-retired li { min-width: 0; max-width: 100%; }
+.custom-retired li button { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
+
 @media (max-width: 640px) {
   .skills-page :is(select, button) { min-height: 44px; }
-  .skills-page :is(select, textarea) { font-size: 16px; }
+  .skills-page :is(select, textarea, input) { font-size: 16px; }
   .skill-columns textarea { height: 10rem; }
 }

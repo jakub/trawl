@@ -16,6 +16,8 @@ use crate::api::{self, ApiError};
 use crate::auth_return::leaves_for_sign_in;
 use crate::perms;
 
+mod custom;
+
 type Identity = RwSignal<Option<api::MeResponse>>;
 
 fn revoked(me: Identity, error: &ApiError) -> bool {
@@ -62,7 +64,16 @@ pub fn AgentSkillsPage() -> impl IntoView {
     view! {
         <div class="page skills-page">
             <div class="page-hd"><h1>"Agent skills"</h1></div>
-            {move || catalog.get().map(|skills| view! { <Publisher skills/> })}
+            {move || catalog.get().map(|skills| {
+                let bundled = skills.len();
+                view! {
+                    <section class="bundled-skills" aria-labelledby="bundled-heading">
+                        <h2 id="bundled-heading">"Bundled skills"</h2>
+                        <Publisher skills/>
+                    </section>
+                    <custom::CustomSkills bundled/>
+                }
+            })}
             <Show when=allowed fallback=|| view! {
                 <p role="alert">"You need the skill_write permission to manage agent skills."</p>
             }>

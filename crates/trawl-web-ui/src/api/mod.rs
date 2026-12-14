@@ -35,7 +35,8 @@ use trawl_api::investigations::{
 use trawl_api::results::{CaptureRequest, CaptureResponse, CaptureWindow, ResultPage};
 
 use trawl_api::skills::{
-    SkillChange, SkillCommit, SkillDraft, SkillPreview, SkillPublication, SkillPublications,
+    CustomDraft, CustomOperation, CustomSkill, CustomSkills, SkillChange, SkillCommit, SkillDraft,
+    SkillPreview, SkillPublication, SkillPublications,
 };
 
 use crate::evidence_queue::{Paced, retry_after_ms};
@@ -191,6 +192,42 @@ pub async fn skill_change(name: &str, revision: u64) -> Result<SkillChange, ApiE
     let name = crate::search_url::percent_encode(name);
     let url = format!("{PUBLICATIONS}/{name}/{revision}");
     ordinary(Request::get(&url).build()?, &[200]).await
+}
+
+const CUSTOM: &str = "/api/v1/skill-publications/custom";
+
+/// One page of names. Active names fit in one page by construction.
+pub async fn custom_skills(retired: bool, after: Option<&str>) -> Result<CustomSkills, ApiError> {
+    let mut url = format!("{CUSTOM}?retired={retired}");
+    if let Some(after) = after {
+        url.push_str("&after=");
+        url.push_str(&crate::search_url::percent_encode(after));
+    }
+    ordinary(Request::get(&url).build()?, &[200]).await
+}
+
+pub async fn custom_skill(name: &str) -> Result<CustomSkill, ApiError> {
+    let name = crate::search_url::percent_encode(name);
+    ordinary(Request::get(&format!("{CUSTOM}/{name}")).build()?, &[200]).await
+}
+
+pub async fn custom_change(
+    name: &str,
+    revision: u64,
+) -> Result<SkillChange<CustomOperation>, ApiError> {
+    let name = crate::search_url::percent_encode(name);
+    let url = format!("{CUSTOM}/{name}/{revision}");
+    ordinary(Request::get(&url).build()?, &[200]).await
+}
+
+pub async fn preview_custom(draft: &CustomDraft) -> Result<SkillPreview, ApiError> {
+    let request = with_json(Request::post(&format!("{CUSTOM}/preview")), draft)?;
+    ordinary(request, &[200]).await
+}
+
+pub async fn commit_custom(commit: &SkillCommit<CustomDraft>) -> Result<CustomSkill, ApiError> {
+    let request = with_json(Request::post(&format!("{CUSTOM}/commit")), commit)?;
+    ordinary(request, &[200]).await
 }
 
 pub async fn history(
