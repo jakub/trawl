@@ -20,9 +20,10 @@ The sidebar groups application pages into three sections plus a bottom documenta
 | Scheduled work | **Nets** | `/jobs/nets` | Manage saved queries and their schedules |
 | Scheduled work | **Runs** | `/jobs/runs` | Inspect scheduled and manual run outcomes |
 | Operations | **Health** | `/settings/health` | View server health, capacity, ingestion, storage, and queries |
+| Operations | **Agent skills** | `/settings/agent-skills` | Preview, publish, or reset local guidance for bundled skills |
 | Utility | **Help** | [Documentation](https://trawl.sh/) | Open the documentation site in a new tab |
 
-**Investigations** appears only for API keys with both `query` and `investigation_read`.
+**Investigations** appears only for API keys with both `query` and `investigation_read`. **Agent skills** appears only for keys with `skill_write`.
 
 ### Command bar and palette
 
