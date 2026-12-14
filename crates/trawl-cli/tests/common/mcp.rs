@@ -107,11 +107,16 @@ pub fn loader_path() -> impl Iterator<Item = (&'static str, std::ffi::OsString)>
 
 impl Mcp {
     pub fn spawn(home: &Path, era: Era) -> Self {
+        Self::spawn_with_log(home, era, "warn")
+    }
+
+    pub fn spawn_with_log(home: &Path, era: Era, level: &str) -> Self {
         let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_trawl"))
             .env_clear()
             .envs(loader_path())
             .env("HOME", home)
             .env("XDG_STATE_HOME", home.join(".state"))
+            .env("RUST_LOG", level)
             .args(["mcp", "--profile", PROFILE])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

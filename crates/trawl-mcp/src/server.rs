@@ -186,13 +186,16 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
         request: GetSkillRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetSkillResult, ErrorData> {
-        skills::name(&request.uri)?;
+        // rmcp returns early on skills/get errors, before its normal
+        // translation from resource-not-found to invalid params.
+        let unknown = || ErrorData::invalid_params("no such skill", None);
+        skills::name(&request.uri).ok_or_else(unknown)?;
         let skill = self
             .skills(&context)
             .await?
             .into_iter()
             .find(|s| s.uri == request.uri)
-            .ok_or_else(skills::missing)?;
+            .ok_or_else(unknown)?;
         Ok(GetSkillResult::new(skill)
             .with_ttl_ms(0)
             .with_cache_scope(CacheScope::Private))
@@ -209,7 +212,7 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
         let (text, ttl_ms) = if let Some(section) = dsl::section(&request.uri) {
             (section.text.clone(), RESOURCES_TTL_MS)
         } else {
-            let name = skills::name(&request.uri)?;
+            let name = skills::name(&request.uri).ok_or_else(skills::missing)?;
             let file = self
                 .skill_request(&context, self.backend.skill_file(name))
                 .await?;

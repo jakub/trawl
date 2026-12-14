@@ -14,7 +14,13 @@ use crate::common::Server;
 use crate::common::mcp::{Era, Mcp, Session, home_at};
 use crate::web_mcp::{HttpMcp, Proxy, TOOL_TIMEOUT_SECS, WebMcp};
 
-const NAMES: &[&str] = &["trawl-environment"];
+const NAMES: &[&str] = &[
+    "trawl-environment",
+    "trawl-search",
+    "trawl-correlate",
+    "trawl-compare",
+    "trawl-investigate",
+];
 
 fn verify(resource: &Value, bytes: &[u8]) -> bool {
     resource["size"] == bytes.len()
@@ -22,6 +28,7 @@ fn verify(resource: &Value, bytes: &[u8]) -> bool {
 }
 
 fn check_hints(result: &Value) {
+    assert_eq!(result["resultType"], "complete", "{result}");
     assert_eq!(result["ttlMs"], 0, "{result}");
     assert_eq!(result["cacheScope"], "private", "{result}");
 }
@@ -59,6 +66,8 @@ async fn verify_entry(
             "uri":uri, "mimeType":"text/markdown", "text":text
         }])
     );
+    assert!(trawl_api::skills::valid_name(name));
+    assert!((1..=1024).contains(&description.chars().count()));
     let description = serde_json::to_string(description).unwrap();
     assert!(text.starts_with(&format!(
         "---\nname: {name}\ndescription: {description}\n---\n\n"
@@ -121,12 +130,332 @@ async fn verified_skills_over_stdio_and_http() {
     let token = &server.ingest_token;
     let api = server.client(token);
     let home = home_at(&proxy.url, &proxy.cert_path, token);
-    let mut stdio = Mcp::spawn(home.path(), Era::Discover);
+    let mut stdio = Mcp::spawn_with_log(home.path(), Era::Discover, "trace");
     verify_catalog("stdio", &mut stdio, &api, &proxy).await;
-    stdio.finish().await.assert_clean("skills");
+    let finished = stdio.finish().await;
+    finished.assert_clean("skills");
+    assert!(finished.stderr.contains("starting MCP stdio transport"));
+    assert!(
+        !finished.stderr.contains("Check the installation"),
+        "stdio logged skill text"
+    );
+    assert!(
+        !finished.stderr.contains("skill://"),
+        "stdio logged the skill URI"
+    );
 
     let web = WebMcp::start_at(&proxy.url, &proxy.cert_path, TOOL_TIMEOUT_SECS).await;
     let mut http = HttpMcp::new(&web, token, Era::Discover);
     verify_catalog("HTTP", &mut http, &api, &proxy).await;
+    server.stop().await;
+}
+
+const BOARD: &str = "fedcba9876543210fedcba9876543210";
+
+/// Read the calls out of the shipped files. Only the result ID depends
+/// on the run. All inputs stay within this disposable fixture.
+async fn examples(api: &HttpClient, name: &str) -> Vec<Value> {
+    let file = api.skill_file(name).await.unwrap();
+    file.text
+        .split("```json\n")
+        .skip(1)
+        .flat_map(|block| {
+            block
+                .split_once("\n```")
+                .expect("closed example")
+                .0
+                .lines()
+                .map(|line| serde_json::from_str(line).unwrap())
+        })
+        .collect()
+}
+
+async fn run(mcp: &mut impl Session, call: &Value) -> Value {
+    let tool = call["name"].as_str().unwrap();
+    let reply = mcp.call(tool, call["arguments"].clone()).await;
+    assert!(!reply.is_error, "{call}: {}", reply.text);
+    reply.structured.unwrap()
+}
+
+fn bind_result(call: &mut Value, previous: &Value) {
+    assert_eq!(call, "0123456789abcdef0123456789abcdef");
+    *call = previous["result"]["result_id"].clone();
+}
+
+async fn investigate(mcp: &mut impl Session, api: &HttpClient, other: &HttpClient) {
+    use crate::mcp_investigation::b_note;
+    use trawl_client::{CreateInvestigation, InvestigationId};
+    let id = InvestigationId::parse(BOARD).unwrap();
+    api.create_investigation(
+        BOARD,
+        &CreateInvestigation {
+            title: "API traffic".into(),
+            question: "Did prod emit events?".into(),
+            scope: "prod".into(),
+        },
+    )
+    .await
+    .unwrap();
+    let mut calls = examples(api, "trawl-investigate").await;
+    let [read, search, finding] = calls.as_mut_slice() else {
+        panic!("expected three board calls")
+    };
+    let board = run(mcp, read).await;
+    assert_eq!(board["seen_seq"], 0);
+    assert_eq!(search["arguments"]["seen_seq"], board["seen_seq"]);
+    assert_eq!(b_note(other, &id, "Also check ingestion lag").await, 1);
+
+    let step = run(mcp, search).await;
+    assert_eq!(step["investigation"]["activity"]["printed_through"], 1);
+    assert_eq!(step["seen_seq"], 1);
+    assert_eq!(finding["arguments"]["seen_seq"], step["seen_seq"]);
+    bind_result(
+        &mut finding["arguments"]["references"][0]["result_id"],
+        &step,
+    );
+    let recorded = run(mcp, finding).await;
+    assert_eq!(recorded["entry"]["seq"], 4);
+    let board = api.read_investigation(BOARD, 0, None).await.unwrap();
+    assert_eq!(board.investigation.seq, 4);
+    let [_, step, finding] = board.entries.as_slice() else {
+        panic!("expected note, step and finding")
+    };
+    assert_eq!((step.seq, step.updated_seq, finding.seq), (2, 3, 4));
+    println!(
+        "trawl-investigate read, concurrent note, attached search seen_seq 0 -> 1, finding with kept row at seq 4"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn skill_examples_run_against_events_and_a_shared_board() {
+    use crate::mcp_investigation::INVESTIGATOR_PERMISSIONS;
+    let mut server = Server::start_with(crate::mcp_conformance::options()).await;
+    crate::mcp_conformance::seed(&mut server).await;
+    server
+        .ingest(&[json!({
+            "_time":"2026-01-02T10:00:00Z", "env":"prod", "host":"web-2",
+            "service":"api", "message":"sample",
+        })])
+        .await;
+    server.compact().await;
+    let token = server.mint("skill-reader", &INVESTIGATOR_PERMISSIONS).await;
+    let other = server.mint("skill-peer", &INVESTIGATOR_PERMISSIONS).await;
+    let api = server.client(&token);
+    let home = crate::common::mcp::home_as(&server, &token);
+    let mut mcp = Mcp::spawn(home.path(), Era::Discover);
+    mcp.open().await;
+    mcp.list_tools().await;
+    let calls = examples(&api, "trawl-environment").await;
+    let [orient] = calls.as_slice() else {
+        panic!("expected orientation")
+    };
+    let inventory = run(&mut mcp, orient).await;
+    assert!(
+        inventory["inventory"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["service"] == "api")
+    );
+    println!("trawl-environment orient found api");
+
+    let mut calls = examples(&api, "trawl-search").await;
+    let [fields, validate, execute, read] = calls.as_mut_slice() else {
+        panic!("expected four search calls")
+    };
+    assert!(
+        run(&mut mcp, fields).await["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["name"] == "host")
+    );
+    assert_eq!(run(&mut mcp, validate).await["validation"]["valid"], true);
+    assert_eq!(
+        validate["arguments"]["query"],
+        execute["arguments"]["query"]
+    );
+    let result = run(&mut mcp, execute).await;
+    assert_eq!(result["result"]["rows"].as_array().unwrap().len(), 5);
+    bind_result(&mut read["arguments"]["result_id"], &result);
+    assert_eq!(
+        run(&mut mcp, read).await["result"]["rows"]
+            .as_array()
+            .unwrap()
+            .len(),
+        5
+    );
+    println!("trawl-search fields, validation, execution and second page of five rows");
+
+    let mut calls = examples(&api, "trawl-correlate").await;
+    let [sightings, context] = calls.as_mut_slice() else {
+        panic!("expected two correlation calls")
+    };
+    let matches = run(&mut mcp, sightings).await;
+    assert_eq!(matches["correlation"]["sightings"]["matches_total"], 14);
+    bind_result(&mut context["arguments"]["result_id"], &matches);
+    assert_eq!(
+        run(&mut mcp, context).await["correlation"]["context"]["focus"]["row"],
+        0
+    );
+    println!("trawl-correlate sightings found 14 matches, context read row 0");
+
+    let calls = examples(&api, "trawl-compare").await;
+    let [compare] = calls.as_slice() else {
+        panic!("expected a comparison")
+    };
+    let comparison = run(&mut mcp, compare).await;
+    let facts = &comparison["correlation"]["compare"];
+    assert_eq!(facts["rows_ranked"], 1);
+    assert!(
+        facts["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "retention_reach"
+                && w["message"].as_str().unwrap().contains("baseline"))
+    );
+    println!("trawl-compare one ranked group, baseline retention_reach warning");
+
+    investigate(&mut mcp, &api, &server.client(&other)).await;
+    mcp.finish().await.assert_clean("examples");
+    server.stop().await;
+}
+
+const KNOWN: &str = "skill://trawl-environment/SKILL.md";
+
+async fn direct_reads(mcp: &mut impl Session) {
+    mcp.open().await;
+    let read = mcp.request("resources/read", json!({"uri": KNOWN})).await;
+    assert_eq!(read["result"]["contents"][0]["uri"], KNOWN, "{read}");
+    let dsl = mcp.request("resources/list", json!({})).await;
+    let uris = dsl["result"]["resources"].as_array().unwrap();
+    assert!(!uris.is_empty());
+    assert!(
+        uris.iter()
+            .all(|r| r["uri"].as_str().unwrap().starts_with("trawl://dsl/"))
+    );
+    let section = mcp
+        .request("resources/read", json!({"uri": uris[0]["uri"]}))
+        .await;
+    assert!(section["result"]["contents"][0]["text"].is_string());
+    mcp.list_tools().await;
+    for method in ["resources/read", "skills/get"] {
+        for uri in [
+            "skill://unlisted/SKILL.md",
+            "skill://trawl-environment/../SKILL.md",
+            "skill://trawl-environment%2F/SKILL.md",
+            "skill://trawl-environment/SKILL.md?copy=1",
+        ] {
+            let reply = mcp.request(method, json!({"uri":uri})).await;
+            assert!(reply.get("result").is_none(), "{reply}");
+            if mcp.era() == Era::Discover {
+                assert_eq!(reply["error"]["code"], -32602, "{method} {uri}: {reply}");
+            } else {
+                assert!(reply["error"]["code"].is_i64(), "{reply}");
+            }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn both_eras_check_the_grant_again_on_every_read() {
+    let server = Server::start(false).await;
+    let web = WebMcp::start(&server, TOOL_TIMEOUT_SECS).await;
+    for era in Era::ALL {
+        let role = format!("catalog-{}", era.version());
+        let token = server.mint(&role, &["validate"]).await;
+        let api = server.client(&token);
+        let prefix = api.whoami().await.unwrap().prefix;
+        let home = crate::common::mcp::home_as(&server, &token);
+        let mut stdio = Mcp::spawn(home.path(), era);
+        let mut http = HttpMcp::new(&web, &token, era);
+        direct_reads(&mut stdio).await;
+        direct_reads(&mut http).await;
+        server.unassign(&prefix, &role).await;
+
+        assert!(matches!(
+            api.skill_file("trawl-environment").await,
+            Err(trawl_client::ClientError::Server { status: 403, .. })
+        ));
+        assert!(matches!(
+            api.skill_catalog().await,
+            Err(trawl_client::ClientError::Server { status: 403, .. })
+        ));
+        for method in ["skills/list", "skills/get", "resources/read"] {
+            let mut params = if method == "skills/list" {
+                json!({})
+            } else {
+                json!({"uri":KNOWN})
+            };
+            let denied = stdio.request(method, params.clone()).await;
+            assert!(denied["error"].is_object() && denied.get("result").is_none());
+            if let Some(meta) = era.meta() {
+                params["_meta"] = meta;
+            }
+            let msg = json!({"jsonrpc":"2.0","id":99,"method":method,"params":params});
+            let denied = http.post(&msg).send().await.unwrap();
+            assert_eq!(denied.status(), 401);
+            assert!(denied.bytes().await.unwrap().is_empty());
+        }
+        stdio.finish().await.assert_clean("revoked");
+    }
+    server.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn api_returns_only_metadata_in_the_catalog_and_requires_an_exact_name() {
+    let server = Server::start(false).await;
+    let pem = std::fs::read(&server.cert_path).unwrap();
+    let http = reqwest::Client::builder()
+        .tls_certs_only(reqwest::Certificate::from_pem_bundle(&pem).unwrap())
+        .no_proxy()
+        .build()
+        .unwrap();
+    let root = format!("{}/api/v1/skills", server.url);
+    let fetch = |suffix: &str| {
+        http.get(format!("{root}{suffix}"))
+            .bearer_auth(&server.ingest_token)
+    };
+    for suffix in ["", "/trawl-environment"] {
+        let denied = http.get(format!("{root}{suffix}")).send().await.unwrap();
+        assert_eq!(denied.status(), 401);
+        let response = fetch(suffix).send().await.unwrap();
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["cache-control"], "private, no-store");
+        let body: Value = response.json().await.unwrap();
+        if suffix.is_empty() {
+            let catalog = server
+                .client(&server.ingest_token)
+                .skill_catalog()
+                .await
+                .unwrap();
+            assert_eq!(body, json!(catalog));
+        } else {
+            assert!(
+                body["text"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("---\nname: trawl-environment\n")
+            );
+        }
+    }
+    for path in [
+        "/unknown",
+        "/TRAWL-environment",
+        "/%74rawl-environment",
+        "/trawl-environment%2F..",
+    ] {
+        let response = fetch(path).send().await.unwrap();
+        assert_eq!(response.status(), 404, "{path}");
+        assert!(
+            response
+                .json::<Value>()
+                .await
+                .unwrap()
+                .get("text")
+                .is_none()
+        );
+    }
     server.stop().await;
 }

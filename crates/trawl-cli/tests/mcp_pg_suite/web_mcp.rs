@@ -128,7 +128,7 @@ impl HttpMcp {
     /// names its version in every request after the handshake. 2026-07-28
     /// also repeats the method, and the tool or resource a request names,
     /// in headers, so a middlebox can route without reading the body.
-    fn post(&self, message: &Value) -> reqwest::RequestBuilder {
+    pub(super) fn post(&self, message: &Value) -> reqwest::RequestBuilder {
         let method = message["method"].as_str().expect("a method");
         let request = self
             .http

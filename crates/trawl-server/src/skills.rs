@@ -20,11 +20,33 @@ struct Definition {
     body: &'static str,
 }
 
-const BUNDLED: &[Definition] = &[Definition {
-    name: "trawl-environment",
-    description: "Start here to check this installation's permissions, time zone, service inventory and data coverage before searching.",
-    body: include_str!("skills/trawl-environment.md"),
-}];
+const BUNDLED: &[Definition] = &[
+    Definition {
+        name: "trawl-environment",
+        description: "Start here to check this installation's permissions, time zone, service inventory and data coverage before searching.",
+        body: include_str!("skills/trawl-environment.md"),
+    },
+    Definition {
+        name: "trawl-search",
+        description: "Find events in a bounded window, discover fields, check the query and inspect more rows or an abbreviated cell from the same capture.",
+        body: include_str!("skills/trawl-search.md"),
+    },
+    Definition {
+        name: "trawl-correlate",
+        description: "Trace a known literal such as a request ID across services and inspect events around a matching row on its host.",
+        body: include_str!("skills/trawl-correlate.md"),
+    },
+    Definition {
+        name: "trawl-compare",
+        description: "Compare event rates across two windows, rank changes by group and check whether missing history could explain a spike or disappearance.",
+        body: include_str!("skills/trawl-compare.md"),
+    },
+    Definition {
+        name: "trawl-investigate",
+        description: "Resume a shared investigation, follow other writers' updates, attach a capture as evidence and record a finding with row references.",
+        body: include_str!("skills/trawl-investigate.md"),
+    },
+];
 
 impl Definition {
     fn file(&self) -> Result<SkillFile, ServerError> {

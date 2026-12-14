@@ -17,11 +17,10 @@ pub(super) fn missing() -> ErrorData {
     ErrorData::resource_not_found("no such resource", None)
 }
 
-pub(super) fn name(uri: &str) -> Result<&str, ErrorData> {
+pub(super) fn name(uri: &str) -> Option<&str> {
     uri.strip_prefix("skill://")
         .and_then(|path| path.strip_suffix("/SKILL.md"))
         .filter(|name| valid_name(name))
-        .ok_or_else(missing)
 }
 
 fn unavailable() -> ErrorData {

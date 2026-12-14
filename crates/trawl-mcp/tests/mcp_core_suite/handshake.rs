@@ -204,6 +204,43 @@ async fn the_dsl_reference_lists_and_reads_as_markdown_sections() {
     assert!(missing["error"]["code"].is_i64(), "{missing}");
 }
 
+#[tokio::test]
+async fn skills_reject_aliases_locally_and_never_substitute_a_local_copy() {
+    let mut client = start().await;
+    for uri in [
+        "skill://TRAWL-search/SKILL.md",
+        "skill://trawl-search/skill.md",
+        "skill://trawl-search/../trawl-search/SKILL.md",
+        "skill://trawl-search%2f../SKILL.md",
+        "skill://trawl-search/SKILL.md#fragment",
+        "skill://trawl-search/SKILL.md?version=2",
+        "skill://trawl-search/SKILL.md/",
+        "file:///trawl-search/SKILL.md",
+    ] {
+        let read = client
+            .request(2, "resources/read", json!({"uri":uri}))
+            .await;
+        // The unreachable daemon would give an internal error (-32603).
+        assert_eq!(read["error"]["code"], -32002, "{uri}: {read}");
+        let get = client.request(3, "skills/get", json!({"uri":uri})).await;
+        assert_eq!(get["error"]["code"], -32602, "{uri}: {get}");
+    }
+    let uri = json!({"uri":"skill://trawl-search/SKILL.md"});
+    for (method, params) in [
+        ("skills/list", json!({})),
+        ("skills/get", uri.clone()),
+        ("resources/read", uri),
+    ] {
+        let failed = client.request(4, method, params).await;
+        assert_eq!(failed["error"]["code"], -32603, "{failed}");
+        assert!(failed.get("result").is_none());
+    }
+    let dsl = client
+        .request(5, "resources/read", json!({"uri":"trawl://dsl/overview"}))
+        .await;
+    assert!(dsl["result"]["contents"][0]["text"].is_string());
+}
+
 /// rmcp switches from JSON to SSE if a handler sends an intermediate
 /// message. Offer a progress token on each tool and check the first frame
 /// after every call, including the call after the final tool.
