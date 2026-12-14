@@ -114,6 +114,9 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await expect(page.getByLabel('Bundled definition')).toHaveJSProperty('textContent', bundle);
     await page.keyboard.press('Tab');
     await expectFocusRing(read(page));
+    const warning = 'Unsaved drafts disappear when your session expires.';
+    await expect(page.getByText(warning, { exact: true })).toBeInViewport();
+    await expect(read(page)).toHaveAccessibleDescription(new RegExp(warning));
     await page.keyboard.insertText(reminder);
     await expect(page.locator('#skill-audience')).toContainText('Every key with query access');
     await expect(page.locator('#skill-audience')).toContainText('keep a copy after reset');
@@ -230,6 +233,43 @@ test('Agent skills · untouched CRLF survives preview and an edit uses the texta
   await expect(file(page)).toBeVisible();
   expect(state.previews.map(p => p.guidance)).toEqual([original, '  Left\nRight  \nMore']);
 });
+
+for (const source of ['preview', 'commit', 'receipt', 'footer'] as const) {
+  test(`Agent skills · a 401 from the ${source} discards the draft and returns only to the editor`, async ({ page }) => {
+    const state = await publisher(page);
+    const endpoint = {
+      preview: `${api}/preview`, commit: `${api}/commit`, receipt: `${api}/${skill}/1`, footer: '/api/v1/health',
+    }[source];
+    if (source === 'receipt') state.outcome = 'lost';
+    // The footer can end the session with no editor action. Hold its first response until we have a draft.
+    let expire!: () => void;
+    const expired = new Promise<void>(resolve => { expire = resolve; });
+    await page.route(`**${endpoint}`, async r => {
+      await expired;
+      await r.fulfill({ status: 401, json: { error: { code: 'auth_error', message: 'expired' } } });
+    }, { times: 1 });
+    await page.goto(route, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('combobox', { name: 'Skill' }).selectOption(skill);
+    await read(page).fill(reminder);
+    await expect(read(page)).toHaveValue(reminder);
+    expire();
+    if (source !== 'footer') await button(page, 'Preview').click();
+    if (source === 'commit' || source === 'receipt') await button(page, 'Publish').click();
+    await expect(page).toHaveURL(`/login?return_to=${encodeURIComponent(route)}`);
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(reminder);
+    const next = { name: 'Next publisher', roles: [], permissions: ['skill_write'], exp: 2000000000 };
+    await page.route('**/api/auth/login', r => r.fulfill({ json: next }));
+    await page.route('**/api/auth/me', r => r.fulfill({ json: next }));
+    await page.getByLabel('API key', { exact: true }).fill('disposable-test-key');
+    await button(page, 'Sign in').click();
+    await expect(page).toHaveURL(route);
+    await page.getByRole('combobox', { name: 'Skill' }).selectOption(skill);
+    await expect(read(page)).toHaveValue('');
+    await expect(file(page)).toHaveCount(0);
+    expect(state.previews).toHaveLength(source === 'commit' || source === 'receipt' ? 1 : 0);
+    expect(state.commits).toHaveLength(source === 'receipt' ? 1 : 0);
+  });
+}
 
 test('Agent skills · a live 403 removes the editor and link while leaving unsaved input available to copy', async ({ page }) => {
   const state = await publisher(page);

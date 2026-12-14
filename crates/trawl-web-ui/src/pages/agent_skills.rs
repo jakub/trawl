@@ -372,8 +372,9 @@ fn SkillPanel(editor: Editor) -> impl IntoView {
                     <label for="skill-guidance">"Local guidance"</label>
                     <span>{move || if editor.edited() { "Unsaved · " } else { "" }}"Markdown"</span>
                 </div>
+                <p id="skill-expiry">"Unsaved drafts disappear when your session expires."</p>
                 <textarea id="skill-guidance" rows="9" spellcheck="false" autocomplete="off"
-                    aria-describedby="skill-limit skill-audience" readonly=locked
+                    aria-describedby="skill-expiry skill-limit skill-audience" readonly=locked
                     aria-invalid=move || invalid().to_string()
                     prop:value=move || guidance.get() on:input=edit
                     placeholder="Add instructions for this installation…"

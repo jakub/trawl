@@ -317,7 +317,7 @@ Both windowed modes accept an optional **Late-arrival lag** that shifts window b
 
 ## Agent skills
 
-With [publishing access](/operate/access/#grant-publishing-access-for-agent-skills), open **Agent skills** under **Operations** (`/settings/agent-skills`). Select a skill to see its shipped definition and last change. Enter local Markdown in **Local guidance**, then select **Preview**. Review the exact combined file before choosing **Publish**. Editing the text invalidates the preview. Drafts live only on this page.
+With [publishing access](/operate/access/#grant-publishing-access-for-agent-skills), open **Agent skills** under **Operations** (`/settings/agent-skills`). Select a skill to see its shipped definition and last change. Enter local Markdown in **Local guidance**, then select **Preview**. Review the exact combined file before choosing **Publish**. Editing the text invalidates the preview. Drafts live only on this page. If your session expires, the page discards your draft and takes you to sign-in, even if a background health check detects the expiry. Signing back in returns you to the editor. If you lose publishing access while still signed in, you can copy your draft.
 
 Every key with `query` can read the result. Clients may keep it, send it to a model provider, or follow it using other tools. Keep secrets out. For example, add a reminder to compare nightly backup traffic with the same window yesterday.
 
