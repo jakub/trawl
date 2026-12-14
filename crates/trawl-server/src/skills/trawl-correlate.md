@@ -8,7 +8,7 @@ For example, find the marker `payload` over an hour. Prefer a more distinctive r
 {"name":"sightings","arguments":{"literal":"payload","last":"1h"}}
 ```
 
-Check the environment and service totals, first and last times and number captured. Service totals cover all matches. Field attribution covers captured matches only, at most the 5,000 newest. A common string alone cannot tie two requests together.
+Check the totals and first and last times by environment and service. Service totals cover all matches. Field counts cover only the newest matches that fit the installation's row and byte limits. Use the captured count in the reply as the denominator for field counts. Check `capture.max_rows` and `capture.max_wire_bytes` in `orient` if the counts differ. A common string alone cannot tie two requests together.
 
 Pick a matching event, confirm its environment and host, then use the returned result ID and zero-based row. For example, inspect the 30 seconds either side of row zero on that host.
 

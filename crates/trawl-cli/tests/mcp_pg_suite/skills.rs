@@ -57,6 +57,9 @@ async fn verify_entry(
     let got = mcp.request("skills/get", json!({"uri":uri})).await;
     check_hints(&got["result"]);
     assert_eq!(&got["result"]["skill"], entry);
+    if name == "trawl-correlate" {
+        println!("skills/get {got}");
+    }
     let read = mcp.request("resources/read", json!({"uri":uri})).await;
     check_hints(&read["result"]);
     let text = api.skill_file(name).await.unwrap().text;

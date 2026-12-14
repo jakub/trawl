@@ -228,7 +228,7 @@ Its correlation block includes:
 | `purpose` | string (max 1024 bytes) | With `investigation`. Reason recorded on the step |
 | `max_bytes` | integer (`4096` to `32768`) | Response byte budget. Default `16384` |
 
-`sightings` runs one case-insensitive bare-term search over `message` and `_raw` (default window 24 hours, maximum 7 days). `trawld` counts every match by `env` and `service` with first and last `_time` and captures the 5,000 most recent matches, adding `sighting_count`, `sighting_first`, and `sighting_last` to each row.
+`sightings` runs one case-insensitive bare-term search over `message` and `_raw` (default window 24 hours, maximum 7 days). `trawld` counts every match by `env` and `service` with first and last `_time`. It captures the newest matches that fit `capture.max_rows` (default 5,000) and `capture.max_wire_bytes`, adding `sighting_count`, `sighting_first`, and `sighting_last` to each row. Check `orient` for the installation's limits and the reply for the actual number captured.
 
 Its correlation block includes:
 
