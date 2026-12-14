@@ -336,6 +336,13 @@ async fn direct_reads(mcp: &mut impl Session) {
     mcp.open().await;
     let read = mcp.request("resources/read", json!({"uri": KNOWN})).await;
     assert_eq!(read["result"]["contents"][0]["uri"], KNOWN, "{read}");
+    let got = mcp.request("skills/get", json!({"uri": KNOWN})).await;
+    let skill = &got["result"]["skill"];
+    assert_eq!(skill["uri"], KNOWN, "{got}");
+    let list = mcp.request("skills/list", json!({})).await;
+    let skills = list["result"]["skills"].as_array().unwrap();
+    assert!(skills.contains(skill), "{list}");
+
     let dsl = mcp.request("resources/list", json!({})).await;
     let uris = dsl["result"]["resources"].as_array().unwrap();
     assert!(!uris.is_empty());

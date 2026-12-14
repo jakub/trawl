@@ -2,15 +2,19 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The backend points at a port nothing listens on; no call here reaches
-//! it.
+//! Wire-level checks with an unreachable daemon or a recording backend.
 
-use rmcp::ServiceExt;
+use std::sync::Arc;
+
+use rmcp::{ServerHandler, ServiceExt};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines};
+use trawl_api::skills::{SkillCatalog, SkillFile, SkillManifest};
 use trawl_api::zone::DisplayZone;
 use trawl_client::HttpClient;
 use trawl_mcp::TrawlServer;
+
+use crate::support::{Fake, ok};
 
 pub(super) struct Client {
     writer: tokio::io::WriteHalf<DuplexStream>,
@@ -45,14 +49,15 @@ impl Client {
 }
 
 pub(super) async fn start() -> Client {
-    let (client, server) = tokio::io::duplex(1 << 20);
     let backend = HttpClient::new("http://127.0.0.1:9", "unused").unwrap();
+    start_with(TrawlServer::new(backend, DisplayZone::Utc)).await
+}
+
+async fn start_with(handler: impl ServerHandler + 'static) -> Client {
+    let (client, server) = tokio::io::duplex(1 << 20);
     let (read, write) = tokio::io::split(server);
     tokio::spawn(async move {
-        let running = TrawlServer::new(backend, DisplayZone::Utc)
-            .serve((read, write))
-            .await
-            .unwrap();
+        let running = handler.serve((read, write)).await.unwrap();
         running.waiting().await.unwrap();
     });
     let (read, writer) = tokio::io::split(client);
@@ -209,8 +214,22 @@ async fn the_dsl_reference_lists_and_reads_as_markdown_sections() {
 }
 
 #[tokio::test]
-async fn skills_reject_aliases_locally_and_never_substitute_a_local_copy() {
-    let mut client = start().await;
+async fn skills_reject_aliases_before_any_backend_call() {
+    let text = "---\nname: trawl-search\ndescription: Search events.\n---\n\nCall orient first.\n";
+    let backend = Fake {
+        skill_file: ok(SkillFile { text: text.into() }),
+        skill_catalog: ok(SkillCatalog {
+            skills: vec![SkillManifest {
+                name: "trawl-search".into(),
+                description: "Search events.".into(),
+                digest: rmcp::model::sha256_digest(text.as_bytes()),
+                size: text.len() as u64,
+            }],
+        }),
+        ..Fake::default()
+    };
+    let server = Arc::new(TrawlServer::new(backend, DisplayZone::Utc));
+    let mut client = start_with(Arc::clone(&server)).await;
     for uri in [
         "skill://TRAWL-search/SKILL.md",
         "skill://trawl-search/skill.md",
@@ -224,11 +243,30 @@ async fn skills_reject_aliases_locally_and_never_substitute_a_local_copy() {
         let read = client
             .request(2, "resources/read", json!({"uri":uri}))
             .await;
-        // The unreachable daemon would give an internal error (-32603).
         assert_eq!(read["error"]["code"], -32002, "{uri}: {read}");
         let get = client.request(3, "skills/get", json!({"uri":uri})).await;
         assert_eq!(get["error"]["code"], -32602, "{uri}: {get}");
+        let calls = server.backend().calls();
+        assert!(calls.is_empty(), "{uri}: {calls:?}");
     }
+
+    let uri = "skill://trawl-search/SKILL.md";
+    let read = client
+        .request(4, "resources/read", json!({"uri":uri}))
+        .await;
+    assert_eq!(read["result"]["contents"][0]["text"], text, "{read}");
+    assert_eq!(server.backend().calls(), ["skill_file trawl-search"]);
+    let get = client.request(5, "skills/get", json!({"uri":uri})).await;
+    assert_eq!(get["result"]["skill"]["uri"], uri, "{get}");
+    assert_eq!(
+        server.backend().calls(),
+        ["skill_file trawl-search", "skill_catalog"]
+    );
+}
+
+#[tokio::test]
+async fn unavailable_skills_never_fall_back_to_a_local_copy() {
+    let mut client = start().await;
     let uri = json!({"uri":"skill://trawl-search/SKILL.md"});
     for (method, params) in [
         ("skills/list", json!({})),
