@@ -201,7 +201,11 @@ async fn the_dsl_reference_lists_and_reads_as_markdown_sections() {
     let missing = client
         .request(4, "resources/read", json!({"uri": "trawl://dsl/nope"}))
         .await;
-    assert!(missing["error"]["code"].is_i64(), "{missing}");
+    assert_eq!(missing["error"]["code"], -32002, "{missing}");
+    assert_eq!(
+        missing["error"]["message"],
+        "no such resource; resources/list names the trawl://dsl/ sections"
+    );
 }
 
 #[tokio::test]

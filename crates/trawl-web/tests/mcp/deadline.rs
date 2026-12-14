@@ -236,3 +236,28 @@ async fn stalled_skills_release_all_places_and_failed_reads_never_fall_back() {
         assert!(send(mcp.addr, &dsl).await.json()["result"]["contents"].is_array());
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_catalog_route_is_a_backend_failure_in_both_eras() {
+    // The default upstream has no skills routes. Each returns a typed 404.
+    let mcp = Mcp::start(trawld).await;
+    let uri = json!({"uri":"skill://trawl-search/SKILL.md"});
+    for era in Era::ALL {
+        for (method, params) in [("skills/list", json!({})), ("skills/get", uri.clone())] {
+            let request = era.rpc(method, params).bearer(&key(ALICE));
+            let reply = send(mcp.addr, &request).await.json();
+            assert_eq!(reply["error"]["code"], -32603, "{era:?} {method}: {reply}");
+            assert_eq!(
+                reply["error"]["message"],
+                "could not read skills from trawld"
+            );
+        }
+        let request = era.rpc("resources/read", uri.clone()).bearer(&key(ALICE));
+        let reply = send(mcp.addr, &request).await.json();
+        let missing = match era {
+            Era::Initialize => -32002,
+            Era::Discover => -32602,
+        };
+        assert_eq!(reply["error"]["code"], missing, "{era:?}: {reply}");
+    }
+}

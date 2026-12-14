@@ -32,6 +32,7 @@ impl<B: Backend> TrawlServer<B> {
         &self,
         context: &RequestContext<RoleServer>,
         request: impl Future<Output = Result<T, ClientError>>,
+        not_found: fn() -> ErrorData,
     ) -> Result<T, ErrorData> {
         // HTTP's service future may be dropped before rmcp's spawned handler.
         // Bound that handler too, so it releases the admission permits.
@@ -43,7 +44,7 @@ impl<B: Backend> TrawlServer<B> {
                 None => request.await,
             }
             .map_err(|error| match error {
-                ClientError::Server { status: 404, .. } => missing(),
+                ClientError::Server { status: 404, .. } => not_found(),
                 _ => unavailable(),
             })
         };
@@ -57,8 +58,9 @@ impl<B: Backend> TrawlServer<B> {
         &self,
         context: &RequestContext<RoleServer>,
     ) -> Result<Vec<Skill>, ErrorData> {
+        // A 404 on the catalog means the installation lacks the route.
         let catalog = self
-            .skill_request(context, self.backend.skill_catalog())
+            .skill_request(context, self.backend.skill_catalog(), unavailable)
             .await?;
         let mut skills = Vec::with_capacity(catalog.skills.len());
         for entry in catalog.skills {
