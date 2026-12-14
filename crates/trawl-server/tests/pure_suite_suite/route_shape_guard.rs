@@ -59,6 +59,7 @@ const SOURCES: &[&str] = &[
     "src/handlers.rs",
     "src/investigations/routes.rs",
     "src/results/routes.rs",
+    "src/skills.rs",
     "src/ingest/preview.rs",
     "src/ingest/handler.rs",
 ];
@@ -67,13 +68,14 @@ const UNAUTHENTICATED: &[&str] = &["health", "prometheus_metrics"];
 
 /// Extractors that never refuse a request on what the caller sent, by the
 /// last segment of their type's path: the router's state, extensions the
-/// server's own layers insert, the headers, the raw query string, the raw
-/// request and body, which the body rule refuses ([`RAW`]), and the
-/// authority extractors, whose refusal is the route's authority check.
+/// server's own layers insert, the headers, the original URI and raw query
+/// string, the raw request and body, which the body rule refuses ([`RAW`]),
+/// and the authority extractors, whose refusal is the route's authority check.
 const NON_REJECTING: &[&str] = &[
     "State",
     "Extension",
     "HeaderMap",
+    "OriginalUri",
     "RawQuery",
     "Request",
     "Body",
