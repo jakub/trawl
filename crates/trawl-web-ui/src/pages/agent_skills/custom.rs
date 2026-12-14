@@ -128,13 +128,25 @@ impl Editor {
         self.creator
     }
 
+    fn differs_from(self, skill: &CustomSkill) -> bool {
+        self.description.with(|d| d != &skill.description) || self.body.with(|b| b != &skill.body)
+    }
+
     fn draft_revision(self) -> Option<u64> {
         self.record.with(|record| match record {
-            Load::Ready(skill) => (self.description.with(|d| d != &skill.description)
-                || self.body.with(|b| b != &skill.body))
-            .then_some(skill.revision),
+            Load::Ready(skill) => self.differs_from(skill).then_some(skill.revision),
             Load::Loading(draft) | Load::Failed(draft) => *draft,
         })
+    }
+
+    fn update_record(self, skill: CustomSkill) {
+        // Compare with the old publication first. Advancing the revision alone
+        // would turn its untouched fields into a draft of the new revision.
+        if !untrack(|| self.edited()) {
+            self.description.set(skill.description.clone());
+            self.body.set(skill.body.clone());
+        }
+        self.record.set(Load::Ready(skill));
     }
 
     fn edited(self) -> bool {
@@ -171,10 +183,9 @@ impl Editor {
             }
             match result {
                 Ok(skill) => {
-                    if draft.is_none() {
-                        self.description.set(skill.description.clone());
-                        self.body.set(skill.body.clone());
-                    } else if draft != Some(skill.revision) {
+                    if draft.is_some_and(|r| r != skill.revision)
+                        && untrack(|| self.differs_from(&skill))
+                    {
                         self.phase.set(Phase::Error(
                             "The published version changed. Your unsaved edit is still here. Review the current version before publishing.".into()
                         ));
@@ -187,7 +198,7 @@ impl Editor {
                     }) {
                         catalog.refresh();
                     }
-                    self.record.set(Load::Ready(skill));
+                    self.update_record(skill);
                 }
                 Err(e) if revoked(self.catalog().me, &e) => (),
                 Err(_) => self.record.set(Load::Failed(draft)),
@@ -297,11 +308,7 @@ impl Editor {
             catalog.selected.set(Some(skill.name.clone()));
             created
         } else {
-            if matches!(operation, CustomOperation::Edit) || !untrack(|| self.edited()) {
-                self.description.set(skill.description.clone());
-                self.body.set(skill.body.clone());
-            }
-            self.record.set(Load::Ready(skill));
+            self.update_record(skill);
             self
         };
         target.phase.set(Phase::Saved(message.into()));
@@ -336,15 +343,20 @@ impl Editor {
                             "{name} already exists{}. Names are never reused. Choose another name.",
                             if s.retired { " as a retired skill" } else { "" }
                         ),
-                        (_, None, Some(s)) if s.retired => format!(
-                            "{name} is retired. Restore it before editing. Your unsaved text is still here."
-                        ),
+                        (_, None, Some(s)) if s.retired => {
+                            let mut message =
+                                format!("{name} is retired. Restore it before editing.");
+                            if untrack(|| self.edited() && self.differs_from(s)) {
+                                message.push_str(" Your unsaved text is still here.");
+                            }
+                            message
+                        }
                         _ => format!(
                             "{name} or its preview changed. Review the current version and preview again."
                         ),
                     };
                     if let (false, Some(skill)) = (creating, skill) {
-                        self.record.set(Load::Ready(skill));
+                        self.update_record(skill);
                     }
                     self.phase.set(Phase::Error(message));
                     self.catalog().refresh();

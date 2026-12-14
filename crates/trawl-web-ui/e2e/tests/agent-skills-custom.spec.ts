@@ -636,3 +636,87 @@ test('Agent skills · custom · a late read cannot undo a newer retirement on re
   await expect(bodyBox(page)).toHaveCount(0);
   await expect(button(page, 'Preview restore')).toBeEnabled();
 });
+
+for (const winner of ['edit', 'retire', 'edit then retire'] as const) {
+  test(`Agent skills · custom · untouched retirement conflict after a competing ${winner} shows no draft`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const initial = seeded(name);
+    const state = await publisher(page, [initial]);
+    await page.goto(route);
+    await picker(page).selectOption(name);
+    await button(page, 'Preview retirement').click();
+    await expect(file(page)).toBeVisible();
+    const retired = winner !== 'edit';
+    const revision = winner === 'edit then retire' ? 3 : 2;
+    const current = {
+      ...initial, retired, revision,
+      ...(winner === 'retire' ? {} : { description: 'Use the new procedure for a failed job.', body: 'Check the new snapshot first.' }),
+      last_change: change(revision, retired ? 'retire' : 'edit', 'theirs', 'Day shift'),
+    };
+    state.skills.set(name, current);
+    await button(page, 'Retire').click();
+    await expect(section(page)).toContainText('Day shift');
+    await expect(section(page)).toContainText('Revision ' + revision);
+    if (retired) {
+      await expect(section(page).getByText('Your unsaved edit', { exact: true })).toHaveCount(0);
+      await expect(status(page)).toHaveText(`${name} is retired. Restore it before editing.`);
+      await section(page).getByText('Retained content', { exact: true }).click();
+      await expect(page.getByLabel('Retained instructions')).toHaveJSProperty('textContent', current.body);
+      await expect(button(page, 'Preview restore')).toBeEnabled();
+    } else {
+      if (process.env.SKILL_CAPTURES) {
+        await picker(page).evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await capture(page, 'retirement-conflict');
+      }
+      await expect(describeBox(page)).toHaveValue(current.description);
+      await expect(bodyBox(page)).toHaveValue(current.body);
+      await expect(button(page, 'Preview changes')).toBeDisabled();
+      await picker(page).selectOption('');
+      await picker(page).selectOption(name);
+      await expect(bodyBox(page)).toHaveValue(current.body);
+      await expect(button(page, 'Preview changes')).toBeDisabled();
+    }
+    expect(state.commits).toHaveLength(1);
+  });
+}
+
+for (const operation of ['restore', 'edit'] as const) {
+  test(`Agent skills · custom · a superseded ${operation} with a lost reply keeps only real local edits`, async ({ page }) => {
+    const restoring = operation === 'restore';
+    const initial = seeded(name, restoring, restoring ? 2 : 1);
+    const state = await publisher(page, [initial]);
+    await page.goto(route);
+    if (restoring) {
+      await button(page, 'Open retired ' + name).click();
+    } else {
+      await picker(page).selectOption(name);
+      await bodyBox(page).fill('My procedure');
+    }
+    await button(page, restoring ? 'Preview restore' : 'Preview changes').click();
+    await expect(file(page)).toBeVisible();
+    const ours = initial.revision + 1;
+    state.outcome = 'lost';
+    // A second publisher commits between our write and the recovery read.
+    await page.route(url => url.pathname === `${custom}/${name}`, async r => {
+      state.skills.set(name, {
+        ...initial, description, body, retired: false, revision: ours + 1,
+        last_change: change(ours + 1, 'edit', 'theirs', 'Day shift'),
+      });
+      await r.fallback();
+    }, { times: 1 });
+    await button(page, restoring ? 'Restore' : 'Publish changes').click();
+    await expect(status(page)).toContainText(`saved at revision ${ours} and later replaced`);
+    await expect(section(page)).toContainText('Edited by Day shift');
+    if (restoring) {
+      await expect(describeBox(page)).toHaveValue(description);
+      await expect(bodyBox(page)).toHaveValue(body);
+      await expect(button(page, 'Preview changes')).toBeDisabled();
+    } else {
+      await expect(bodyBox(page)).toHaveValue('My procedure');
+      await section(page).getByText('Current published version').click();
+      await expect(page.getByLabel('Published instructions')).toHaveJSProperty('textContent', body);
+    }
+    expect(state.commits).toHaveLength(1);
+    expect(state.reads).toContain(`/${name}/${ours}`);
+  });
+}
