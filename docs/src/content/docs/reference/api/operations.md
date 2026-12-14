@@ -411,7 +411,9 @@ For example, send this draft to the preview route after confirming the current r
 
 Send 1 to 16,384 UTF-8 bytes of nonblank Markdown without NUL characters. Trawl appends a blank line, the heading `## Local guidance`, another blank line and your literal text to the shipped file. The name and description always come from the bundle. To preview removal, use `"operation": "reset"` and `"guidance": ""` with the current revision. The preview then contains just the shipped bytes.
 
-Review the exact file and its audience before committing. Every key with `query` can retrieve the result. For example, a client may send it to an external model provider. Keep secrets out. Make a separate commit request with the unchanged draft and both values from that preview.
+Review the exact file and its audience before committing. Every key with `query` can retrieve the result. For example, a client may send it to an external model provider. Keep secrets out. The preview preserves Unicode controls and invisible characters. If you build a publishing client, show these characters as escapes alongside the exact text. An unattended publisher should check the source of its input before approving it.
+
+Make a separate commit request with the unchanged draft and both values from that preview.
 
 ```json
 {

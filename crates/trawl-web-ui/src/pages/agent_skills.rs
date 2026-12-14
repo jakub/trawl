@@ -441,6 +441,25 @@ fn Feedback(editor: Editor) -> impl IntoView {
     }
 }
 
+// The exact file stays in its own text node. Use ASCII for the affected
+// lines so bidi shaping cannot move an escape and a literal backslash
+// cannot masquerade as one. Line numbers refer to the combined file.
+fn affected_lines(text: &str) -> String {
+    let hidden = js_sys::RegExp::new(
+        r"(?![\t\n])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}]",
+        "u",
+    );
+    text.split('\n')
+        .enumerate()
+        .filter(|(_, line)| hidden.test(line))
+        .map(|(index, line)| {
+            let escaped: String = line.chars().flat_map(char::escape_default).collect();
+            format!("{}  {escaped}", index + 1)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[component]
 fn Preview(editor: Editor, operation: SkillOperation, text: String) -> impl IntoView {
     let preview = NodeRef::<leptos::html::Pre>::new();
@@ -450,12 +469,27 @@ fn Preview(editor: Editor, operation: SkillOperation, text: String) -> impl Into
         }
     });
     let reset = operation == SkillOperation::Reset;
+    let lines = affected_lines(&text);
+    let warning = (!lines.is_empty()).then_some("skill-hidden");
+    let action = match (reset, warning.is_some()) {
+        (true, true) => "Reset with hidden characters",
+        (false, true) => "Publish with hidden characters",
+        (true, false) => "Reset",
+        (false, false) => "Publish",
+    };
     view! {
         <div class="skill-label">
             <h2>{if reset { "Reset preview" } else { "Publication preview" }}</h2>
             <span>"SKILL.md · "{text.len()}" bytes"</span>
         </div>
-        <pre tabindex="0" node_ref=preview aria-label="SKILL.md preview">{text}</pre>
+        <pre tabindex="0" node_ref=preview aria-label="SKILL.md preview" aria-describedby=warning>{text}</pre>
+        {warning.map(|id| view! {
+            <p id=id>
+                <strong>"Some characters can hide or reorder text."</strong>
+                " Review the escaped lines below. The file keeps the original characters."
+            </p>
+            <pre tabindex="0" aria-label="Affected lines" aria-describedby=id>{lines}</pre>
+        })}
         <p>{if reset {
             "Reset removes all published guidance. Clients may keep earlier copies."
         } else {
@@ -463,8 +497,8 @@ fn Preview(editor: Editor, operation: SkillOperation, text: String) -> impl Into
         }}</p>
         <div class="skill-actions">
             <button class=if reset { "btn-danger" } else { "btn-pri" }
-                type="button" on:click=move |_| editor.commit()>
-                {if reset { "Reset" } else { "Publish" }}
+                type="button" aria-describedby=warning on:click=move |_| editor.commit()>
+                {action}
             </button>
             <button class="btn-sec" type="button" on:click=move |_| editor.invalidate()>"Cancel"</button>
         </div>

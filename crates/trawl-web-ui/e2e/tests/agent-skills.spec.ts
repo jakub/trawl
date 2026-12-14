@@ -189,6 +189,54 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     expect(state.previews.at(-1)).toEqual({ name: skill, expected_revision: 1, operation: 'publish', guidance: reminder });
     expect(state.commits).toHaveLength(1);
   });
+
+  test(`Agent skills · ${device} exposes hidden characters without changing the file`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height });
+    await resetScenario(request, 'health-no-query');
+    const state = await publisher(page);
+    await choose(page);
+    const plain = 'Compare\tcafé counts on 日本語 hosts.';
+    const text = plain + '\nWeek \u202eABC\u202c\nRate\u200b by host\u{e0061}';
+    await read(page).fill(text);
+    await button(page, 'Preview').press('Enter');
+    const prefix = bundle + '\n## Local guidance\n\n';
+    await expect(file(page)).toHaveJSProperty('textContent', prefix + text);
+    await expectFocusRing(file(page));
+    await page.keyboard.press('Tab');
+    await capture(page, device + '-unicode');
+    await expect(file(page)).toHaveAccessibleDescription(/hide or reorder/);
+    const lines = page.getByLabel('Affected lines');
+    await expectFocusRing(lines);
+    const first = prefix.split('\n').length + 1;
+    await expect(lines).toHaveJSProperty('textContent',
+      first + '  Week \\u{202e}ABC\\u{202c}\n' + (first + 1) + '  Rate\\u{200b} by host\\u{e0061}');
+    await expect(lines).toBeInViewport();
+    await expect(lines.locator('*')).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    const confirm = button(page, 'Publish with hidden characters');
+    await expectFocusRing(confirm);
+    await expect(confirm).toHaveAccessibleDescription(/hide or reorder/);
+    expect(await page.locator('.skills-page').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(state.commits).toHaveLength(0);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Guidance published.')).toBeVisible();
+    expect(state.commits[0].draft.guidance).toBe(text);
+    await button(page, 'Preview reset').click();
+    await expect(button(page, 'Reset')).toBeEnabled();
+    await expect(lines).toHaveCount(0);
+
+    await read(page).fill('<img> \\u{200b}\u{e0100}\ufe0f\u3164\u2063\u034f\u2028');
+    await button(page, 'Preview').click();
+    await expect(lines).toHaveJSProperty('textContent',
+      (first - 1) + '  <img> \\\\u{200b}\\u{e0100}\\u{fe0f}\\u{3164}\\u{2063}\\u{34f}\\u{2028}');
+    await expect(lines.locator('*')).toHaveCount(0);
+    await read(page).fill(plain);
+    await expect(lines).toHaveCount(0);
+    await expect(confirm).toHaveCount(0);
+    await button(page, 'Preview').click();
+    await expect(button(page, 'Publish')).toBeEnabled();
+    await expect(lines).toHaveCount(0);
+  });
 }
 
 test('Agent skills · literal markup stays inert, edits invalidate preview and drafts live only on this page', async ({ page }) => {
