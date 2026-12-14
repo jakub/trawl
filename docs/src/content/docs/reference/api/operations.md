@@ -359,6 +359,34 @@ The example below shortens `dsl.functions`. Live responses include every support
 
 Retention reach is omitted from capabilities. Operators with `server_manage` can read it from [dashboard capacity](#capacity).
 
+### Agent skills
+
+Any key with a recognized Trawl permission can read the five [bundled guides](/reference/mcp/#agent-skills). Each request checks the bearer key independently. Reading a guide grants no access to the tools it describes.
+
+| Request | JSON response |
+| --- | --- |
+| `GET /api/v1/skills` | `skills` array of manifests. Each has `name`, `description`, `size` in bytes and `digest` as `sha256:` followed by 64 lowercase hex digits. The list omits file bodies. |
+| `GET /api/v1/skills/{name}` | `text` string containing the entire UTF-8 `SKILL.md`, including YAML frontmatter, up to 32 KiB. Use the exact lowercase catalog name as one literal path segment. An unknown name returns HTTP 404. |
+
+Successful replies carry `Cache-Control: private, no-store`. Count and hash the decoded text, preserving line endings. JSON escaping and the surrounding object are outside the digest.
+
+Run this check against the API with the [curl configuration](/operate/access/#keep-a-key-in-a-curl-config-file) for your key. Compare the two sizes and the two digests. The `-j` flag prevents jq from appending a newline.
+
+```bash
+curl --fail-with-body --silent --show-error --config "$TRAWL_CURL_CONFIG" \
+  "$TRAWL_URL/api/v1/skills" |
+  jq '.skills[] | select(.name == "trawl-search") | {size, digest}'
+
+curl --fail-with-body --silent --show-error --config "$TRAWL_CURL_CONFIG" \
+  "$TRAWL_URL/api/v1/skills/trawl-search" |
+  jq -ej '.text' |
+  python3 -c 'import hashlib, sys
+data = sys.stdin.buffer.read()
+print(len(data), "sha256:" + hashlib.sha256(data).hexdigest())'
+```
+
+If a request fails or the file differs, discard the file. Fetch a fresh manifest before trying again. A server upgrade between requests can change the file.
+
 ## Metrics
 
 ### Prometheus metrics
