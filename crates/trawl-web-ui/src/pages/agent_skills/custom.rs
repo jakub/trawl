@@ -22,13 +22,26 @@ use crate::api::{self, ApiError};
 use crate::auth_return::leaves_for_sign_in;
 use crate::perms;
 
+// Preserve which fields the publisher changed, even across a failed reload.
+#[derive(Clone, Copy)]
+struct Edits {
+    revision: u64,
+    description: bool,
+    body: bool,
+}
+
 #[derive(Clone)]
 enum Load {
-    // While the saved record is unavailable, keep the revision of any
-    // private edit so a failed read or retry cannot discard it.
-    Loading(Option<u64>),
-    Failed(Option<u64>),
+    Loading(Option<Edits>),
+    Failed(Option<Edits>),
     Ready(CustomSkill),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Lists {
+    Loading,
+    Ready,
+    Failed,
 }
 
 #[derive(Clone)]
@@ -65,7 +78,7 @@ struct Catalog {
     active: RwSignal<Option<Vec<String>>>,
     retired: RwSignal<Vec<String>>,
     retired_next: RwSignal<Option<String>>,
-    list_failed: RwSignal<bool>,
+    lists: RwSignal<Lists>,
     list_generation: RwSignal<u64>,
     /// `None` is the new-skill form.
     selected: RwSignal<Option<String>>,
@@ -128,22 +141,29 @@ impl Editor {
         self.creator
     }
 
-    fn differs_from(self, skill: &CustomSkill) -> bool {
-        self.description.with(|d| d != &skill.description) || self.body.with(|b| b != &skill.body)
-    }
-
-    fn draft_revision(self) -> Option<u64> {
+    fn edits(self) -> Option<Edits> {
         self.record.with(|record| match record {
-            Load::Ready(skill) => self.differs_from(skill).then_some(skill.revision),
+            Load::Ready(skill) => {
+                let description = self.description.with(|d| d != &skill.description);
+                let body = self.body.with(|b| b != &skill.body);
+                (description || body).then_some(Edits {
+                    revision: skill.revision,
+                    description,
+                    body,
+                })
+            }
             Load::Loading(draft) | Load::Failed(draft) => *draft,
         })
     }
 
     fn update_record(self, skill: CustomSkill) {
-        // Compare with the old publication first. Advancing the revision alone
-        // would turn its untouched fields into a draft of the new revision.
-        if !untrack(|| self.edited()) {
+        // Compare both fields to the old publication before replacing either.
+        // Editing the instructions must not pin a superseded description.
+        let edits = untrack(|| self.edits());
+        if !edits.is_some_and(|e| e.description) {
             self.description.set(skill.description.clone());
+        }
+        if !edits.is_some_and(|e| e.body) {
             self.body.set(skill.body.clone());
         }
         self.record.set(Load::Ready(skill));
@@ -155,7 +175,7 @@ impl Editor {
                 || self.description.with(|d| !d.is_empty())
                 || self.body.with(|b| !b.is_empty())
         } else {
-            self.draft_revision().is_some()
+            self.edits().is_some()
         }
     }
 
@@ -169,7 +189,7 @@ impl Editor {
         if self.creating() || self.phase.with_untracked(Phase::locked) {
             return;
         }
-        let draft = untrack(|| self.draft_revision());
+        let draft = untrack(|| self.edits());
         let name = self.name.get_untracked();
         self.invalidate();
         let generation = self.generation.get_untracked();
@@ -183,13 +203,7 @@ impl Editor {
             }
             match result {
                 Ok(skill) => {
-                    if draft.is_some_and(|r| r != skill.revision)
-                        && untrack(|| self.differs_from(&skill))
-                    {
-                        self.phase.set(Phase::Error(
-                            "The published version changed. Your unsaved edit is still here. Review the current version before publishing.".into()
-                        ));
-                    }
+                    let changed = draft.is_some_and(|e| e.revision != skill.revision);
                     let catalog = self.catalog();
                     if catalog.active.with_untracked(|active| {
                         active
@@ -199,6 +213,11 @@ impl Editor {
                         catalog.refresh();
                     }
                     self.update_record(skill);
+                    if changed && untrack(|| self.edited()) {
+                        self.phase.set(Phase::Error(
+                            "The published version changed. Your unsaved edit is still here. Review the current version before publishing.".into()
+                        ));
+                    }
                 }
                 Err(e) if revoked(self.catalog().me, &e) => (),
                 Err(_) => self.record.set(Load::Failed(draft)),
@@ -329,24 +348,32 @@ impl Editor {
                 }
                 Ok((skill, confirmed)) => {
                     let creating = untrack(|| self.creating());
-                    let message = match (&check, confirmed, &skill) {
-                        (_, Some(change), _) => format!(
+                    let revision = skill.as_ref().map(|s| s.revision);
+                    let retired = skill.as_ref().is_some_and(|s| s.retired);
+                    if let (false, Some(skill)) = (creating, skill) {
+                        self.update_record(skill);
+                    }
+                    let message = match (&check, confirmed) {
+                        (_, Some(change)) => format!(
                             "Your change was saved at revision {} and later replaced. Review the current version before publishing again.",
                             change.revision
                         ),
-                        (Check::Lost { revision, .. }, None, _)
-                            if skill.as_ref().is_none_or(|s| s.revision < *revision) =>
-                        {
+                        (
+                            Check::Lost {
+                                revision: expected, ..
+                            },
+                            None,
+                        ) if revision.is_none_or(|r| r < *expected) => {
                             "No change recorded yet. Preview again to retry.".into()
                         }
-                        (_, None, Some(s)) if creating => format!(
+                        (_, None) if creating && revision.is_some() => format!(
                             "{name} already exists{}. Names are never reused. Choose another name.",
-                            if s.retired { " as a retired skill" } else { "" }
+                            if retired { " as a retired skill" } else { "" }
                         ),
-                        (_, None, Some(s)) if s.retired => {
+                        (_, None) if retired => {
                             let mut message =
                                 format!("{name} is retired. Restore it before editing.");
-                            if untrack(|| self.edited() && self.differs_from(s)) {
+                            if untrack(|| self.edited()) {
                                 message.push_str(" Your unsaved text is still here.");
                             }
                             message
@@ -355,9 +382,6 @@ impl Editor {
                             "{name} or its preview changed. Review the current version and preview again."
                         ),
                     };
-                    if let (false, Some(skill)) = (creating, skill) {
-                        self.update_record(skill);
-                    }
                     self.phase.set(Phase::Error(message));
                     self.catalog().refresh();
                 }
@@ -462,7 +486,8 @@ impl Catalog {
     fn refresh(self) {
         self.list_generation.update(|n| *n += 1);
         let generation = self.list_generation.get_untracked();
-        self.list_failed.set(false);
+        self.lists.set(Lists::Loading);
+        self.retired_next.set(None);
         spawn_local(async move {
             let active = api::custom_skills(false, None).await;
             if leaves_for_sign_in(&active) {
@@ -482,9 +507,10 @@ impl Catalog {
                     self.active.set(Some(active.names));
                     self.retired.set(retired.names);
                     self.retired_next.set(retired.next_after);
+                    self.lists.set(Lists::Ready);
                 }
                 (Err(e), _) | (_, Err(e)) if revoked(self.me, &e) => (),
-                _ => self.list_failed.set(true),
+                _ => self.lists.set(Lists::Failed),
             }
         });
     }
@@ -506,9 +532,10 @@ impl Catalog {
                 Ok(page) => {
                     self.retired.update(|names| names.extend(page.names));
                     self.retired_next.set(page.next_after);
+                    self.lists.set(Lists::Ready);
                 }
                 Err(e) if revoked(self.me, &e) => (),
-                Err(_) => self.list_failed.set(true),
+                Err(_) => self.lists.set(Lists::Failed),
             }
         });
     }
@@ -523,7 +550,7 @@ pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
         active: RwSignal::new(None),
         retired: RwSignal::new(Vec::new()),
         retired_next: RwSignal::new(None),
-        list_failed: RwSignal::new(false),
+        lists: RwSignal::new(Lists::Loading),
         list_generation: RwSignal::new(0),
         selected: RwSignal::new(None),
         editors: StoredValue::new(HashMap::new()),
@@ -576,7 +603,7 @@ pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
                 )))}</span>
             </div>
             <p class="custom-intro">"Publish a procedure for this installation. Names are permanent. Retiring a skill hides it from clients and keeps its name for a later restore."</p>
-            <Show when=move || catalog.list_failed.get()>
+            <Show when=move || catalog.lists.get() == Lists::Failed>
                 <div class="skill-actions">
                     <p role="status">"Could not load the custom skill lists."</p>
                     <button class="btn-sec" type="button" on:click=move |_| {
@@ -617,9 +644,13 @@ fn RetiredList(catalog: Catalog, busy: Signal<bool>) -> impl IntoView {
     view! {
         <div class="custom-retired">
             <h3>"Retired custom skills"</h3>
-            {move || catalog.retired.with(Vec::is_empty).then(|| view! {
-                <p>"No retired custom skills."</p>
-            })}
+            {move || match catalog.lists.get() {
+                Lists::Loading => Some(view! { <p role="status">"Loading retired skills…"</p> }),
+                Lists::Failed => Some(view! { <p role="status">"Could not refresh retired skills. Use Reload lists above to retry."</p> }),
+                Lists::Ready if catalog.retired.with(Vec::is_empty) =>
+                    Some(view! { <p role="status">"No retired custom skills."</p> }),
+                Lists::Ready => None,
+            }}
             <ul aria-label="Retired custom skills">
                 {move || catalog.retired.get().into_iter().map(|name| {
                     let target = name.clone();

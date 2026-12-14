@@ -2686,6 +2686,6 @@ body .bdg {
 
 @media (max-width: 640px) {
   .skills-page :is(select, button) { min-height: 44px; }
-  .skills-page :is(select, textarea, input) { font-size: 16px; }
+  .skills-page :is(select, textarea, .custom-input) { font-size: 16px; }
   .skill-columns textarea { height: 10rem; }
 }

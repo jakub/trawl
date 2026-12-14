@@ -92,7 +92,7 @@ async function publisher(page: Page, seed: Skill[] = []) {
       const page = names.slice(0, 25);
       return r.fulfill({ json: { names: page, next_after: names.length > 25 ? page.at(-1) : null } });
     }
-    if (rest === '/preview') {
+    if (rest === '/preview' && r.request().method() === 'POST') {
       const d: Draft = r.request().postDataJSON();
       const n = state.previews.push(d);
       const old = state.skills.get(d.name);
@@ -103,7 +103,7 @@ async function publisher(page: Page, seed: Skill[] = []) {
       }
       return r.fulfill({ json: { text, digest: 'sha256:abc', proof: 'proof-' + n, preview_id: 'p' + n } });
     }
-    if (rest === '/commit') {
+    if (rest === '/commit' && r.request().method() === 'POST') {
       const c: Commit = r.request().postDataJSON();
       state.commits.push(c);
       state.onCommit?.(c);
@@ -164,6 +164,13 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await nameBox(page).focus();
     await expectFocusRing(nameBox(page));
     await page.keyboard.insertText(name);
+    if (device === 'phone') {
+      if (process.env.SKILL_CAPTURES) {
+        await section(page).locator('#custom-current').evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await capture(page, 'phone-name');
+      }
+      await expect(nameBox(page)).toHaveCSS('font-size', '16px');
+    }
     await page.keyboard.press('Tab');
     await expectFocusRing(describeBox(page));
     await page.keyboard.insertText(description);
@@ -233,13 +240,28 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await expect(bodyBox(page)).toHaveValue(edited);
     await expect(retiredList(page).locator('li')).toHaveCount(0);
 
-    expect(state.commits.map(c => [c.draft.operation, c.draft.expected_revision, c.preview_id])).toEqual([
-      ['create', 0, 'p1'], ['edit', 1, 'p2'], ['retire', 2, 'p3'], ['restore', 3, 'p4'],
+    expect(state.commits.map(c => [c.draft.operation, c.draft.expected_revision, c.preview_id, c.proof])).toEqual([
+      ['create', 0, 'p1', 'proof-1'], ['edit', 1, 'p2', 'proof-2'],
+      ['retire', 2, 'p3', 'proof-3'], ['restore', 3, 'p4', 'proof-4'],
     ]);
     expect(state.commits[0].draft).toEqual({ name, expected_revision: 0, operation: 'create', description, body });
     for (const c of state.commits.slice(2)) expect([c.draft.description, c.draft.body]).toEqual(['', '']);
   });
 }
+
+test('Agent skills · custom · preview and commit are also legal record names', async ({ page }) => {
+  const state = await publisher(page, [seeded('preview'), seeded('commit')]);
+  await page.goto(route);
+  for (const target of ['preview', 'commit']) {
+    await picker(page).selectOption(target);
+    await expect(bodyBox(page)).toHaveValue(seeded(target).body);
+    await bodyBox(page).fill(body);
+    await button(page, 'Preview changes').click();
+    await button(page, 'Publish changes').click();
+    await expect(status(page)).toHaveText('Changes published.');
+    expect(state.skills.get(target)?.body).toBe(body);
+  }
+});
 
 test('Agent skills · custom · a create conflict keeps the new draft and never becomes an edit', async ({ page }) => {
   const state = await publisher(page);
@@ -491,6 +513,10 @@ test('Agent skills · custom · delimiters and markup stay inert data in the dra
   await expect(bodyBox(page)).toHaveValue('');
   expect(attempts).toEqual([]);
   expect(state.commits).toHaveLength(0);
+  const control = new URL('/tripwire', page.url()).href;
+  await page.route(control, r => r.fulfill({ status: 204 }), { times: 1 });
+  expect(await page.evaluate(url => fetch(url).then(r => r.status), control)).toBe(204);
+  expect(attempts).toEqual([control]);
 });
 
 test('Agent skills · custom · an older preview arriving last cannot authorize a different draft', async ({ page }) => {
@@ -712,6 +738,7 @@ for (const operation of ['restore', 'edit'] as const) {
       await expect(bodyBox(page)).toHaveValue(body);
       await expect(button(page, 'Preview changes')).toBeDisabled();
     } else {
+      await expect(describeBox(page)).toHaveValue(description);
       await expect(bodyBox(page)).toHaveValue('My procedure');
       await section(page).getByText('Current published version').click();
       await expect(page.getByLabel('Published instructions')).toHaveJSProperty('textContent', body);
@@ -720,3 +747,73 @@ for (const operation of ['restore', 'edit'] as const) {
     expect(state.reads).toContain(`/${name}/${ours}`);
   });
 }
+
+for (const trigger of ['conflict', 'reopen after failure'] as const) {
+  test(`Agent skills · custom · ${trigger} keeps only the edited field on the next publish`, async ({ page }) => {
+    const state = await publisher(page, [seeded(name)]);
+    await page.goto(route);
+    await picker(page).selectOption(name);
+    const localBody = trigger === 'conflict';
+    if (localBody) {
+      await bodyBox(page).fill(body);
+      await button(page, 'Preview changes').click();
+      await expect(file(page)).toBeVisible();
+    } else {
+      await describeBox(page).fill(description);
+      await picker(page).selectOption('');
+    }
+    state.skills.set(name, {
+      ...seeded(name, false, 2), ...(localBody ? { description } : { body }),
+      last_change: change(2, 'edit', 'theirs', 'Day shift'),
+    });
+    if (localBody) {
+      await button(page, 'Publish changes').click();
+    } else {
+      await page.route(url => url.pathname === `${custom}/${name}`, r => r.fulfill({ status: 503 }), { times: 1 });
+      await picker(page).selectOption(name);
+      await button(page, 'Retry loading').click();
+    }
+    await expect(section(page)).toContainText('Revision 2');
+    if (process.env.SKILL_CAPTURES) {
+      await picker(page).evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await capture(page, localBody ? 'mixed-conflict' : 'mixed-reopen');
+    }
+    await expect(describeBox(page)).toHaveValue(description);
+    await expect(bodyBox(page)).toHaveValue(body);
+    await button(page, 'Preview changes').click();
+    await expect(file(page)).toHaveJSProperty('textContent', render({ name, description, body }));
+    await button(page, 'Publish changes').click();
+    await expect(status(page)).toHaveText('Changes published.');
+    expect(state.skills.get(name)).toMatchObject({ revision: 3, description, body });
+  });
+}
+
+test('Agent skills · custom · retired list reports empty only after a successful read', async ({ page }) => {
+  await publisher(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const retiredRequest = (url: URL) => url.pathname === custom && url.searchParams.get('retired') === 'true';
+  await page.route(retiredRequest, async r => {
+    await held;
+    await r.fulfill({ status: 503 });
+  }, { times: 1 });
+  await Promise.all([page.waitForRequest(req => retiredRequest(new URL(req.url()))), page.goto(route)]);
+  const empty = section(page).getByText('No retired custom skills.', { exact: true });
+  await expect(retiredList(page)).toBeAttached();
+  try {
+    await expect(section(page).getByText('Loading retired skills…')).toBeVisible();
+    await expect(empty).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(button(page, 'Reload lists')).toBeVisible();
+  if (process.env.SKILL_CAPTURES) {
+    await section(page).evaluate(el => el.scrollIntoView({ block: 'end' }));
+    await capture(page, 'retired-error');
+  }
+  await expect(section(page)).toContainText('Could not refresh retired skills.');
+  await expect(empty).toHaveCount(0);
+  await button(page, 'Reload lists').click();
+  await expect(empty).toBeVisible();
+  await expect(button(page, 'Reload lists')).toHaveCount(0);
+});
