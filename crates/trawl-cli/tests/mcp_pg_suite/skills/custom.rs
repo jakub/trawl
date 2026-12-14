@@ -122,6 +122,32 @@ async fn change(
     (preview, skill)
 }
 
+fn echoes(error: &Value, submitted: &str) -> bool {
+    match error {
+        Value::String(text) => text.contains(submitted),
+        Value::Array(items) => items.iter().any(|item| echoes(item, submitted)),
+        Value::Object(fields) => fields
+            .iter()
+            .any(|(key, value)| key.contains(submitted) || echoes(value, submitted)),
+        _ => false,
+    }
+}
+
+#[test]
+fn detects_escaped_publication_text_in_error_responses() {
+    let description = "Check \"backup\" entries.";
+    let body = "Overflow.\n";
+    let response = json!({"error": {
+        "message": format!("Rejected: {description}"),
+        "details": [{"value": body}],
+    }})
+    .to_string();
+    let response: Value = serde_json::from_str(&response).unwrap();
+    assert!(echoes(&response, body));
+    assert!(echoes(&response, description));
+    assert!(!echoes(&response, "Unrelated text."));
+}
+
 /// The server refuses the change at preview or commit. Neither reply
 /// may echo the submitted text.
 async fn refused(server: &Server, publisher: &str, draft: CustomDraft) {
@@ -139,11 +165,13 @@ async fn refused(server: &Server, publisher: &str, draft: CustomDraft) {
         draft.operation,
         draft.name
     );
+    let body: Value = serde_json::from_str(&body).expect("structured publication error");
+    assert!(body["error"]["message"].is_string());
     if !draft.description.is_empty() {
-        assert!(!body.contains(&draft.description));
+        assert!(!echoes(&body, &draft.description));
     }
     if !draft.body.is_empty() {
-        assert!(!body.contains(&draft.body));
+        assert!(!echoes(&body, &draft.body));
     }
 }
 
