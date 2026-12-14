@@ -342,6 +342,19 @@ async fn direct_reads(mcp: &mut impl Session) {
         .request("resources/read", json!({"uri": uris[0]["uri"]}))
         .await;
     assert!(section["result"]["contents"][0]["text"].is_string());
+    for uri in ["trawl://dsl", "trawl://dsl/nope", "trawl://other/overview"] {
+        let reply = mcp.request("resources/read", json!({"uri":uri})).await;
+        let missing = match mcp.era() {
+            Era::Initialize => -32002,
+            Era::Discover => -32602,
+        };
+        assert_eq!(reply["error"]["code"], missing, "{uri}: {reply}");
+        assert_eq!(
+            reply["error"]["message"],
+            "no such resource; resources/list names the trawl://dsl/ sections",
+            "{uri}: {reply}"
+        );
+    }
     mcp.list_tools().await;
     for method in ["resources/read", "skills/get"] {
         for uri in [

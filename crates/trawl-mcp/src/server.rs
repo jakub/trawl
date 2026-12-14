@@ -209,7 +209,13 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
         request: ReadResourceRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
-        let (text, ttl_ms) = if request.uri.starts_with(dsl::URI_PREFIX) {
+        let (text, ttl_ms) = if request.uri.starts_with(skills::URI_PREFIX) {
+            let name = skills::name(&request.uri).ok_or_else(skills::missing)?;
+            let file = self
+                .skill_request(&context, self.backend.skill_file(name), skills::missing)
+                .await?;
+            (file.text, 0)
+        } else {
             let section = dsl::section(&request.uri).ok_or_else(|| {
                 ErrorData::resource_not_found(
                     "no such resource; resources/list names the trawl://dsl/ sections",
@@ -217,12 +223,6 @@ impl<B: Backend + 'static> ServerHandler for TrawlServer<B> {
                 )
             })?;
             (section.text.clone(), RESOURCES_TTL_MS)
-        } else {
-            let name = skills::name(&request.uri).ok_or_else(skills::missing)?;
-            let file = self
-                .skill_request(&context, self.backend.skill_file(name), skills::missing)
-                .await?;
-            (file.text, 0)
         };
         Ok(
             ReadResourceResult::new(vec![ResourceContents::TextResourceContents {

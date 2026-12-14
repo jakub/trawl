@@ -13,12 +13,14 @@ use trawl_client::ClientError;
 
 use super::{Backend, TrawlServer};
 
+pub(super) const URI_PREFIX: &str = "skill://";
+
 pub(super) fn missing() -> ErrorData {
     ErrorData::resource_not_found("no such resource", None)
 }
 
 pub(super) fn name(uri: &str) -> Option<&str> {
-    uri.strip_prefix("skill://")
+    uri.strip_prefix(URI_PREFIX)
         .and_then(|path| path.strip_suffix("/SKILL.md"))
         .filter(|name| valid_name(name))
 }
@@ -67,7 +69,7 @@ impl<B: Backend> TrawlServer<B> {
             if !valid_name(&entry.name) || entry.size > SKILL_MAX_BYTES as u64 {
                 return Err(unavailable());
             }
-            let uri = format!("skill://{}/SKILL.md", entry.name);
+            let uri = format!("{URI_PREFIX}{}/SKILL.md", entry.name);
             let file = SkillResource::new(&uri, entry.digest, entry.size);
             skills.push(Skill::new(
                 uri,
