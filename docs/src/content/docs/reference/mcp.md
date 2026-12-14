@@ -353,7 +353,7 @@ Slugs use lowercase hyphenated heading text. `resources/list` returns URIs in do
 
 ## Agent skills
 
-Both direct transports advertise the [MCP Skills extension](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills). Each guide comes from the connected `trawld` through the [authenticated skills API](/reference/api/operations/#agent-skills). A key with any recognized Trawl grant can read all five.
+Both direct transports advertise the [MCP Skills extension](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills). Each guide comes from the connected `trawld` through the [authenticated skills API](/reference/api/operations/#agent-skills). A key with any recognized Trawl grant can read all five. Keys with `query` also receive the installation’s [published guidance](/reference/api/operations/#publish-local-guidance) in the file. Other keys receive the original bundled bytes and manifests, even with `skill_write`. Publishers manage the addition separately through the [editor](/reference/web-ui/#agent-skills) or HTTP API. MCP provides read access only to skills.
 
 | Name | Use it to |
 | --- | --- |

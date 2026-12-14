@@ -361,7 +361,7 @@ Retention reach is omitted from capabilities. Operators with `server_manage` can
 
 ### Agent skills
 
-Any key with a recognized Trawl permission can read the five [bundled guides](/reference/mcp/#agent-skills). Each request checks the bearer key independently. Reading a guide grants no access to the tools it describes.
+Any key with a recognized Trawl permission can read the five [bundled guides](/reference/mcp/#agent-skills). Each request checks the bearer key independently. Reading a guide grants no access to the tools it describes. Keys with `query` also receive the installation’s [published guidance](/reference/api/operations/#publish-local-guidance) in the file. Other keys receive the original bundled bytes and manifests, even with `skill_write`. Publishers manage the addition separately through the [editor](/reference/web-ui/#agent-skills) or HTTP API. MCP provides read access only to skills.
 
 | Request | JSON response |
 | --- | --- |
@@ -386,6 +386,49 @@ print(len(data), "sha256:" + hashlib.sha256(data).hexdigest())'
 ```
 
 If a request fails or the file differs, discard the file. Fetch a fresh manifest before trying again. A server upgrade between requests can change the file.
+
+#### Publish local guidance
+
+These routes require `skill_write` on a human or service key. See [grant publishing access](/operate/access/#grant-publishing-access-for-agent-skills). Use JSON and send the same key throughout. No MCP tool publishes content.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/v1/skill-publications` | `skills` array with each `name`, exact shipped file in `bundled`, current `guidance` (empty after reset), `revision` and `last_change`. Initially the revision is zero and the change is null. |
+| `POST /api/v1/skill-publications/preview` | Returns the exact proposed `text`, its `digest`, a fresh `preview_id` and an opaque `proof`. Stores nothing. |
+| `POST /api/v1/skill-publications/commit` | Returns the updated publication. A successful publish or reset advances the revision by one. |
+| `GET /api/v1/skill-publications/{name}/{revision}` | Returns the change at that revision, even after a later edit. HTTP 404 means no such receipt was visible at the time of the read. |
+
+For example, send this draft to the preview route after confirming the current revision is zero.
+
+```json
+{
+  "name": "trawl-compare",
+  "expected_revision": 0,
+  "operation": "publish",
+  "guidance": "During nightly backups, compare with yesterday's matching window."
+}
+```
+
+Send 1 to 16,384 UTF-8 bytes of nonblank Markdown without NUL characters. Trawl appends a blank line, the heading `## Local guidance`, another blank line and your literal text to the shipped file. The name and description always come from the bundle. To preview removal, use `"operation": "reset"` and `"guidance": ""` with the current revision. The preview then contains just the shipped bytes.
+
+Review the exact file and its audience before committing. Every key with `query` can retrieve the result. For example, a client may send it to an external model provider. Keep secrets out. Make a separate commit request with the unchanged draft and both values from that preview.
+
+```json
+{
+  "draft": {
+    "name": "trawl-compare",
+    "expected_revision": 0,
+    "operation": "publish",
+    "guidance": "During nightly backups, compare with yesterday's matching window."
+  },
+  "preview_id": "<preview_id>",
+  "proof": "<proof>"
+}
+```
+
+Invalid input returns HTTP 400. A stale revision or mismatched preview returns HTTP 409 `skill_conflict`. Re-read the publication, reconcile edits and preview again. A server restart also requires a new preview.
+
+If the commit reply is lost, read revision `expected_revision + 1` before retrying. A change contains `revision`, `operation`, `actor` (key `prefix` and `name`), `at` (UTC), `digest` of the file at commit time and `preview_id`. A matching ID confirms the write. A different ID means another write won. A 404 may race an in-flight commit. Recheck or retry the same request with its original revision. Never advance the expected revision automatically. On a read error, wait until you can check the outcome.
 
 ## Metrics
 

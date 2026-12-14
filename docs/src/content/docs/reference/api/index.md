@@ -14,7 +14,7 @@ Examples across the API reference use `TRAWL_URL` for the HTTPS base URL and `TR
 | [Query, stream, and ingest](/reference/api/query-ingest/) | `/api/v1/query`, `/validate`, `/export`, `/stream`, `/ingest`, `/queries`, `/history` | Run and validate DSL queries, export files, stream live events, ingest logs, preview ingest parsing, manage active queries, and inspect query history |
 | [Captured results and correlation](/reference/api/captures/) | `/api/v1/results`, `/api/v1/results/context`, `/sightings`, `/compare` | Capture bounded query results, page rows and large cells, and run context, sightings, and window-comparison reads |
 | [Investigations](/reference/api/investigations/) | `/api/v1/investigations` | Create and update shared investigations, attach captures, keep evidence, and record findings and notes |
-| [Agent skills](/reference/api/operations/#agent-skills) | `/api/v1/skills`, `/api/v1/skills/{name}` | List manifests and read one bundled Markdown file |
+| [Agent skills](/reference/api/operations/#agent-skills) | `/api/v1/skills`, `/api/v1/skills/{name}`, `/api/v1/skill-publications` | Read skill manifests and files, preview and publish local guidance |
 | [Schema, catalog, and repin](/reference/api/schema/) | `/api/v1/schema/*` | Inspect schema columns, per-service stats, field pins, conflicts, field values, degraded-pin acknowledgements, repin jobs, and pin reclamation |
 | [Saved queries, schedules, and runs](/reference/api/reports/) | `/api/v1/saved/*`, `/api/v1/runs/*` | Manage saved queries, configure report schedules, trigger manual runs, and read report run results and statistics |
 | [Health, server info, and metrics](/reference/api/operations/) | `/api/v1/health`, `/stats`, `/dashboard`, `/whoami`, `/capabilities`, `/metrics` | Check server health, query pool stats, dashboard snapshots and streams, caller identity, server capabilities, and Prometheus metrics |
@@ -44,7 +44,7 @@ These permissions belong to the `trawl` namespace:
 
 | Permission | Allows |
 | --- | --- |
-| `query` | Run queries, capture results and read the key's own [captured results](/reference/api/captures/), list running queries, and read or clear the key's query history |
+| `query` | Run queries, capture results and read the key's own [captured results](/reference/api/captures/), list running queries, read or clear the key's query history and read local skill guidance |
 | `schema_read` | Read the schema, field catalog, conflict samples, and repin status |
 | `validate` | Validate DSL without running it |
 | `saved_query` | Create, read, update, and delete saved queries and schedules, and list report runs and statistics. Together with `query`, [run a saved query now](/reference/api/reports/#run-a-saved-query-now) and [read a run's result rows](/reference/api/reports/#report-run). |
@@ -56,6 +56,7 @@ These permissions belong to the `trawl` namespace:
 | `schema_write` | Repin a field, read a repin job the key requested by its ID, reclaim dead pins, and acknowledge degraded pins |
 | `investigation_read` | Together with `query`, list and read every investigation in the installation, including steps, findings, and kept evidence |
 | `investigation_write` | Together with `query` and `investigation_read`, create investigations, attach searches and correlation reads, keep rows, record findings and notes, and close or reopen any investigation |
+| `skill_write` | Inspect, preview, publish and reset [local skill guidance](/reference/api/operations/#publish-local-guidance) independently of query or administration access |
 
 `schema_read` exposes sample event values in conflict evidence: up to 5 values per conflict row, each truncated to 256 bytes.
 
@@ -121,6 +122,7 @@ For `details`, a `span` contains byte offsets into the query text. Every `parse_
 | `not_found` | 404 | The resource does not exist or belongs to another key. The response does not distinguish between the two. |
 | `duplicate_name` | 409 | The key already has a saved query with that name |
 | `result_unavailable` | 409 | A captured result record exists, but its file is missing. See [Captured results](/reference/api/captures/). |
+| `skill_conflict` | 409 | The publication revision or preview changed. Re-read the skill and preview again. |
 | `sequence_conflict` | 409 | An investigation update sent an `expected_seq` that no longer matches the investigation's `seq`. The `conflict` object includes `expected` and `current`. See [Investigations](/reference/api/investigations/). |
 | `investigation_exists` | 409 | A create request specified an investigation ID that already exists with a different creator or fields |
 | `investigation_closed` | 409 | The investigation is closed and rejects writes until reopened |
