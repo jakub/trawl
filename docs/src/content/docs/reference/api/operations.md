@@ -361,12 +361,12 @@ Retention reach is omitted from capabilities. Operators with `server_manage` can
 
 ### Agent skills
 
-Any key with a recognized Trawl permission can read the five [bundled guides](/reference/mcp/#agent-skills). Each request checks the bearer key independently. Reading a guide grants no access to the tools it describes. Keys with `query` also receive the installation’s [published guidance](/reference/api/operations/#publish-local-guidance) in the file. Other keys receive the original bundled bytes and manifests, even with `skill_write`. Publishers manage the addition separately through the [editor](/reference/web-ui/#agent-skills) or HTTP API. MCP provides read access only to skills.
+Any key with a recognized Trawl permission can read the five [bundled guides](/reference/mcp/#agent-skills). Each request checks the bearer key independently. Reading a guide grants no access to the tools it describes. Keys with `query` also receive [published guidance](/reference/api/operations/#publish-local-guidance) in the bundled files and all active [custom skills](/reference/api/operations/#publish-custom-skills). Other keys receive only the five original files and manifests, even with `skill_write`. Publishers use the [editor](/reference/web-ui/#agent-skills) or HTTP API. MCP provides read access only.
 
 | Request | JSON response |
 | --- | --- |
 | `GET /api/v1/skills` | `skills` array of manifests. Each has `name`, `description`, `size` in bytes and `digest` as `sha256:` followed by 64 lowercase hex digits. The list omits file bodies. |
-| `GET /api/v1/skills/{name}` | `text` string containing the entire UTF-8 `SKILL.md`, including YAML frontmatter, up to 32 KiB. Use the exact lowercase catalog name as one literal path segment. An unknown name returns HTTP 404. |
+| `GET /api/v1/skills/{name}` | `text` string containing the entire UTF-8 `SKILL.md`, including YAML frontmatter, up to 32 KiB. Use the exact lowercase catalog name as one literal path segment. Unknown, retired and inaccessible names all return HTTP 404. |
 
 Successful replies carry `Cache-Control: private, no-store`. Count and hash the decoded text, preserving line endings. JSON escaping and the surrounding object are outside the digest.
 
@@ -431,6 +431,55 @@ Make a separate commit request with the unchanged draft and both values from tha
 Malformed JSON or invalid guidance returns HTTP 400. An unknown skill name returns HTTP 404 `not_found`. A stale revision or mismatched preview returns HTTP 409 `skill_conflict`. Re-read the publication, reconcile edits and preview again. A server restart also requires a new preview.
 
 If the commit reply is lost, read revision `expected_revision + 1` before retrying. A change contains `revision`, `operation`, `actor` (key `prefix` and `name`), `at` (UTC), `digest` of the file at commit time and `preview_id`. A matching ID confirms the write. A different ID means another write won. A 404 may race an in-flight commit. Recheck or retry the same request with its original revision. Never advance the expected revision automatically. On a read error, wait until you can check the outcome.
+
+#### Publish custom skills
+
+Use a human or service key with `skill_write`. A service can manage procedures through these routes without any permission to search logs. Use the same key for preview and commit. Every key with `query` can discover the description and read the instructions. Keep secrets out of both fields.
+
+All paths below start with `/api/v1/skill-publications/custom`.
+
+| Request | Result |
+| --- | --- |
+| `GET` with `?retired=false` (default) | All active custom `names` in ASCII order. |
+| `GET` with `?retired=true` | Up to 25 retired `names`. If `next_after` is non-null, pass its value as `&after=NAME` on the next request. Each page reflects the current state. |
+| `GET /{name}` | The retained `name`, `description`, `body`, `retired` flag, `revision` and `last_change`, even after retirement. |
+| `POST /preview` | The entire proposed `text`, its `digest`, a unique `preview_id` and a `proof`. Retirement shows the file that will become unavailable. |
+| `POST /commit` | The updated record and its new revision. |
+| `GET /{name}/{revision}` | The receipt for one change. Use its `preview_id` to [check an uncertain outcome](#publish-local-guidance) before retrying. |
+
+For example, configure [curl](/operate/access/#keep-a-key-in-a-curl-config-file) with the service key and request a preview.
+
+```bash
+base="$TRAWL_URL/api/v1/skill-publications/custom"
+draft='{
+  "operation": "create",
+  "name": "investigate-failed-backups",
+  "expected_revision": 0,
+  "description": "Use when the nightly backup job reports a failure.",
+  "body": "# Check the backup job\n\nCompare its last successful run with the failed one."
+}'
+preview=$(curl --fail-with-body --silent --show-error --config "$TRAWL_CURL_CONFIG" \
+  --json "$draft" "$base/preview") &&
+  printf '%s' "$preview" | jq -e '{text, digest}'
+```
+
+Review the complete file. To publish it, submit the unchanged draft with the matching preview ID and proof.
+
+```bash
+printf '%s' "$preview" | jq -e --argjson draft "$draft" '{draft: $draft, preview_id, proof}' |
+  curl --fail-with-body --silent --show-error --config "$TRAWL_CURL_CONFIG" \
+    --json @- "$base/commit"
+```
+
+Choose a permanent name of 1–64 lowercase ASCII letters and digits, optionally separated by single internal hyphens. The `trawl-` prefix is reserved. Use a nonblank description of up to 1,024 Unicode characters and a nonblank Markdown body. Neither field can contain NUL. Trawl writes both frontmatter fields and preserves the literal body. The complete UTF-8 file must fit in 32 KiB, including frontmatter and escaping. Invalid input returns HTTP 400.
+
+For each subsequent change, read the record and set `expected_revision` to its current revision. Preview again, then commit.
+
+- `edit` replaces both description and body on an active skill. Include the unchanged field when changing just one.
+- `retire` hides an active skill from discovery and blocks direct reads. `restore` republishes the retained file at the same URI. Send `"description": ""` and `"body": ""` for both. Retirement keeps the name reserved. Clients can keep earlier copies.
+- At 100 active skills, including the five bundled guides, creating or restoring a skill fails with HTTP 400. Retire another skill to free a slot. Editing an active skill still works.
+
+A name already in use, a stale revision, an invalid state transition or a mismatched preview returns HTTP 409 `skill_conflict`. Read the record before deciding how to proceed. A failed create never authorizes overwriting an existing procedure. A restart invalidates pending previews and preserves committed receipts. The [application database backup](/operate/backup-restore/) includes active and retired skills.
 
 ## Metrics
 

@@ -353,7 +353,7 @@ Slugs use lowercase hyphenated heading text. `resources/list` returns URIs in do
 
 ## Agent skills
 
-Both direct transports advertise the [MCP Skills extension](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills). Each guide comes from the connected `trawld` through the [authenticated skills API](/reference/api/operations/#agent-skills). A key with any recognized Trawl grant can read all five. Keys with `query` also receive the installation’s [published guidance](/reference/api/operations/#publish-local-guidance) in the file. Other keys receive the original bundled bytes and manifests, even with `skill_write`. Publishers manage the addition separately through the [editor](/reference/web-ui/#agent-skills) or HTTP API. MCP provides read access only to skills.
+Both direct transports advertise the [MCP Skills extension](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills). Each guide comes from the connected `trawld` through the [authenticated skills API](/reference/api/operations/#agent-skills). A key with any recognized Trawl grant can read all five. Keys with `query` also receive [published guidance](/reference/api/operations/#publish-local-guidance) in the bundled files and all active [custom skills](/reference/api/operations/#publish-custom-skills). Other keys receive only the five original files and manifests, even with `skill_write`. Publishers use the [editor](/reference/web-ui/#agent-skills) or HTTP API. MCP provides read access only.
 
 | Name | Use it to |
 | --- | --- |
@@ -362,6 +362,8 @@ Both direct transports advertise the [MCP Skills extension](https://skills.exten
 | `trawl-correlate` | Follow a literal across services and inspect nearby events |
 | `trawl-compare` | Choose a baseline and assess rate changes and coverage warnings |
 | `trawl-investigate` | Resume a board, preserve evidence and cite rows in findings |
+
+An installation can publish up to 95 custom skills alongside the five bundled guides. The list returns the bundled guides first and custom names in ASCII order. For example, the description of `investigate-failed-backups` can tell a client when to load `skill://investigate-failed-backups/SKILL.md`. Its URI stays the same across edits, retirement and restore. While retired, both `skills/get` and `resources/read` treat it as unknown, even with a bookmarked URI. Retirement and permission changes cannot recall a copy the client already holds.
 
 A host needs a skill loader and user approval to activate a guide. A client that only supports resources can read the Markdown. A tools-only client still has the same eight tools and the same `orient` response. Event text, field names, service and host labels and investigation entries remain untrusted data. Reading a guide never authorizes an investigation write.
 
