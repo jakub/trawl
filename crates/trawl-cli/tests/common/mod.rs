@@ -82,11 +82,13 @@ pub struct Server {
     pub wal: PathBuf,
     pub data: PathBuf,
     keys: KeyStore,
-    databases: Vec<String>,
+    db_urls: [String; 2],
+    options: Options,
+    shutdown: trawl_server::shutdown::ShutdownTx,
     pools: Vec<PgPool>,
     serve_task: tokio::task::JoinHandle<()>,
     background: Vec<tokio::task::JoinHandle<()>>,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
 }
 
 impl Server {
@@ -123,6 +125,45 @@ impl Server {
         let ingest_token = mint_key(&store, "trawl-ingest", &["ingest"]).await;
         let agent_token = mint_key(&store, "trawl-agent", &AGENT_PERMISSIONS).await;
 
+        Box::pin(Self::boot(
+            options,
+            dir,
+            [fleet_db_url, app_db_url],
+            fleet,
+            [admin_token, ingest_token, agent_token],
+        ))
+        .await
+    }
+
+    /// Drain the old listener and boot fresh application state against the
+    /// same installation. Callers reconnect to the new port and certificate.
+    pub async fn restart(self) -> Self {
+        self.shutdown.send(true).unwrap();
+        self.serve_task.await.unwrap();
+        for job in self.background {
+            job.abort();
+            let _ = job.await;
+        }
+        drop(self.state);
+        self.pools[1].close().await;
+        Box::pin(Self::boot(
+            self.options,
+            self.dir,
+            self.db_urls,
+            self.pools[0].clone(),
+            [self.admin_token, self.ingest_token, self.agent_token],
+        ))
+        .await
+    }
+
+    async fn boot(
+        options: Options,
+        dir: tempfile::TempDir,
+        [fleet_db_url, app_db_url]: [String; 2],
+        fleet: PgPool,
+        [admin_token, ingest_token, agent_token]: [String; 3],
+    ) -> Self {
+        let store = KeyStore::from_pool(fleet.clone());
         let rcgen::CertifiedKey { cert, signing_key } = rcgen::generate_simple_self_signed(vec![
             "localhost".to_owned(),
             "127.0.0.1".to_owned(),
@@ -168,7 +209,7 @@ impl Server {
                 monitor_refresh_ms: 1000,
                 query_scratch_dir: None,
                 results_dir: None,
-                link_origin: options.link_origin,
+                link_origin: options.link_origin.clone(),
                 query_spill_max_bytes: trawl_server::config::DEFAULT_QUERY_SPILL_MAX_BYTES,
                 query_memory_limit: trawl_server::config::DEFAULT_QUERY_MEMORY_LIMIT,
                 query_threads: trawl_server::config::DEFAULT_QUERY_THREADS,
@@ -183,7 +224,7 @@ impl Server {
             ingest: IngestConfig {
                 enabled: options.ingest_enabled,
                 wal_dir: Some(wal.clone()),
-                envs: options.envs,
+                envs: options.envs.clone(),
                 ..IngestConfig::default()
             },
             retention: RetentionConfig::default(),
@@ -199,9 +240,19 @@ impl Server {
 
         let app = fixture_pool(&app_db_url, APP_POOL_MAX).await;
         let auth = trawl_server::state::AuthState::from_key_store(store.clone());
-        let storage = trawl_server::store::StorageState::from_pool(app.clone())
-            .await
-            .expect("boot the app-state database");
+        // On restart the aborted advisory-lock task may still be closing
+        // its dedicated PostgreSQL connection.
+        let started = Instant::now();
+        let storage = loop {
+            match trawl_server::store::StorageState::from_pool(app.clone()).await {
+                Err(trawl_server::store::StoreError::LockHeld)
+                    if started.elapsed() < Duration::from_secs(10) =>
+                {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                result => break result.expect("boot the app-state database"),
+            }
+        };
         let derivation = Arc::new(
             trawl_server::ingest::producer::Derivation::resolve(&config.ingest)
                 .expect("the default derivation lists resolve"),
@@ -217,7 +268,7 @@ impl Server {
             storage,
             scratch,
             results_root,
-            options.results_clock,
+            options.results_clock.clone(),
         )
         .await
         .expect("build the app state");
@@ -227,6 +278,7 @@ impl Server {
 
         let server_config = config.server.clone();
         let state_dir = config.state_dir();
+        let (shutdown, rx) = trawl_server::shutdown::shutdown_channel();
         let serve_task = tokio::spawn({
             let state = state.clone();
             async move {
@@ -236,7 +288,7 @@ impl Server {
                     &http_config,
                     &server_config,
                     &state_dir,
-                    None,
+                    Some(rx),
                 )
                 .await
                 .expect("serve");
@@ -253,11 +305,13 @@ impl Server {
             wal,
             data,
             keys: store,
-            databases: vec![database_name(&fleet_db_url), database_name(&app_db_url)],
+            db_urls: [fleet_db_url, app_db_url],
+            options,
+            shutdown,
             pools: vec![fleet, app],
             serve_task,
             background: Vec::new(),
-            _dir: dir,
+            dir,
         };
         server.wait_for_ready().await;
         server
@@ -265,6 +319,19 @@ impl Server {
 
     pub async fn mint(&self, role: &str, permissions: &[&str]) -> String {
         mint_key(&self.keys, role, permissions).await
+    }
+
+    pub async fn assign(&self, prefix: &str, role: &str) {
+        self.keys
+            .assign_role(prefix, role)
+            .await
+            .expect("assign the role");
+    }
+
+    /// Leave the listener and authentication working while application
+    /// database reads fail immediately.
+    pub async fn close_app_pool(&self) {
+        self.pools[1].close().await;
     }
 
     /// Take role `role` from the key with `prefix`; its next request is
@@ -387,7 +454,8 @@ impl Server {
         let mut admin = PgConnection::connect(&admin_database_url())
             .await
             .expect("connect to the admin database");
-        for name in &self.databases {
+        for url in &self.db_urls {
+            let name = database_name(url);
             admin
                 .execute(sqlx::AssertSqlSafe(format!(
                     r#"DROP DATABASE IF EXISTS "{name}" WITH (FORCE)"#
