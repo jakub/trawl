@@ -154,3 +154,7 @@ _Avoid_: clickable row, row handler, stretched link (that is the CSS technique, 
 **Health page**:
 The Settings destination at `/settings/health`: an operational overview over the server's health, stats and dashboard routes plus the running-queries list. Its sections gate individually — health for every signed-in user, admin telemetry only for a key holding server-manage, cancel controls only where the caller's permissions could succeed — and its live data is the shell's one dashboard stream, never a second connection.
 _Avoid_: status page, dashboard (that is the server's snapshot type), health check (that is the endpoint)
+
+**Agent skills page**:
+The Settings destination where a skill publisher previews and publishes local guidance and manages custom skills for the installation.
+_Avoid_: prompt editor, tool settings

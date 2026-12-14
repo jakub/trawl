@@ -36,6 +36,18 @@ _Avoid_: tombstone, lock (that is `trial.lock`), phase (phases live in `state.js
 A read-only diagnosis run from one vantage: the server host, the web proxy's host, or a client holding a key. It reports each named check as proven, disproven, not configured, or not sampled, and it never repairs, initializes, or writes what it inspects. Distinct from `fleet-dev doctor`, which checks a developer's machine.
 _Avoid_: health check (that is the endpoint), preflight, self-test
 
+**Agent skill**:
+Instructions for an agent carrying out a task in trawl, such as comparing two time windows. A bundled skill combines the instructions trawl ships with any local guidance, while a custom skill comes entirely from the installation.
+_Avoid_: tool (an operation the agent can call), permission (authority to perform an operation)
+
+**Local guidance**:
+An installation's addition to a bundled skill, such as which baseline to use during the nightly backup. It survives changes to the bundled instructions.
+_Avoid_: override, system prompt
+
+**Skill publisher**:
+A person or service authorized to change the instructions agents receive from an installation. This authority is independent of reading logs and administering the server.
+_Avoid_: operator (the responsibilities can be separate)
+
 ### Ingest
 
 **Envelope**:

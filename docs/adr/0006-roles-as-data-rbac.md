@@ -1,6 +1,6 @@
 # fleet-auth moves to roles-as-data RBAC; static role enums retire
 
-status: accepted (2026-07-21); amended (2026-10-22) by ADR-0059: two investigation permissions; amended (2026-11-23): rulings moved from code comments, see the Amendment
+status: accepted (2026-07-21). Amended on 2026-10-22 by ADR-0059 for investigation permissions, on 2026-11-23 for rulings moved from code comments, and on 2026-12-13 by ADR-0073 for skill publishers.
 
 Replaces the static `(key, app, role)` grant model (ADR-0004) with data-defined
 RBAC: a role becomes a named, cross-app bundle of permission strings stored in
@@ -179,3 +179,7 @@ A comment audit on 2026-11-23 removed these rulings from the code, where they we
 
 - **`verify_key` resolves a key's roles and permissions from Postgres on every call, and `VerificationCache` never stores them.** The cache skips only the argon2id check. A role mutation, an unassigned role, or a revoked key therefore takes effect on the key's next request, including a request that carries a session cookie issued before the change, because `require_session` calls `verify_key` too.
 - **App namespaces, role names, and permission strings are lowercase ASCII letters, digits, and underscores, with a hyphen allowed only in role names.** These identifiers go into log fields, file paths, and SQL string literals without escaping. `validation.rs` enforces the charset at the application boundary, and the CHECK constraints on `roles`, `role_permissions`, and `app_permissions` enforce the same rules in the database.
+
+## Amendment (2026-12-13) — skill publishers
+
+[ADR-0073](0073-trawld-publishes-agent-skills-for-the-installation.md) adds `trawl:skill_write` for a human or service key that publishes instructions to agents. `query` readers receive the published instructions. Neither `query` nor `server_manage` grants publishing rights. The explicit `fleet-admin migrate` command registers this vocabulary after applying the schema so the shared Fleet migration history stays compatible with existing consumers. The registry remains advisory.
