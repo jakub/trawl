@@ -144,7 +144,7 @@ ORDER BY r.name, k.prefix;
 
 Review even roles without keys. Remove unintended grants with `fleet-admin roles remove-perm ROLE trawl:skill_write`. Take a [coordinated backup](/operate/backup-restore/) before starting the new server. Its first start migrates the Trawl application database.
 
-Point `DATABASE_URL` at the Fleet keystore and run the new `fleet-admin migrate`. After successful schema migration it registers the permission name. This step is safe to repeat after a failure. It leaves existing grants and the numbered Fleet history intact. Startup validation remains read-only. The development manifest and new trial operator role explicitly include the grant.
+Point `DATABASE_URL` at the Fleet keystore and run the new `fleet-admin migrate`. After successful schema migration it registers the permission name. This step is safe to repeat after a failure. It leaves existing grants and the numbered Fleet history intact. Startup validation remains read-only. The development manifest explicitly includes the grant. A [fresh trial](/reference/cli/#up) grants it to the operator when the selected image supports publishing.
 
 To authorize a human or service key, create a dedicated role once and assign it to the key's eight-character prefix from `fleet-admin keys list`.
 

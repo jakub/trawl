@@ -23,6 +23,18 @@ The old CLI warned and stored the unknown permission. The [pre-upgrade query](..
 
 The [Fleet tests](../../../crates/fleet-admin/tests/pg/migrate.rs) compare the existing schema history, grants, roles and keys, check fresh installation and explicit grant and revoke, and force a registration failure before retrying.
 
+## Fresh trial images
+
+The [trial setup tests](../../../crates/trawl-cli/src/trial/lifecycle.rs) exercise the migration step with a stub Docker driver. Run `cargo nextest run -p trawl-cli -E 'test(trial::)'`. The tests cover interruption before key creation, failed or malformed registration reads, a new CLI with an older image, and a resumed trial whose creator had no publishing permission.
+
+I checked the lookup separately with real PostgreSQL 18. Build `fleet-admin` at [v0.9.7](https://github.com/jakub/trawl/tree/71fdb0849b8fee6309dd3c3a7d17b6ab1fd7dfdd) and at the candidate. On a separate empty Fleet database for each binary, run its `migrate` twice. Run this query with `psql --no-psqlrc --quiet --tuples-only --no-align` against each database.
+
+```sql
+SELECT EXISTS (SELECT FROM app_permissions WHERE app = 'trawl' AND permission = 'skill_write');
+```
+
+The tagged binary returned `f` and the candidate returned `t`. Creating the trial operator role with the corresponding [permission list](../../../crates/trawl-cli/src/trial/keys.rs) and reading back its grants yielded the original 11 and those same 11 plus `skill_write`, respectively. This checked the migration and grant selection. It did not start a full trial.
+
 ## Repeat the automated checks
 
 Run from the repository root with `DATABASE_URL` set to a disposable PostgreSQL cluster that permits database creation.
@@ -64,3 +76,5 @@ This is a redacted trace of a disposable run at [9124a7d3e](https://github.com/j
 The combined SHA-256 was `671dd5cb895653e0a1cda1209bf8f1b5d58167657ca19ef54b63880b3589991d`. The bundled SHA-256 was `16ca86efc7b8e7012b178abb7bc257b88608ac8e1c7dd8b376a78f8a37cd2177`.
 
 After revocation the open publisher session received HTTP 403 on preview and the editor disappeared. The marker was absent from both daemons’ logs on each side of the restart and from the four stdio processes’ stderr. All 1,000 event IDs and values matched after ingestion, compaction and restart. The runner verified the served SPA, executable identities and browser session after restart, then reported successful cleanup of processes, container and secrets. No session credentials or raw browser traces are included here.
+
+I [repeated the trace at f37a9e89a](https://github.com/jakub/trawl/issues/485#issuecomment-7708990570) after the session warning landed. Both transports returned the same bytes and digests as above. After reset, I typed an unsaved draft and cleared the cookies in the publisher’s browser context. Preview returned 401. Only the editor route appeared in the sign-in URL, and the draft was absent from browser storage and the editor after sign-in. Revoking the grant during a live session returned 403 on preview and left the draft visible for copying.

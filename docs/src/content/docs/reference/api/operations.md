@@ -426,7 +426,7 @@ Review the exact file and its audience before committing. Every key with `query`
 }
 ```
 
-Invalid input returns HTTP 400. A stale revision or mismatched preview returns HTTP 409 `skill_conflict`. Re-read the publication, reconcile edits and preview again. A server restart also requires a new preview.
+Malformed JSON or invalid guidance returns HTTP 400. An unknown skill name returns HTTP 404 `not_found`. A stale revision or mismatched preview returns HTTP 409 `skill_conflict`. Re-read the publication, reconcile edits and preview again. A server restart also requires a new preview.
 
 If the commit reply is lost, read revision `expected_revision + 1` before retrying. A change contains `revision`, `operation`, `actor` (key `prefix` and `name`), `at` (UTC), `digest` of the file at commit time and `preview_id`. A matching ID confirms the write. A different ID means another write won. A 404 may race an in-flight commit. Recheck or retry the same request with its original revision. Never advance the expected revision automatically. On a read error, wait until you can check the outcome.
 
