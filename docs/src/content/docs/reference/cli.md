@@ -601,7 +601,7 @@ trawl trial up [--api-port PORT] [--web-port PORT] [--image REFERENCE] [--no-sam
 
 Every `up` restarts `trawl-web` with a fresh session key, invalidating any earlier browser sessions.
 
-A new trial operator can [publish agent skills](/reference/web-ui/#agent-skills). The CLI records the operator role in `state.json` before setup. Resuming a trial created before skill publishing keeps the earlier permission set. Upgrading the CLI alone never adds `skill_write` to the trial. On every `up`, the CLI checks the operator and ingest keys against the exact permissions for that trial.
+A new trial operator can [publish agent skills](/reference/web-ui/#agent-skills) when the selected image supports publishing. The CLI checks whether the image’s Fleet migration registered `skill_write` and records the exact operator role in `state.json` before creating keys. An older image or a trial created before skill publishing keeps the earlier permission set. Upgrading the CLI alone never adds `skill_write` to the trial. On every `up`, the CLI checks the operator and ingest keys against the exact permissions for that trial.
 
 Ports and the image reference are fixed at creation time. When resuming a stopped trial, omitting a flag reuses the saved value, while passing a different value fails and directs you to `down`. Sample events load once and are never posted again on resume. A trial originally created with `--no-sample-data` loads samples on a later `up` without that flag, provided the sample services still have no events.
 

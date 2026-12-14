@@ -401,16 +401,46 @@ async fn setup(
         state.phases.database = true;
         state.save(&paths.state_file())?;
     }
-    if !state.phases.fleet_migrated {
-        progress("applying the Fleet schema (fleet-admin migrate)");
-        compose_capture(docker, keys::migrate_args(), None, Sensitivity::Diagnose).await?;
-        state.phases.fleet_migrated = true;
-        state.save(&paths.state_file())?;
-    }
+    migrate_fleet(docker, paths, state).await?;
     for key in TrialKey::ALL {
         ensure_key(docker, paths, state, key).await?;
     }
     Ok(())
+}
+
+async fn migrate_fleet(
+    docker: &Docker,
+    paths: &TrialPaths,
+    state: &mut TrialState,
+) -> Result<(), TrialError> {
+    if state.phases.fleet_migrated {
+        return Ok(());
+    }
+    progress("applying the Fleet schema (fleet-admin migrate)");
+    compose_capture(docker, keys::migrate_args(), None, Sensitivity::Diagnose).await?;
+    // The pinned image can predate skill publishing even with the CLI's
+    // own version tag. Check its migration in this trial's fresh keystore
+    // once, before creating a role. Never widen a recorded role on resume.
+    if state.operator_role == OperatorRole::SkillPublisher {
+        let probe = compose::psql_args("fleet").args([
+            "--tuples-only",
+            "--no-align",
+            "--command",
+            "SELECT EXISTS (SELECT FROM app_permissions WHERE app = 'trawl' AND permission = 'skill_write')",
+        ]);
+        let result = compose_capture(docker, probe, None, Sensitivity::Diagnose).await?;
+        match result.stdout.as_slice() {
+            b"t\n" => {}
+            b"f\n" => state.operator_role = OperatorRole::Investigations,
+            _ => {
+                return Err(TrialError::Fleet {
+                    what: "could not read the trial image's skill_write registration".into(),
+                });
+            }
+        }
+    }
+    state.phases.fleet_migrated = true;
+    state.save(&paths.state_file())
 }
 
 /// Every `up` gives trawl-web a new cookie key, which it reads at startup,
@@ -792,7 +822,7 @@ async fn databases(docker: &Docker, state: &TrialState) -> Result<(), TrialError
     let passwords = DbPasswords::generate();
     compose_capture(
         docker,
-        compose::database_sql_args(),
+        compose::psql_args("postgres"),
         Some(compose::database_sql(&passwords).as_bytes()),
         Sensitivity::Sealed,
     )
@@ -2582,6 +2612,79 @@ fi"#,
             kind,
             roles: vec![name.into()],
             permissions: permissions.iter().map(|p| (*p).to_owned()).collect(),
+        }
+    }
+
+    fn before_fleet_migration(home: &tempfile::TempDir) -> (TrialPaths, TrialState) {
+        let paths = TrialPaths::resolve(Some(home.path()), None).unwrap();
+        paths.ensure_root().unwrap();
+        paths.ensure_dir().unwrap();
+        let mut state = fixture(DEFAULT_API_PORT);
+        state.phases.fleet_migrated = false;
+        state.keys = crate::trial::state::Keys::default();
+        (paths, state)
+    }
+
+    #[tokio::test]
+    async fn a_fresh_trial_pins_the_role_supported_by_its_image_before_minting_keys() {
+        use OperatorRole::{Investigations, SkillPublisher};
+
+        for (requested, registered, expected) in [
+            (SkillPublisher, "f", Investigations),
+            (SkillPublisher, "t", SkillPublisher),
+            (Investigations, "t", Investigations),
+        ] {
+            let (home, docker) = crate::trial::docker::tests::stub(&format!(
+                r#"case "$*" in
+  *"fleet-admin migrate") exit 0 ;;
+  *"psql "*"--dbname fleet"*) echo "{registered}" ;;
+  *) exit 1 ;;
+esac"#
+            ));
+            let (paths, mut state) = before_fleet_migration(&home);
+            state.operator_role = requested;
+            migrate_fleet(&docker, &paths, &mut state).await.unwrap();
+
+            // Resume between migration and role creation. No second probe or renegotiation.
+            let mut saved = TrialState::load(&paths.state_file()).unwrap().unwrap();
+            assert!(saved.phases.fleet_migrated);
+            let (_dir, unavailable) = crate::trial::docker::tests::stub("exit 1");
+            migrate_fleet(&unavailable, &paths, &mut saved)
+                .await
+                .unwrap();
+            assert_eq!(saved.operator_role, expected);
+            let key = TrialKey::Operator;
+            let args = keys::role_create_args(key, saved.operator_role).display();
+            assert_eq!(
+                args.contains("trawl:skill_write"),
+                expected == SkillPublisher
+            );
+            let reported = who(
+                key.name(),
+                trawl_api::PrincipalKind::Human,
+                key.permissions(expected),
+            );
+            check_identity(key, saved.operator_role, &reported).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_registration_never_records_a_smaller_role() {
+        for response in ["exit 1", "exit 0", "echo bad"] {
+            let (home, docker) = crate::trial::docker::tests::stub(&format!(
+                r#"case "$*" in *"fleet-admin migrate") exit 0 ;; *) {response} ;; esac"#
+            ));
+            let (paths, mut state) = before_fleet_migration(&home);
+            state.save(&paths.state_file()).unwrap();
+            let original = state.clone();
+            migrate_fleet(&docker, &paths, &mut state)
+                .await
+                .unwrap_err();
+            assert_eq!(state, original);
+            assert_eq!(
+                TrialState::load(&paths.state_file()).unwrap().unwrap(),
+                original
+            );
         }
     }
 

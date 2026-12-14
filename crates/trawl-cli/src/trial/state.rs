@@ -39,8 +39,8 @@ pub struct TrialState {
     pub trial_id: String,
     pub project: String,
     pub cli_version: String,
-    /// Fixed before the first setup step. A resume uses its pinned image,
-    /// even if the current CLI would create a different role.
+    /// Requested at creation. The first Fleet migration can narrow it for
+    /// an older image, then saves the exact role before any key is minted.
     #[serde(default, skip_serializing_if = "OperatorRole::predates_skills")]
     pub operator_role: OperatorRole,
     /// RFC 3339.
