@@ -774,3 +774,6 @@ async fn published_skills_survive_restart_and_follow_each_callers_current_grants
     drop(web);
     server.stop().await;
 }
+
+#[path = "skills/custom.rs"]
+mod custom;
