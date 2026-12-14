@@ -5,7 +5,7 @@
 //! The authenticated router checks for a recognized grant on every request.
 //! Build the manifest and file from the same definition (ADR-0073).
 
-use std::collections::HashMap;
+pub(crate) mod custom;
 
 use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::extract::{OriginalUri, Path, State};
@@ -24,7 +24,7 @@ use crate::policy::{Authorized, Permission, TrawlAuthz, needs};
 use crate::shape::shaped;
 use crate::state::AppState;
 use crate::store::StoreActor;
-use crate::store::skills::{Publication, Write};
+use crate::store::skills::{Publication, Published, Write};
 use crate::transport::body_limit::OverLimit;
 
 const LOCAL_HEADING: &str = "\n## Local guidance\n\n";
@@ -110,27 +110,31 @@ fn definition(name: &str) -> Result<&'static Definition, ServerError> {
 async fn visible(
     state: &AppState,
     key: &VerifiedKey,
-) -> Result<HashMap<String, Publication>, ServerError> {
+    name: Option<&str>,
+) -> Result<Published, ServerError> {
     if key.has_permission(Permission::Query) {
-        Ok(state.storage.skill_publications().await?)
+        Ok(state.storage.published_skills(name).await?)
     } else {
-        Ok(HashMap::new())
+        Ok(Published::default())
     }
 }
 
-fn guidance<'a>(published: &'a HashMap<String, Publication>, name: &str) -> &'a str {
-    published.get(name).map_or("", |p| p.guidance.as_str())
+fn guidance<'a>(published: &'a Published, name: &str) -> &'a str {
+    published.guidance.get(name).map_or("", String::as_str)
 }
 
 pub async fn list(
     State(state): State<AppState>,
     Extension(key): Extension<VerifiedKey>,
 ) -> Result<impl IntoResponse, ServerError> {
-    let published = visible(&state, &key).await?;
-    let skills = BUNDLED
+    let published = visible(&state, &key, None).await?;
+    let mut skills = BUNDLED
         .iter()
         .map(|skill| skill.manifest(guidance(&published, skill.name)))
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<Vec<_>, _>>()?;
+    for skill in published.custom {
+        skills.push(skill.manifest()?);
+    }
     Ok((CACHE, Json(SkillCatalog { skills })))
 }
 
@@ -140,13 +144,20 @@ pub async fn read(
     OriginalUri(uri): OriginalUri,
 ) -> Result<impl IntoResponse, ServerError> {
     // Match the raw segment. Path<String> would also accept percent-encoded aliases.
-    let skill = definition(
-        uri.path()
-            .strip_prefix("/api/v1/skills/")
-            .unwrap_or_default(),
-    )?;
-    let published = visible(&state, &key).await?;
-    Ok((CACHE, Json(skill.file(guidance(&published, skill.name))?)))
+    let name = uri
+        .path()
+        .strip_prefix("/api/v1/skills/")
+        .unwrap_or_default();
+    if !trawl_api::skills::valid_name(name) {
+        return Err(ServerError::NotFound("skill not found".into()));
+    }
+    let published = visible(&state, &key, Some(name)).await?;
+    let file = if let Some(skill) = published.custom.first() {
+        skill.file()?
+    } else {
+        definition(name)?.file(guidance(&published, name))?
+    };
+    Ok((CACHE, Json(file)))
 }
 
 impl Definition {
@@ -200,7 +211,40 @@ impl PreviewKey {
         Self(rand::random())
     }
 
-    fn proof(&self, actor: i64, id: &str, draft: &SkillDraft, file_digest: &str) -> blake3::Hash {
+    fn preview(&self, actor: i64, draft: &impl serde::Serialize, text: String) -> SkillPreview {
+        let digest = digest(&text);
+        let preview_id = format!("{:032x}", rand::random::<u128>());
+        let proof = self.proof(actor, &preview_id, draft, &digest).to_string();
+        SkillPreview {
+            text,
+            digest,
+            preview_id,
+            proof,
+        }
+    }
+
+    fn verify(
+        &self,
+        actor: i64,
+        id: &str,
+        draft: &impl serde::Serialize,
+        file_digest: &str,
+        proof: &str,
+    ) -> Result<(), ServerError> {
+        let supplied = blake3::Hash::from_hex(proof).map_err(|_| ServerError::SkillConflict)?;
+        if supplied != self.proof(actor, id, draft, file_digest) {
+            return Err(ServerError::SkillConflict);
+        }
+        Ok(())
+    }
+
+    fn proof(
+        &self,
+        actor: i64,
+        id: &str,
+        draft: &impl serde::Serialize,
+        file_digest: &str,
+    ) -> blake3::Hash {
         let bytes = serde_json::to_vec(&(actor, id, draft, file_digest))
             .expect("skill preview has only scalar fields");
         blake3::keyed_hash(&self.0, &bytes)
@@ -256,20 +300,7 @@ pub async fn preview(
         return Err(ServerError::SkillConflict);
     }
     let text = skill.file(&draft.guidance)?.text;
-    let digest = digest(&text);
-    let preview_id = format!("{:032x}", rand::random::<u128>());
-    let proof = key
-        .proof(actor.id, &preview_id, &draft, &digest)
-        .to_string();
-    Ok((
-        CACHE,
-        Json(SkillPreview {
-            text,
-            digest,
-            preview_id,
-            proof,
-        }),
-    ))
+    Ok((CACHE, Json(key.preview(actor.id, &draft, text))))
 }
 
 pub async fn commit(
@@ -285,10 +316,7 @@ pub async fn commit(
     } = input(body)?;
     let skill = proposal(&draft)?;
     let file_digest = digest(&skill.file(&draft.guidance)?.text);
-    let supplied = blake3::Hash::from_hex(proof).map_err(|_| ServerError::SkillConflict)?;
-    if supplied != key.proof(actor.id, &preview_id, &draft, &file_digest) {
-        return Err(ServerError::SkillConflict);
-    }
+    key.verify(actor.id, &preview_id, &draft, &file_digest, &proof)?;
     let mut publication = skill.publication(None)?;
     let change = state
         .storage
