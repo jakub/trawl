@@ -100,6 +100,10 @@ pub fn router(state: AppState, http: &HttpConfig) -> Router {
         .route("/whoami", get(handlers::whoami))
         .route("/skills", get(skills::list))
         .route("/skills/{name}", get(skills::read))
+        .route("/skill-publications", get(skills::publications))
+        .route("/skill-publications/preview", post(skills::preview))
+        .route("/skill-publications/commit", post(skills::commit))
+        .route("/skill-publications/{name}/{revision}", get(skills::receipt))
         .route("/capabilities", get(handlers::capabilities))
         .route("/history", get(handlers::history).delete(handlers::clear_history))
         .route(
@@ -174,6 +178,7 @@ pub fn router(state: AppState, http: &HttpConfig) -> Router {
         // Outside the rate limit middleware, so the state is in extensions
         // before it runs: interactive routes get the `default_rpm` buckets.
         .layer(axum::Extension(interactive_rate_state))
+        .layer(axum::Extension(skills::PreviewKey::new()))
         .layer(middleware::from_fn(require_trawl_grant))
         .layer(middleware::from_fn_with_state(
             bearer_state.clone(),

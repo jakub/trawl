@@ -37,3 +37,65 @@ pub struct SkillManifest {
 pub struct SkillFile {
     pub text: String,
 }
+
+/// UTF-8 bytes. The other half of the file budget belongs to the bundle and heading.
+pub const GUIDANCE_MAX_BYTES: usize = 16 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillOperation {
+    Publish,
+    Reset,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillDraft {
+    pub name: String,
+    pub expected_revision: u64,
+    pub operation: SkillOperation,
+    /// Literal Markdown for publication, empty for reset.
+    pub guidance: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillPreview {
+    pub text: String,
+    pub digest: String,
+    pub preview_id: String,
+    /// Opaque to clients. A restart requires a fresh preview.
+    pub proof: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillCommit {
+    pub draft: SkillDraft,
+    pub preview_id: String,
+    pub proof: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillChange {
+    pub revision: u64,
+    pub operation: SkillOperation,
+    pub actor: crate::investigations::Actor,
+    pub at: String,
+    /// The exact file at publication time, even after a bundle upgrade.
+    pub digest: String,
+    pub preview_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillPublication {
+    pub name: String,
+    pub bundled: String,
+    pub guidance: String,
+    pub revision: u64,
+    pub last_change: Option<SkillChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillPublications {
+    pub skills: Vec<SkillPublication>,
+}

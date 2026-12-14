@@ -204,6 +204,8 @@ pub enum ErrorCode {
     /// The caller's key already holds a manual run, or the installation is
     /// at its count of manual runs (429, with `Retry-After`, ADR-0018).
     ManualRunBusy,
+    /// The preview no longer authorizes this exact change (409, ADR-0073).
+    SkillConflict,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -697,6 +699,7 @@ pub const PERMISSION_NAMES: &[&str] = &[
     "schema_write",
     "investigation_read",
     "investigation_write",
+    "skill_write",
 ];
 
 /// Outcome of the latest completed storage measurement attempt.
@@ -2004,7 +2007,7 @@ mod tests {
         assert_eq!(older.conflict, None);
     }
 
-    const EVERY_ERROR_CODE: [(ErrorCode, &str); 39] = [
+    const EVERY_ERROR_CODE: [(ErrorCode, &str); 40] = [
         (ErrorCode::ParseError, "parse_error"),
         (ErrorCode::ValidationError, "validation_error"),
         (ErrorCode::ExecutionError, "execution_error"),
@@ -2050,6 +2053,7 @@ mod tests {
         (ErrorCode::InvalidName, "invalid_name"),
         (ErrorCode::DuplicateName, "duplicate_name"),
         (ErrorCode::ManualRunBusy, "manual_run_busy"),
+        (ErrorCode::SkillConflict, "skill_conflict"),
     ];
 
     /// The declaration index of a code. No wildcard arm, so a new code
@@ -2096,6 +2100,7 @@ mod tests {
             ErrorCode::InvalidName => 36,
             ErrorCode::DuplicateName => 37,
             ErrorCode::ManualRunBusy => 38,
+            ErrorCode::SkillConflict => 39,
         }
     }
 

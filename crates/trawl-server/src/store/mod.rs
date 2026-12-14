@@ -31,6 +31,7 @@ pub mod repin;
 pub mod results;
 pub mod saved;
 pub mod schedule;
+pub(crate) mod skills;
 pub mod status;
 
 use std::sync::Arc;
