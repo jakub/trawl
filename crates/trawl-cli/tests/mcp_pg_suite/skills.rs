@@ -22,6 +22,20 @@ const NAMES: &[&str] = &[
     "trawl-investigate",
 ];
 
+const CATALOG: &str = "/api/v1/skills";
+const ENVIRONMENT_FILE: &str = "/api/v1/skills/trawl-environment";
+const UNLISTED_FILE: &str = "/api/v1/skills/unlisted";
+
+// Per-call snapshots can miss an arrival between calls. Check the entire
+// trace after shutdown, excluding only stateless HTTP's identity checks.
+fn skill_paths(proxy: &Proxy) -> Vec<String> {
+    proxy
+        .paths()
+        .into_iter()
+        .filter(|path| path != "/api/v1/whoami")
+        .collect()
+}
+
 fn verify(resource: &Value, bytes: &[u8]) -> bool {
     resource["size"] == bytes.len()
         && resource["digest"] == format!("sha256:{:x}", Sha256::digest(bytes))
@@ -101,9 +115,9 @@ async fn verify_catalog(transport: &str, mcp: &mut impl Session, api: &HttpClien
     let list = mcp.request("skills/list", json!({})).await;
     let paths = &proxy.paths()[before..];
     if transport == "stdio" {
-        assert_eq!(paths, ["/api/v1/skills"]);
+        assert_eq!(paths, [CATALOG]);
     } else {
-        assert_eq!(paths, ["/api/v1/whoami", "/api/v1/skills"]);
+        assert_eq!(paths, ["/api/v1/whoami", CATALOG]);
     }
     check_hints(&list["result"]);
     let skills = list["result"]["skills"].as_array().unwrap();
@@ -155,7 +169,19 @@ async fn verified_skills_over_stdio_and_http() {
     let web = WebMcp::start_at(&proxy.url, &proxy.cert_path, TOOL_TIMEOUT_SECS).await;
     let mut http = HttpMcp::new(&web, token, Era::Discover);
     verify_catalog("HTTP", &mut http, &api, &proxy).await;
+    drop(http);
+    drop(web);
     server.stop().await;
+
+    let mut expected = Vec::new();
+    for _ in ["stdio", "HTTP"] {
+        expected.push(CATALOG.to_owned());
+        for name in NAMES {
+            expected.push(CATALOG.to_owned());
+            expected.push(format!("{CATALOG}/{name}"));
+        }
+    }
+    assert_eq!(skill_paths(&proxy), expected);
 }
 
 const BOARD: &str = "fedcba9876543210fedcba9876543210";
@@ -354,16 +380,9 @@ async fn skill_by_uri(
 
 async fn direct_reads(mcp: &mut impl Session, proxy: &Proxy) {
     mcp.open().await;
-    let read = skill_by_uri(
-        mcp,
-        proxy,
-        "resources/read",
-        KNOWN,
-        &["/api/v1/skills/trawl-environment"],
-    )
-    .await;
+    let read = skill_by_uri(mcp, proxy, "resources/read", KNOWN, &[ENVIRONMENT_FILE]).await;
     assert_eq!(read["result"]["contents"][0]["uri"], KNOWN, "{read}");
-    let got = skill_by_uri(mcp, proxy, "skills/get", KNOWN, &["/api/v1/skills"]).await;
+    let got = skill_by_uri(mcp, proxy, "skills/get", KNOWN, &[CATALOG]).await;
     let skill = &got["result"]["skill"];
     assert_eq!(skill["uri"], KNOWN, "{got}");
     let list = mcp.request("skills/list", json!({})).await;
@@ -395,10 +414,7 @@ async fn direct_reads(mcp: &mut impl Session, proxy: &Proxy) {
         );
     }
     mcp.list_tools().await;
-    for (method, lookup) in [
-        ("resources/read", "/api/v1/skills/unlisted"),
-        ("skills/get", "/api/v1/skills"),
-    ] {
+    for (method, lookup) in [("resources/read", UNLISTED_FILE), ("skills/get", CATALOG)] {
         let missing = match (mcp.era(), method) {
             (Era::Initialize, "resources/read") => -32002,
             _ => -32602,
@@ -433,6 +449,9 @@ async fn both_eras_check_the_grant_again_on_every_read() {
     let server = Server::start(false).await;
     let proxy = Proxy::start(&server).await;
     let web = WebMcp::start_at(&proxy.url, &proxy.cert_path, TOOL_TIMEOUT_SECS).await;
+    // Known read and get, list, then unlisted read and get.
+    let granted = [ENVIRONMENT_FILE, CATALOG, CATALOG, UNLISTED_FILE, CATALOG];
+    let mut expected = Vec::new();
     for era in Era::ALL {
         let role = format!("catalog-{}", era.version());
         let token = server.mint(&role, &["validate"]).await;
@@ -442,7 +461,9 @@ async fn both_eras_check_the_grant_again_on_every_read() {
         let mut stdio = Mcp::spawn(home.path(), era);
         let mut http = HttpMcp::new(&web, &token, era);
         direct_reads(&mut stdio, &proxy).await;
+        expected.extend(granted);
         direct_reads(&mut http, &proxy).await;
+        expected.extend(granted);
         server.unassign(&prefix, &role).await;
 
         assert!(matches!(
@@ -469,6 +490,8 @@ async fn both_eras_check_the_grant_again_on_every_read() {
             assert_eq!(denied.status(), 401);
             assert!(denied.bytes().await.unwrap().is_empty());
         }
+        // Only stdio reaches the skills routes after revocation. HTTP stops at whoami.
+        expected.extend([CATALOG, CATALOG, ENVIRONMENT_FILE]);
         let finished = stdio.finish().await;
         finished.assert_clean("revoked");
         assert!(
@@ -476,7 +499,9 @@ async fn both_eras_check_the_grant_again_on_every_read() {
             "{era:?}: logged a rejected skill URI"
         );
     }
+    drop(web);
     server.stop().await;
+    assert_eq!(skill_paths(&proxy), expected);
 }
 
 #[tokio::test(flavor = "multi_thread")]
