@@ -63,9 +63,9 @@ async function publisher(page: Page, initial = '') {
   });
   await page.route(`**${api}/preview`, r => {
     const draft: Draft = r.request().postDataJSON();
-    state.previews.push(draft);
+    const n = state.previews.push(draft);
     const text = draft.operation === 'reset' ? bundle : bundle + '\n## Local guidance\n\n' + draft.guidance;
-    return r.fulfill({ json: { text, digest: 'sha256:abc', proof: 'bound', preview_id: 'p' + state.previews.length } });
+    return r.fulfill({ json: { text, digest: 'sha256:abc', proof: 'proof-' + n, preview_id: 'p' + n } });
   });
   await page.route(`**${api}/commit`, r => {
     const commit: Commit = r.request().postDataJSON();
@@ -133,7 +133,13 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await page.keyboard.press('Enter');
     await expect(page.getByText('Guidance published.')).toBeVisible();
     await expect(page.locator('.skill-picker')).toContainText('Published by Night shift (a1b2c3d4) · 2026-11-01 11:35 UTC · Revision 1');
-    await button(page, 'Preview reset').press('Enter');
+    await expectFocusRing(read(page));
+    await expect(read(page)).toBeInViewport();
+    await page.keyboard.press('Tab');
+    await expectFocusRing(button(page, 'Preview'));
+    await page.keyboard.press('Tab');
+    await expectFocusRing(button(page, 'Preview reset'));
+    await page.keyboard.press('Enter');
     await expect(file(page)).toHaveJSProperty('textContent', bundle);
     expect(state.commits).toHaveLength(1);
     await page.keyboard.press('Tab');
@@ -142,12 +148,46 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     expect(await page.locator('.skills-page').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.keyboard.press('Enter');
     await expect(page.getByText('Reset to the bundled definition.')).toBeVisible();
+    await expectFocusRing(read(page));
+    await expect(read(page)).toBeInViewport();
     await expect(read(page)).toHaveValue('');
     await expect(button(page, 'Preview reset')).toBeDisabled();
     expect(state.commits).toEqual([
-      { draft: { name: skill, expected_revision: 0, operation: 'publish', guidance: reminder }, preview_id: 'p1', proof: 'bound' },
-      { draft: { name: skill, expected_revision: 1, operation: 'reset', guidance: '' }, preview_id: 'p2', proof: 'bound' },
+      { draft: { name: skill, expected_revision: 0, operation: 'publish', guidance: reminder }, preview_id: 'p1', proof: 'proof-1' },
+      { draft: { name: skill, expected_revision: 1, operation: 'reset', guidance: '' }, preview_id: 'p2', proof: 'proof-2' },
     ]);
+  });
+
+  test(`Agent skills · ${device} Cancel returns focus to the draft and a new preview replaces the proof`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const state = await publisher(page);
+    await choose(page);
+    await read(page).fill(reminder);
+    await button(page, 'Preview').press('Enter');
+    await expectFocusRing(file(page));
+    await page.keyboard.press('Tab');
+    await expectFocusRing(button(page, 'Publish'));
+    await page.keyboard.press('Tab');
+    await expectFocusRing(button(page, 'Cancel'));
+    await page.keyboard.press('Enter');
+    await expect(file(page)).toHaveCount(0);
+    await expect(read(page)).toHaveValue(reminder);
+    expect(state.commits).toHaveLength(0);
+    await capture(page, device + '-cancel');
+    await expectFocusRing(read(page));
+    await expect(read(page)).toBeInViewport();
+    await page.keyboard.press('Tab');
+    await expectFocusRing(button(page, 'Preview'));
+    await page.keyboard.press('Enter');
+    await expectFocusRing(file(page));
+    await page.keyboard.press('Tab');
+    await expectFocusRing(button(page, 'Publish'));
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Guidance published.')).toBeVisible();
+    expect(state.commits).toEqual([{
+      draft: { name: skill, expected_revision: 0, operation: 'publish', guidance: reminder },
+      preview_id: 'p2', proof: 'proof-2',
+    }]);
   });
 
   test(`Agent skills · ${device} denied navigation, palette and direct route issue no publisher requests`, async ({ page, request }) => {
@@ -168,6 +208,11 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await expect(page.locator(SEL.paletteDialog)).toBeVisible();
     await expect(page.locator(SEL.paletteLabel).filter({ hasText: 'Agent skills' })).toHaveCount(0);
     expect(seen).toEqual([]);
+
+    await publisher(page);
+    await choose(page);
+    await expect(read(page)).toBeVisible();
+    expect(seen).toEqual([new URL(api, page.url()).href]);
   });
 
   test(`Agent skills · ${device} failed save keeps the draft and requires a fresh preview after conflict`, async ({ page }) => {
@@ -267,6 +312,16 @@ test('Agent skills · literal markup stays inert, edits invalidate preview and d
   await expect(read(page)).toHaveValue('');
   expect(attempts).toEqual([]);
   expect(state.commits).toHaveLength(0);
+
+  await page.route('**/tripwire', r => r.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+  }));
+  await page.evaluate(async () => {
+    const image = new Image();
+    image.src = '/tripwire';
+    await image.decode();
+  });
+  expect(attempts).toEqual([new URL('/tripwire', page.url()).href]);
 });
 
 test('Agent skills · untouched CRLF survives preview and an edit uses the textarea’s exact LF text', async ({ page }) => {
@@ -399,7 +454,7 @@ test('Agent skills · an older preview arriving last cannot authorize a differen
   await expect(page.getByText('Guidance published.')).toBeVisible();
   expect(state.commits).toEqual([{
     draft: { name: skill, expected_revision: 0, operation: 'publish', guidance: reminder },
-    preview_id: 'p1', proof: 'bound',
+    preview_id: 'p1', proof: 'proof-1',
   }]);
 });
 

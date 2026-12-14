@@ -350,6 +350,7 @@ fn Publisher(skills: Vec<SkillPublication>) -> impl IntoView {
 
 #[component]
 fn SkillPanel(editor: Editor) -> impl IntoView {
+    let input = NodeRef::<leptos::html::Textarea>::new();
     let Editor {
         guidance,
         current,
@@ -373,7 +374,7 @@ fn SkillPanel(editor: Editor) -> impl IntoView {
                     <span>{move || if editor.edited() { "Unsaved · " } else { "" }}"Markdown"</span>
                 </div>
                 <p id="skill-expiry">"Unsaved drafts disappear when your session expires."</p>
-                <textarea id="skill-guidance" rows="9" spellcheck="false" autocomplete="off"
+                <textarea id="skill-guidance" node_ref=input rows="9" spellcheck="false" autocomplete="off"
                     aria-describedby="skill-expiry skill-limit skill-audience" readonly=locked
                     aria-invalid=move || invalid().to_string()
                     prop:value=move || guidance.get() on:input=edit
@@ -408,7 +409,7 @@ fn SkillPanel(editor: Editor) -> impl IntoView {
             </section>
             <section>
                 {move || if let Phase::Ready { commit, text } = phase.get() {
-                    view! { <Preview editor operation=commit.draft.operation text/> }.into_any()
+                    view! { <Preview editor input operation=commit.draft.operation text/> }.into_any()
                 } else {
                     view! {
                         <div class="skill-label"><h2>"Bundled definition"</h2><span>"Read only"</span></div>
@@ -461,13 +462,25 @@ fn affected_lines(text: &str) -> String {
 }
 
 #[component]
-fn Preview(editor: Editor, operation: SkillOperation, text: String) -> impl IntoView {
+fn Preview(
+    editor: Editor,
+    input: NodeRef<leptos::html::Textarea>,
+    operation: SkillOperation,
+    text: String,
+) -> impl IntoView {
     let preview = NodeRef::<leptos::html::Pre>::new();
     Effect::new(move |_| {
         if let Some(pre) = preview.get() {
             let _ = pre.focus();
         }
     });
+    // Restore focus while closing the preview. A later save response must
+    // leave focus wherever the publisher has moved it.
+    let return_to_draft = move || {
+        if let Some(field) = input.get_untracked() {
+            let _ = field.focus();
+        }
+    };
     let reset = operation == SkillOperation::Reset;
     let lines = affected_lines(&text);
     let warning = (!lines.is_empty()).then_some("skill-hidden");
@@ -497,10 +510,16 @@ fn Preview(editor: Editor, operation: SkillOperation, text: String) -> impl Into
         }}</p>
         <div class="skill-actions">
             <button class=if reset { "btn-danger" } else { "btn-pri" }
-                type="button" aria-describedby=warning on:click=move |_| editor.commit()>
+                type="button" aria-describedby=warning on:click=move |_| {
+                    editor.commit();
+                    return_to_draft();
+                }>
                 {action}
             </button>
-            <button class="btn-sec" type="button" on:click=move |_| editor.invalidate()>"Cancel"</button>
+            <button class="btn-sec" type="button" on:click=move |_| {
+                editor.invalidate();
+                return_to_draft();
+            }>"Cancel"</button>
         </div>
     }
 }
