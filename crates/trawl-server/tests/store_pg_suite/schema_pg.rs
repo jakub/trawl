@@ -129,6 +129,22 @@ ALTER TABLE schedules
         CONSTRAINT schedules_runs_claimed_nonneg CHECK (runs_claimed >= 0);
 CREATE INDEX schedules_due_idx ON schedules (next_fire_at, id)
     WHERE enabled AND (max_runs IS NULL OR runs_claimed < max_runs);
+CREATE TABLE skill_changes (
+    name TEXT NOT NULL, revision BIGINT NOT NULL, operation TEXT NOT NULL,
+    actor_key_id BIGINT NOT NULL, actor_prefix TEXT NOT NULL, actor_name TEXT NOT NULL,
+    changed_at TIMESTAMPTZ NOT NULL, preview_id TEXT NOT NULL,
+    bundled_digest TEXT NOT NULL, guidance_digest TEXT NOT NULL, file_digest TEXT NOT NULL,
+    CONSTRAINT skill_changes_pk PRIMARY KEY (name, revision),
+    CONSTRAINT skill_changes_positive_revision CHECK (revision > 0),
+    CONSTRAINT skill_changes_operation CHECK (operation IN ('publish', 'reset'))
+);
+CREATE TABLE skill_guidance (
+    name TEXT NOT NULL, revision BIGINT NOT NULL, guidance TEXT NOT NULL,
+    CONSTRAINT skill_guidance_pk PRIMARY KEY (name),
+    CONSTRAINT skill_guidance_size CHECK (octet_length(guidance) <= 16384),
+    CONSTRAINT skill_guidance_receipt FOREIGN KEY (name, revision)
+        REFERENCES skill_changes (name, revision) DEFERRABLE INITIALLY DEFERRED
+);
 ";
 const RUNS_CLAIMED_MIGRATION: &str = "20261106000001_schedule_runs_claimed.sql";
 async fn seed_old(pool: &PgPool) {
