@@ -332,11 +332,38 @@ async fn skill_examples_run_against_events_and_a_shared_board() {
 
 const KNOWN: &str = "skill://trawl-environment/SKILL.md";
 
-async fn direct_reads(mcp: &mut impl Session) {
+async fn skill_by_uri(
+    mcp: &mut impl Session,
+    proxy: &Proxy,
+    method: &str,
+    uri: &str,
+    expected_paths: &[&str],
+) -> Value {
+    let before = proxy.paths().len();
+    let reply = mcp.request(method, json!({"uri": uri})).await;
+    // Stateless HTTP checks the caller even when the URI is rejected locally.
+    let paths: Vec<_> = proxy
+        .paths()
+        .into_iter()
+        .skip(before)
+        .filter(|path| path != "/api/v1/whoami")
+        .collect();
+    assert_eq!(paths, expected_paths, "{:?} {method} {uri}", mcp.era());
+    reply
+}
+
+async fn direct_reads(mcp: &mut impl Session, proxy: &Proxy) {
     mcp.open().await;
-    let read = mcp.request("resources/read", json!({"uri": KNOWN})).await;
+    let read = skill_by_uri(
+        mcp,
+        proxy,
+        "resources/read",
+        KNOWN,
+        &["/api/v1/skills/trawl-environment"],
+    )
+    .await;
     assert_eq!(read["result"]["contents"][0]["uri"], KNOWN, "{read}");
-    let got = mcp.request("skills/get", json!({"uri": KNOWN})).await;
+    let got = skill_by_uri(mcp, proxy, "skills/get", KNOWN, &["/api/v1/skills"]).await;
     let skill = &got["result"]["skill"];
     assert_eq!(skill["uri"], KNOWN, "{got}");
     let list = mcp.request("skills/list", json!({})).await;
@@ -368,20 +395,35 @@ async fn direct_reads(mcp: &mut impl Session) {
         );
     }
     mcp.list_tools().await;
-    for method in ["resources/read", "skills/get"] {
+    for (method, lookup) in [
+        ("resources/read", "/api/v1/skills/unlisted"),
+        ("skills/get", "/api/v1/skills"),
+    ] {
+        let missing = match (mcp.era(), method) {
+            (Era::Initialize, "resources/read") => -32002,
+            _ => -32602,
+        };
+        // Only trawld knows whether a syntactically valid name is published.
+        let unknown =
+            skill_by_uri(mcp, proxy, method, "skill://unlisted/SKILL.md", &[lookup]).await;
+        assert!(unknown.get("result").is_none(), "{unknown}");
+        assert_eq!(unknown["error"]["code"], missing, "{method}: {unknown}");
         for uri in [
-            "skill://unlisted/SKILL.md",
+            "skill://TRAWL-search/SKILL.md",
+            "skill://trawl-search/skill.md",
+            "skill://trawl-search/../trawl-search/SKILL.md",
+            "skill://trawl-search%2f../SKILL.md",
+            "skill://trawl-search/SKILL.md#fragment",
+            "skill://trawl-search/SKILL.md?version=2",
+            "skill://trawl-search/SKILL.md/",
+            "file:///trawl-search/SKILL.md",
             "skill://trawl-environment/../SKILL.md",
             "skill://trawl-environment%2F/SKILL.md",
             "skill://trawl-environment/SKILL.md?copy=1",
         ] {
-            let reply = mcp.request(method, json!({"uri":uri})).await;
+            let reply = skill_by_uri(mcp, proxy, method, uri, &[]).await;
             assert!(reply.get("result").is_none(), "{reply}");
-            if mcp.era() == Era::Discover {
-                assert_eq!(reply["error"]["code"], -32602, "{method} {uri}: {reply}");
-            } else {
-                assert!(reply["error"]["code"].is_i64(), "{reply}");
-            }
+            assert_eq!(reply["error"]["code"], missing, "{method} {uri}: {reply}");
         }
     }
 }
@@ -389,17 +431,18 @@ async fn direct_reads(mcp: &mut impl Session) {
 #[tokio::test(flavor = "multi_thread")]
 async fn both_eras_check_the_grant_again_on_every_read() {
     let server = Server::start(false).await;
-    let web = WebMcp::start(&server, TOOL_TIMEOUT_SECS).await;
+    let proxy = Proxy::start(&server).await;
+    let web = WebMcp::start_at(&proxy.url, &proxy.cert_path, TOOL_TIMEOUT_SECS).await;
     for era in Era::ALL {
         let role = format!("catalog-{}", era.version());
         let token = server.mint(&role, &["validate"]).await;
         let api = server.client(&token);
         let prefix = api.whoami().await.unwrap().prefix;
-        let home = crate::common::mcp::home_as(&server, &token);
+        let home = home_at(&proxy.url, &proxy.cert_path, &token);
         let mut stdio = Mcp::spawn(home.path(), era);
         let mut http = HttpMcp::new(&web, &token, era);
-        direct_reads(&mut stdio).await;
-        direct_reads(&mut http).await;
+        direct_reads(&mut stdio, &proxy).await;
+        direct_reads(&mut http, &proxy).await;
         server.unassign(&prefix, &role).await;
 
         assert!(matches!(
