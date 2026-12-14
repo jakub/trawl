@@ -135,9 +135,14 @@ async fn verified_skills_over_stdio_and_http() {
     let home = home_at(&proxy.url, &proxy.cert_path, token);
     let mut stdio = Mcp::spawn_with_log(home.path(), Era::Discover, "trace");
     verify_catalog("stdio", &mut stdio, &api, &proxy).await;
+    let refused = stdio
+        .request("skills/get", json!({"uri":"malformed-uri-sentinel"}))
+        .await;
+    assert_eq!(refused["error"]["code"], -32602);
     let finished = stdio.finish().await;
     finished.assert_clean("skills");
     assert!(finished.stderr.contains("starting MCP stdio transport"));
+    assert!(!finished.stderr.contains("malformed-uri-sentinel"));
     assert!(
         !finished.stderr.contains("Check the installation"),
         "stdio logged skill text"
@@ -414,7 +419,12 @@ async fn both_eras_check_the_grant_again_on_every_read() {
             assert_eq!(denied.status(), 401);
             assert!(denied.bytes().await.unwrap().is_empty());
         }
-        stdio.finish().await.assert_clean("revoked");
+        let finished = stdio.finish().await;
+        finished.assert_clean("revoked");
+        assert!(
+            !finished.stderr.contains("skill://"),
+            "{era:?}: logged a rejected skill URI"
+        );
     }
     server.stop().await;
 }
