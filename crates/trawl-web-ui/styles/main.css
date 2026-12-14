@@ -2635,3 +2635,38 @@ body .bdg {
 .investigations-table .inv-col-status { width: 84px; }
 .investigations-table .inv-col-when { width: 96px; }
 .investigations-table .inv-who { overflow-wrap: anywhere; }
+
+/* Settings → Agent skills. The Markdown is always a literal, scrollable file. */
+.skills-page { overflow-wrap: anywhere; }
+.skill-picker, .skill-label, .skill-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.skill-picker, .skill-label span, .skill-limit { color: var(--ink-3); font-size: var(--fs-small); }
+.skills-page label, .skill-label h2 { margin: 0; font-size: var(--fs-heading); font-weight: 600; color: var(--ink); }
+.skill-picker select { min-width: 0; max-width: 100%; }
+.skill-columns { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
+.skill-columns section { min-width: 0; display: flex; flex-direction: column; gap: 12px; align-items: start; }
+.skill-label { width: 100%; justify-content: space-between; }
+.skill-columns pre, .skill-columns textarea {
+  width: 100%; margin: 0;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  font: var(--fs-control)/1.6 var(--font-mono);
+  background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius-ctl);
+  padding: 14px;
+}
+.skill-columns textarea { resize: vertical; min-height: 8rem; }
+.skill-columns pre { max-height: 47dvh; overflow: auto; color: var(--ink-2); }
+.skill-columns p { margin: 0; color: var(--ink-2); line-height: 1.5; max-width: 65ch; }
+.skill-columns [role="status"]:empty { display: none; }
+.skill-columns details { width: 100%; }
+.skill-columns summary { cursor: pointer; color: var(--ink-2); margin-bottom: 8px; }
+.skill-columns summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.skill-limit { margin-top: -6px; align-self: end; font-variant-numeric: tabular-nums; }
+.skill-limit.invalid { color: var(--red); }
+@media (min-width: 1024px) {
+  .skill-columns { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
+}
+@media (max-width: 640px) {
+  .skills-page :is(select, button) { min-height: 44px; }
+  .skills-page :is(select, textarea) { font-size: 16px; }
+  .skill-columns textarea { height: 10rem; }
+}

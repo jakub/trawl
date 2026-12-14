@@ -7,11 +7,14 @@
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use trawl_api::skills::{SKILL_MAX_BYTES, SkillManifest};
+use trawl_api::skills::{
+    SKILL_MAX_BYTES, SkillCommit, SkillDraft, SkillManifest, SkillOperation, SkillPreview,
+    SkillPublication,
+};
 use trawl_client::HttpClient;
 
 use crate::common::Server;
-use crate::common::mcp::{Era, Mcp, Session, home_at};
+use crate::common::mcp::{Era, Mcp, Session, home_as, home_at};
 use crate::web_mcp::{HttpMcp, Proxy, TOOL_TIMEOUT_SECS, WebMcp};
 
 const NAMES: &[&str] = &[
@@ -504,15 +507,19 @@ async fn both_eras_check_the_grant_again_on_every_read() {
     assert_eq!(skill_paths(&proxy), expected);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn api_returns_only_metadata_in_the_catalog_and_requires_an_exact_name() {
-    let server = Server::start(false).await;
+fn pinned_http(server: &Server) -> reqwest::Client {
     let pem = std::fs::read(&server.cert_path).unwrap();
-    let http = reqwest::Client::builder()
+    reqwest::Client::builder()
         .tls_certs_only(reqwest::Certificate::from_pem_bundle(&pem).unwrap())
         .no_proxy()
         .build()
-        .unwrap();
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn api_returns_only_metadata_in_the_catalog_and_requires_an_exact_name() {
+    let server = Server::start(false).await;
+    let http = pinned_http(&server);
     let root = format!("{}/api/v1/skills", server.url);
     let fetch = |suffix: &str| {
         http.get(format!("{root}{suffix}"))
@@ -558,5 +565,212 @@ async fn api_returns_only_metadata_in_the_catalog_and_requires_an_exact_name() {
                 .is_none()
         );
     }
+    server.stop().await;
+}
+
+const COMPARE: &str = "skill://trawl-compare/SKILL.md";
+const SENTINEL: &str = "zqlocalguidance5298";
+const FIRST: &str = "During backups compare with yesterday — zqlocalguidance5298 A.";
+const SECOND: &str = "During backups compare with yesterday — zqlocalguidance5298 B.";
+
+async fn publish(server: &Server, publisher: &str, revision: u64, guidance: &str) -> SkillPreview {
+    let http = pinned_http(server);
+    let post = |action| {
+        http.post(format!("{}/api/v1/skill-publications/{action}", server.url))
+            .bearer_auth(publisher)
+    };
+    let draft = SkillDraft {
+        name: "trawl-compare".into(),
+        operation: if guidance.is_empty() {
+            SkillOperation::Reset
+        } else {
+            SkillOperation::Publish
+        },
+        expected_revision: revision,
+        guidance: guidance.into(),
+    };
+    let preview: SkillPreview = post("preview")
+        .json(&draft)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let committed: SkillPublication = post("commit")
+        .json(&SkillCommit {
+            draft,
+            preview_id: preview.preview_id.clone(),
+            proof: preview.proof.clone(),
+        })
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(committed.revision, revision + 1);
+    assert_eq!(committed.last_change.unwrap().digest, preview.digest);
+    if !guidance.is_empty() {
+        assert_eq!(preview.text.matches(guidance).count(), 1);
+    }
+    preview
+}
+
+/// Compare complete results so extra metadata also breaks a defaults-only read.
+#[derive(Debug, PartialEq)]
+struct View {
+    read: Value,
+    get: Value,
+    list: Value,
+}
+
+impl View {
+    fn file(&self) -> &Value {
+        &self.get["skill"]["resources"][0]
+    }
+
+    fn text(&self) -> &str {
+        self.read["contents"][0]["text"].as_str().unwrap()
+    }
+
+    async fn fetch(mcp: &mut impl Session) -> Self {
+        let read = mcp.request("resources/read", json!({"uri":COMPARE})).await["result"].take();
+        Self::verify_manifest(mcp, read).await
+    }
+
+    async fn verify_manifest(mcp: &mut impl Session, read: Value) -> Self {
+        let get = mcp.request("skills/get", json!({"uri":COMPARE})).await["result"].take();
+        let list = mcp.request("skills/list", json!({})).await["result"].take();
+        for result in [&read, &get, &list] {
+            check_hints(result);
+        }
+        let skills = list["skills"].as_array().unwrap();
+        assert_eq!(skills.len(), NAMES.len());
+        assert!(skills.contains(&get["skill"]));
+        assert_eq!(get["skill"]["uri"], COMPARE);
+        assert_eq!(read["contents"][0]["uri"], COMPARE);
+        let view = Self { read, get, list };
+        assert!(verify(view.file(), view.text().as_bytes()));
+        view
+    }
+}
+
+async fn refresh(mcp: &mut impl Session, previous: &View, preview: &SkillPreview) -> View {
+    // The URI is already known. Reject these bytes under the old manifest
+    // before asking for a new one.
+    let read = mcp.request("resources/read", json!({"uri":COMPARE})).await["result"].take();
+    let text = read["contents"][0]["text"].as_str().unwrap();
+    assert!(!verify(previous.file(), text.as_bytes()));
+    assert_eq!(text, preview.text);
+    let current = View::verify_manifest(mcp, read).await;
+    assert_eq!(current.file()["digest"], preview.digest);
+    current
+}
+
+async fn unavailable(mcp: &mut impl Session) {
+    for (method, params) in [
+        ("resources/read", json!({"uri":COMPARE})),
+        ("skills/get", json!({"uri":COMPARE})),
+        ("skills/list", json!({})),
+    ] {
+        let failed = mcp.request(method, params).await;
+        assert!(failed.get("result").is_none());
+        assert_eq!(failed["error"]["code"], -32603);
+        assert!(!failed.to_string().contains(SENTINEL));
+    }
+}
+
+/// Compare every raw API body too. The typed MCP backend could silently
+/// discard a leaked field before the protocol client ever saw it.
+async fn delivery(server: &Server, token: &str) -> Vec<Value> {
+    let http = pinned_http(server);
+    let mut bodies = Vec::new();
+    for path in
+        std::iter::once(CATALOG.to_owned()).chain(NAMES.iter().map(|n| format!("{CATALOG}/{n}")))
+    {
+        let response = http
+            .get(format!("{}{path}", server.url))
+            .bearer_auth(token)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(response.headers()["cache-control"], "private, no-store");
+        bodies.push(response.json().await.unwrap());
+    }
+    bodies
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn published_skills_survive_restart_and_follow_each_callers_current_grants() {
+    let server = Server::start(false).await;
+    let publisher = server.mint("publisher", &["skill_write"]).await;
+    let reader = server.mint("reader", &["query"]).await;
+    let prefix = server.client(&reader).whoami().await.unwrap().prefix;
+    server.assign(&prefix, "trawl-ingest").await;
+    let defaults = delivery(&server, &publisher).await;
+    let bundled = {
+        let web = WebMcp::start(&server, TOOL_TIMEOUT_SECS).await;
+        View::fetch(&mut HttpMcp::new(&web, &reader, Era::Discover)).await
+    };
+    assert!(!bundled.text().contains(SENTINEL));
+    let first = publish(&server, &publisher, 0, FIRST).await;
+    let server = server.restart().await;
+
+    let web = WebMcp::start(&server, TOOL_TIMEOUT_SECS).await;
+    let home = home_as(&server, &reader);
+    let publisher_home = home_as(&server, &publisher);
+    let mut stdio = Mcp::spawn_with_log(home.path(), Era::Discover, "trace");
+    let mut limited_stdio = Mcp::spawn(publisher_home.path(), Era::Discover);
+    let mut http = HttpMcp::new(&web, &reader, Era::Discover);
+    let mut limited_http = HttpMcp::new(&web, &publisher, Era::Discover);
+    stdio.open().await;
+    limited_stdio.open().await;
+
+    let original = refresh(&mut stdio, &bundled, &first).await;
+    assert_eq!(View::fetch(&mut limited_stdio).await, bundled);
+    assert_eq!(refresh(&mut http, &bundled, &first).await, original);
+    assert_eq!(View::fetch(&mut limited_http).await, bundled);
+
+    assert_eq!(delivery(&server, &publisher).await, defaults);
+
+    // Same byte count: only checking the digest can reject the stale manifest.
+    let second = publish(&server, &publisher, 1, SECOND).await;
+    assert_eq!(first.text.len(), second.text.len());
+    let changed = refresh(&mut http, &original, &second).await;
+    assert_eq!(View::fetch(&mut limited_http).await, bundled);
+    assert_eq!(refresh(&mut stdio, &original, &second).await, changed);
+    assert_eq!(View::fetch(&mut limited_stdio).await, bundled);
+
+    server.unassign(&prefix, "reader").await;
+    assert_eq!(View::fetch(&mut stdio).await, bundled);
+    assert_eq!(View::fetch(&mut http).await, bundled);
+    assert_eq!(delivery(&server, &reader).await, defaults);
+    server.assign(&prefix, "reader").await;
+    assert_eq!(View::fetch(&mut http).await, changed);
+    assert_eq!(View::fetch(&mut stdio).await, changed);
+
+    let reset = publish(&server, &publisher, 2, "").await;
+    assert_eq!(refresh(&mut stdio, &changed, &reset).await, bundled);
+    assert_eq!(refresh(&mut http, &changed, &reset).await, bundled);
+
+    server.close_app_pool().await;
+    unavailable(&mut stdio).await;
+    assert_eq!(View::fetch(&mut limited_stdio).await, bundled);
+    unavailable(&mut http).await;
+    assert_eq!(View::fetch(&mut limited_http).await, bundled);
+    let finished = stdio.finish().await;
+    finished.assert_clean("published skills");
+    assert!(finished.stderr.contains("starting MCP stdio transport"));
+    assert!(finished.lines.iter().any(|line| line.contains(SENTINEL)));
+    assert!(!finished.stderr.to_lowercase().contains(SENTINEL));
+    limited_stdio.finish().await.assert_clean("bundled skills");
+    drop(web);
     server.stop().await;
 }

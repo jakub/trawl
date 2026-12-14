@@ -34,6 +34,10 @@ pub fn can_schema_write(permissions: &[String]) -> bool {
     permissions.iter().any(|p| p == SCHEMA_WRITE)
 }
 
+pub fn can_publish_skills(permissions: &[String]) -> bool {
+    permissions.iter().any(|p| p == "skill_write")
+}
+
 pub fn can_query(permissions: &[String]) -> bool {
     permissions.iter().any(|p| p == "query")
 }

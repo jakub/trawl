@@ -102,13 +102,22 @@ const GROUPS: &[SidebarGroupSpec] = &[
     SidebarGroupSpec {
         label: Some("Operations"),
         mode: AppMode::Settings,
-        items: &[RailItem {
-            id: "health",
-            label: "Health",
-            icon: Icon::Chart,
-            path: "/settings/health",
-            requires: None,
-        }],
+        items: &[
+            RailItem {
+                id: "health",
+                label: "Health",
+                icon: Icon::Chart,
+                path: "/settings/health",
+                requires: None,
+            },
+            RailItem {
+                id: "agent-skills",
+                label: "Agent skills",
+                icon: Icon::News,
+                path: "/settings/agent-skills",
+                requires: Some(crate::perms::can_publish_skills),
+            },
+        ],
     },
 ];
 
@@ -184,7 +193,7 @@ mod tests {
     }
 
     #[test]
-    fn investigations_is_the_one_gated_entry_and_needs_both_permissions() {
+    fn investigations_and_skill_publication_have_independent_gates() {
         let gated: Vec<&RailItem> = groups()
             .iter()
             .flat_map(|g| g.items.iter())
@@ -192,7 +201,7 @@ mod tests {
             .collect();
         assert_eq!(
             gated.iter().map(|item| item.path).collect::<Vec<_>>(),
-            vec!["/investigations"]
+            vec!["/investigations", "/settings/agent-skills"]
         );
         let item = gated[0];
         let perms = |names: &[&str]| names.iter().map(|&n| n.to_owned()).collect::<Vec<_>>();
@@ -200,6 +209,10 @@ mod tests {
         assert!(!item.visible_to(&perms(&["investigation_read"])));
         assert!(!item.visible_to(&perms(&["query", "server_manage"])));
         assert!(!item.visible_to(&[]));
+        assert!(!item.visible_to(&perms(&["skill_write"])));
+        assert!(gated[1].visible_to(&perms(&["skill_write"])));
+        assert!(!gated[1].visible_to(&perms(&["query", "server_manage"])));
+        assert!(!gated[1].visible_to(&[]));
         for item in groups().iter().flat_map(|g| g.items.iter()) {
             if item.requires.is_none() {
                 assert!(item.visible_to(&[]), "{}", item.id);

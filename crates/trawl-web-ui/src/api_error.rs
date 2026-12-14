@@ -180,6 +180,7 @@ pub fn kept_as(code: &ErrorCode) -> Kept {
         | ErrorCode::FocusAmbiguous
         | ErrorCode::WindowsOverlap
         | ErrorCode::CorrelationInvalid
+        | ErrorCode::SkillConflict
         | ErrorCode::SequenceConflict
         | ErrorCode::InvestigationExists
         | ErrorCode::InvestigationClosed
@@ -250,7 +251,7 @@ mod tests {
     use trawl_api::investigations::SequenceConflict;
     use trawl_api::{ErrorCode, ErrorDetail, ErrorEnvelope, ErrorResponse, ErrorSpan};
 
-    const EVERY_CODE: [(ErrorCode, Kept); 39] = [
+    const EVERY_CODE: [(ErrorCode, Kept); 40] = [
         (ErrorCode::ParseError, Kept::Query),
         (ErrorCode::ValidationError, Kept::Query),
         (ErrorCode::ExecutionError, Kept::Server),
@@ -283,6 +284,7 @@ mod tests {
         (ErrorCode::FocusAmbiguous, Kept::Server),
         (ErrorCode::WindowsOverlap, Kept::Server),
         (ErrorCode::CorrelationInvalid, Kept::Server),
+        (ErrorCode::SkillConflict, Kept::Server),
         (ErrorCode::SequenceConflict, Kept::Server),
         (ErrorCode::InvestigationExists, Kept::Server),
         (ErrorCode::InvestigationClosed, Kept::Server),

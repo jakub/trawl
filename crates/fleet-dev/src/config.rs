@@ -17,7 +17,7 @@ pub const MANIFEST_FILE: &str = "fleet-dev.toml";
 /// Manifest process name of the Trunk-served SPA, identical across apps.
 pub const WEB_UI_PROCESS: &str = "web-ui";
 const OP_SERVICE_ACCOUNT_TOKEN: &str = "OP_SERVICE_ACCOUNT_TOKEN";
-pub const TRAWL_DEV_PERMISSIONS: [&str; 11] = [
+pub const TRAWL_DEV_PERMISSIONS: [&str; 12] = [
     "trawl:query",
     "trawl:schema_read",
     "trawl:validate",
@@ -29,6 +29,7 @@ pub const TRAWL_DEV_PERMISSIONS: [&str; 11] = [
     "trawl:schema_write",
     "trawl:investigation_read",
     "trawl:investigation_write",
+    "trawl:skill_write",
 ];
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

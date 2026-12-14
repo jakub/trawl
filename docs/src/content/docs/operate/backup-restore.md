@@ -9,7 +9,7 @@ A consistent Trawl backup captures three components while `trawld` is stopped: t
 
 | Component | Contents | Tool |
 | --- | --- | --- |
-| `trawl` database | Field catalog, query history, saved queries, schedules, report runs, captured result records | `pg_dump` |
+| `trawl` database | Field catalog, query history, saved queries, schedules, report runs, captured result records, [local skill guidance](/reference/api/operations/#publish-local-guidance), revisions and audit receipts | `pg_dump` |
 | `fleet` database | API keys and roles (shared with any other Fleet applications) | `pg_dump` |
 | `/var/lib/trawl` | `data/` (Parquet files, `wal/`, `scheduled/`, `EPOCH`, `CATALOG`, repin state), `data.results/`, `web.cookie`, and generated `tls/` and `tls-key/` | `tar` or PVC snapshot |
 | `/etc/trawl`, `/etc/default/trawld`, `/etc/default/trawl-web` | Server configuration, DSNs, and environment files | `tar` |

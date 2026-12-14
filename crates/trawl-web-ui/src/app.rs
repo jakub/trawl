@@ -7,6 +7,7 @@ use leptos_router::components::{ParentRoute, Route, Router, Routes};
 use leptos_router::hooks::{use_location, use_navigate};
 use leptos_router::{NavigateOptions, path};
 
+use crate::pages::agent_skills::AgentSkillsPage;
 use crate::pages::health::HealthPage;
 use crate::pages::history::HistoryPage;
 use crate::pages::investigations::{InvestigationPage, InvestigationsPage};
@@ -41,6 +42,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/jobs/nets") view=NetsPage/>
                     <Route path=path!("/jobs/runs") view=RunsPage/>
                     <Route path=path!("/settings/health") view=HealthPage/>
+                    <Route path=path!("/settings/agent-skills") view=AgentSkillsPage/>
                     <Route path=path!("/settings") view=SettingsRedirect/>
                 </ParentRoute>
             </Routes>

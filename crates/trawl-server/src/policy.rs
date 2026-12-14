@@ -53,6 +53,8 @@ pub enum Permission {
     /// Create investigations, attach work, keep rows, write findings and
     /// notes, and close or reopen any investigation (ADR-0059).
     InvestigationWrite,
+    /// Preview and publish guidance for the installation's agent skills (ADR-0073).
+    SkillWrite,
 }
 
 impl Permission {
@@ -72,6 +74,7 @@ impl Permission {
         Self::SchemaWrite,
         Self::InvestigationRead,
         Self::InvestigationWrite,
+        Self::SkillWrite,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -88,6 +91,7 @@ impl Permission {
             Self::SchemaWrite => "schema_write",
             Self::InvestigationRead => "investigation_read",
             Self::InvestigationWrite => "investigation_write",
+            Self::SkillWrite => "skill_write",
         }
     }
 
@@ -107,6 +111,7 @@ impl Permission {
             "schema_write" => Some(Self::SchemaWrite),
             "investigation_read" => Some(Self::InvestigationRead),
             "investigation_write" => Some(Self::InvestigationWrite),
+            "skill_write" => Some(Self::SkillWrite),
             _ => None,
         }
     }
@@ -190,6 +195,12 @@ pub mod needs {
     pub struct SchemaWrite;
     impl Needs for SchemaWrite {
         const PERMISSIONS: &'static [Permission] = &[Permission::SchemaWrite];
+    }
+
+    #[derive(Debug)]
+    pub struct SkillWrite;
+    impl Needs for SkillWrite {
+        const PERMISSIONS: &'static [Permission] = &[Permission::SkillWrite];
     }
 
     #[derive(Debug)]
@@ -785,6 +796,24 @@ mod tests {
         .await;
         assert_eq!(resp.status(), StatusCode::OK);
         assert!(polled, "the admitted request's body was never read");
+    }
+
+    #[test]
+    fn publishing_needs_only_the_explicit_trawl_grant() {
+        let publisher = key_with(vec![role("publisher", &[("trawl", "skill_write")])]);
+        assert!(needs::SkillWrite::admits(&publisher));
+        assert_eq!(publisher.trawl_permissions(), [Permission::SkillWrite]);
+
+        let mut others = vec![("coastwatch", "skill_write")];
+        others.extend(
+            Permission::ALL
+                .iter()
+                .filter(|&&permission| permission != Permission::SkillWrite)
+                .map(|permission| ("trawl", permission.as_str())),
+        );
+        assert!(!needs::SkillWrite::admits(&key_with(vec![role(
+            "admin", &others
+        )])));
     }
 
     #[test]

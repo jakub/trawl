@@ -314,8 +314,8 @@ $trial$;
     ))
 }
 
-/// Run `psql` with these arguments sealed: it quotes a failing statement.
-pub fn database_sql_args() -> super::docker::Args {
+/// Seal calls that carry secrets. `psql` quotes a failing statement.
+pub fn psql_args(database: &str) -> super::docker::Args {
     super::docker::Args::new().args([
         "exec",
         "-T",
@@ -328,7 +328,7 @@ pub fn database_sql_args() -> super::docker::Args {
         "--set",
         "ON_ERROR_STOP=1",
         "--dbname",
-        "postgres",
+        database,
     ])
 }
 
@@ -764,7 +764,7 @@ mod tests {
     #[test]
     fn database_sql_runs_as_the_superuser_over_the_socket() {
         assert_eq!(
-            database_sql_args().display(),
+            psql_args("postgres").display(),
             "docker exec -T --user postgres postgres psql --no-psqlrc --quiet \
              --set ON_ERROR_STOP=1 --dbname postgres"
         );

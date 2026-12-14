@@ -30,7 +30,8 @@ use super::render::{self, Containers};
 use super::sample::{self, SampleAction};
 use super::secrets::{self, CookieKey, DbPasswords, HexSecret, Target, VolumeFile, put_file};
 use super::state::{
-    DownView, ImageRecord, Images, KeyRecord, Phases, Ports, SCHEMA, Samples, TlsRecord, TrialState,
+    DownView, ImageRecord, Images, KeyRecord, OperatorRole, Phases, Ports, SCHEMA, Samples,
+    TlsRecord, TrialState,
 };
 use super::{
     CLAIM_NAME, DEFAULT_API_PORT, DEFAULT_WEB_PORT, POSTGRES_IMAGE, PROJECT, TrialError, UpArgs,
@@ -400,16 +401,46 @@ async fn setup(
         state.phases.database = true;
         state.save(&paths.state_file())?;
     }
-    if !state.phases.fleet_migrated {
-        progress("applying the Fleet schema (fleet-admin migrate)");
-        compose_capture(docker, keys::migrate_args(), None, Sensitivity::Diagnose).await?;
-        state.phases.fleet_migrated = true;
-        state.save(&paths.state_file())?;
-    }
+    migrate_fleet(docker, paths, state).await?;
     for key in TrialKey::ALL {
         ensure_key(docker, paths, state, key).await?;
     }
     Ok(())
+}
+
+async fn migrate_fleet(
+    docker: &Docker,
+    paths: &TrialPaths,
+    state: &mut TrialState,
+) -> Result<(), TrialError> {
+    if state.phases.fleet_migrated {
+        return Ok(());
+    }
+    progress("applying the Fleet schema (fleet-admin migrate)");
+    compose_capture(docker, keys::migrate_args(), None, Sensitivity::Diagnose).await?;
+    // The pinned image can predate skill publishing even with the CLI's
+    // own version tag. Check its migration in this trial's fresh keystore
+    // once, before creating a role. Never widen a recorded role on resume.
+    if state.operator_role == OperatorRole::SkillPublisher {
+        let probe = compose::psql_args("fleet").args([
+            "--tuples-only",
+            "--no-align",
+            "--command",
+            "SELECT EXISTS (SELECT FROM app_permissions WHERE app = 'trawl' AND permission = 'skill_write')",
+        ]);
+        let result = compose_capture(docker, probe, None, Sensitivity::Diagnose).await?;
+        match result.stdout.as_slice() {
+            b"t\n" => {}
+            b"f\n" => state.operator_role = OperatorRole::Investigations,
+            _ => {
+                return Err(TrialError::Fleet {
+                    what: "could not read the trial image's skill_write registration".into(),
+                });
+            }
+        }
+    }
+    state.phases.fleet_migrated = true;
+    state.save(&paths.state_file())
 }
 
 /// Every `up` gives trawl-web a new cookie key, which it reads at startup,
@@ -725,6 +756,7 @@ async fn create(
         trial_id: secrets::random_hex(16).to_string(),
         project: PROJECT.to_owned(),
         cli_version: env!("CARGO_PKG_VERSION").to_owned(),
+        operator_role: OperatorRole::SkillPublisher,
         created_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         engine_id: engine.engine_id.clone(),
         ports,
@@ -790,7 +822,7 @@ async fn databases(docker: &Docker, state: &TrialState) -> Result<(), TrialError
     let passwords = DbPasswords::generate();
     compose_capture(
         docker,
-        compose::database_sql_args(),
+        compose::psql_args("postgres"),
         Some(compose::database_sql(&passwords).as_bytes()),
         Sensitivity::Sealed,
     )
@@ -1016,7 +1048,7 @@ async fn ensure_key(
     state: &mut TrialState,
     key: TrialKey,
 ) -> Result<(), TrialError> {
-    ensure_role(docker, key).await?;
+    ensure_role(docker, key, state.operator_role).await?;
     let path = token_file(paths, key);
     let file = read_private(&path, MAX_TOKEN_BYTES)?.map(Zeroizing::new);
     if token_matches(
@@ -1072,7 +1104,11 @@ async fn ensure_key(
     state.save(&paths.state_file())
 }
 
-async fn ensure_role(docker: &Docker, key: TrialKey) -> Result<(), TrialError> {
+async fn ensure_role(
+    docker: &Docker,
+    key: TrialKey,
+    operator_role: OperatorRole,
+) -> Result<(), TrialError> {
     let show = docker.compose(keys::role_show_args(key));
     let out = docker
         .output(&show, None, Sensitivity::Diagnose, RUN_TIMEOUT)
@@ -1089,7 +1125,7 @@ async fn ensure_role(docker: &Docker, key: TrialKey) -> Result<(), TrialError> {
     progress(format_args!("creating the {} role", key.name()));
     compose_capture(
         docker,
-        keys::role_create_args(key),
+        keys::role_create_args(key, operator_role),
         None,
         Sensitivity::Diagnose,
     )
@@ -1159,9 +1195,9 @@ async fn verify(paths: &TrialPaths, state: &TrialState) -> Result<Clients, Trial
             Err(e) => return Err(api(e)),
         }
     };
-    check_identity(TrialKey::Operator, &operator)?;
+    check_identity(TrialKey::Operator, state.operator_role, &operator)?;
     let ingest = clients.ingest.whoami().await.map_err(api)?;
-    check_identity(TrialKey::Ingest, &ingest)?;
+    check_identity(TrialKey::Ingest, state.operator_role, &ingest)?;
     clients
         .operator
         .query_paginated(PROOF_QUERY, Some(1), None)
@@ -1172,7 +1208,11 @@ async fn verify(paths: &TrialPaths, state: &TrialState) -> Result<Clients, Trial
 
 /// The key's kind and its exact permission set, as ADR-0045 fixes them.
 /// The message never quotes the key's prefix.
-pub fn check_identity(key: TrialKey, who: &trawl_api::WhoAmIResponse) -> Result<(), TrialError> {
+pub fn check_identity(
+    key: TrialKey,
+    operator_role: OperatorRole,
+    who: &trawl_api::WhoAmIResponse,
+) -> Result<(), TrialError> {
     let expected_kind = match key {
         TrialKey::Operator => trawl_api::PrincipalKind::Human,
         TrialKey::Ingest => trawl_api::PrincipalKind::Service,
@@ -1192,7 +1232,7 @@ pub fn check_identity(key: TrialKey, who: &trawl_api::WhoAmIResponse) -> Result<
         )));
     }
     let found: BTreeSet<&str> = who.permissions.iter().map(String::as_str).collect();
-    let expected: BTreeSet<&str> = key.permissions().iter().copied().collect();
+    let expected: BTreeSet<&str> = key.permissions(operator_role).iter().copied().collect();
     if found != expected {
         return Err(identity(format!(
             "its permissions are [{}], not [{}]",
@@ -2575,12 +2615,136 @@ fi"#,
         }
     }
 
+    fn before_fleet_migration(home: &tempfile::TempDir) -> (TrialPaths, TrialState) {
+        let paths = TrialPaths::resolve(Some(home.path()), None).unwrap();
+        paths.ensure_root().unwrap();
+        paths.ensure_dir().unwrap();
+        let mut state = fixture(DEFAULT_API_PORT);
+        state.phases.fleet_migrated = false;
+        state.keys = crate::trial::state::Keys::default();
+        (paths, state)
+    }
+
+    #[tokio::test]
+    async fn a_fresh_trial_pins_the_role_supported_by_its_image_before_minting_keys() {
+        use OperatorRole::{Investigations, SkillPublisher};
+
+        for (requested, registered, expected) in [
+            (SkillPublisher, "f", Investigations),
+            (SkillPublisher, "t", SkillPublisher),
+            (Investigations, "t", Investigations),
+        ] {
+            let (home, docker) = crate::trial::docker::tests::stub(&format!(
+                r#"case "$*" in
+  *"fleet-admin migrate") exit 0 ;;
+  *"psql "*"--dbname fleet"*) echo "{registered}" ;;
+  *) exit 1 ;;
+esac"#
+            ));
+            let (paths, mut state) = before_fleet_migration(&home);
+            state.operator_role = requested;
+            migrate_fleet(&docker, &paths, &mut state).await.unwrap();
+
+            // Resume between migration and role creation. No second probe or renegotiation.
+            let mut saved = TrialState::load(&paths.state_file()).unwrap().unwrap();
+            assert!(saved.phases.fleet_migrated);
+            let (_dir, unavailable) = crate::trial::docker::tests::stub("exit 1");
+            migrate_fleet(&unavailable, &paths, &mut saved)
+                .await
+                .unwrap();
+            assert_eq!(saved.operator_role, expected);
+            let key = TrialKey::Operator;
+            let args = keys::role_create_args(key, saved.operator_role).display();
+            assert_eq!(
+                args.contains("trawl:skill_write"),
+                expected == SkillPublisher
+            );
+            let reported = who(
+                key.name(),
+                trawl_api::PrincipalKind::Human,
+                key.permissions(expected),
+            );
+            check_identity(key, saved.operator_role, &reported).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_registration_never_records_a_smaller_role() {
+        for response in ["exit 1", "exit 0", "echo bad"] {
+            let (home, docker) = crate::trial::docker::tests::stub(&format!(
+                r#"case "$*" in *"fleet-admin migrate") exit 0 ;; *) {response} ;; esac"#
+            ));
+            let (paths, mut state) = before_fleet_migration(&home);
+            state.save(&paths.state_file()).unwrap();
+            let original = state.clone();
+            migrate_fleet(&docker, &paths, &mut state)
+                .await
+                .unwrap_err();
+            assert_eq!(state, original);
+            assert_eq!(
+                TrialState::load(&paths.state_file()).unwrap().unwrap(),
+                original
+            );
+        }
+    }
+
+    #[test]
+    fn a_resumed_trial_requires_the_operator_permissions_it_started_with() {
+        use trawl_api::PrincipalKind::Human;
+
+        // A saved trial from before skill publishing, with the same image and role.
+        let mut old = serde_json::to_value(fixture(DEFAULT_API_PORT)).unwrap();
+        old.as_object_mut().unwrap().remove("operator_role");
+        let state: TrialState = serde_json::from_value(old).unwrap();
+        check_resume(&state, "ENGINE:ID", &args()).unwrap();
+        let previous = [
+            "query",
+            "schema_read",
+            "validate",
+            "saved_query",
+            "export",
+            "stream",
+            "query_cancel",
+            "server_manage",
+            "schema_write",
+            "investigation_read",
+            "investigation_write",
+        ];
+        // Setup may have stopped before creating the role.
+        let args = keys::role_create_args(TrialKey::Operator, state.operator_role).display();
+        assert_eq!(args.matches("--perm ").count(), previous.len());
+        assert!(!args.contains("skill_write"));
+        assert!(
+            serde_json::to_value(&state)
+                .unwrap()
+                .get("operator_role")
+                .is_none()
+        );
+        let verify = |permissions: &[&str]| {
+            let operator = who("trial-operator", Human, permissions);
+            check_identity(TrialKey::Operator, state.operator_role, &operator)
+        };
+        verify(&previous).unwrap();
+        verify(&keys::OPERATOR_PERMISSIONS).unwrap_err();
+        verify(&previous[1..]).unwrap_err();
+    }
+
     #[test]
     fn identity_is_the_kind_and_the_exact_permission_set() {
         use trawl_api::PrincipalKind::{Human, Service};
         let operator = keys::OPERATOR_PERMISSIONS;
-        check_identity(TrialKey::Operator, &who("trial-operator", Human, &operator)).unwrap();
-        check_identity(TrialKey::Ingest, &who("trial-ingest", Service, &["ingest"])).unwrap();
+        check_identity(
+            TrialKey::Operator,
+            OperatorRole::SkillPublisher,
+            &who("trial-operator", Human, &operator),
+        )
+        .unwrap();
+        check_identity(
+            TrialKey::Ingest,
+            OperatorRole::SkillPublisher,
+            &who("trial-ingest", Service, &["ingest"]),
+        )
+        .unwrap();
 
         let wider: Vec<&str> = operator.iter().copied().chain(["ingest"]).collect();
         for (key, response) in [
@@ -2603,7 +2767,7 @@ fi"#,
             ),
             (TrialKey::Ingest, who("other", Service, &["ingest"])),
         ] {
-            let err = check_identity(key, &response).unwrap_err();
+            let err = check_identity(key, OperatorRole::SkillPublisher, &response).unwrap_err();
             assert!(!err.to_string().contains("pfxsecret"), "{err}");
         }
     }

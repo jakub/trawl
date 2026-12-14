@@ -126,6 +126,35 @@ See the [Web UI reference](/reference/web-ui/#investigations) for which browser 
 
 Deleting an investigation or extending its kept evidence past the 30-day ceiling requires `trawl:server_manage` in addition to the write permissions. No role includes these permissions by default. Add them through `roles create` or `roles add-perm`. See the [HTTP API reference](/reference/api/) for the full permission list.
 
+### Grant publishing access for agent skills
+
+A publisher can change instructions for **every key with query access**. Agents may act on those instructions using other systems, send them to model providers or keep a copy after reset. Grant `trawl:skill_write` only to trusted publishers. Keep it off the normal agent and portal roles. A publisher can use the [editor](/reference/web-ui/#agent-skills) or [publication API](/reference/api/operations/#publish-local-guidance) without log access. Neither `query` nor `server_manage` grants permission to publish.
+
+**Before upgrading**, check the Fleet keystore for roles that already contain the string. Fleet accepts unknown permissions with a warning. An old assignment takes effect as soon as the new `trawld` recognizes it, even before you run `migrate`.
+
+```sql
+SELECT r.name, k.prefix, k.active
+FROM role_permissions p
+JOIN roles r ON r.id = p.role_id
+LEFT JOIN key_roles kr ON kr.role_id = r.id
+LEFT JOIN api_keys k ON k.id = kr.key_id
+WHERE p.app = 'trawl' AND p.permission = 'skill_write'
+ORDER BY r.name, k.prefix;
+```
+
+Review even roles without keys. Remove unintended grants with `fleet-admin roles remove-perm ROLE trawl:skill_write`. Take a [coordinated backup](/operate/backup-restore/) before starting the new server. Its first start migrates the Trawl application database.
+
+Point `DATABASE_URL` at the Fleet keystore and run the new `fleet-admin migrate`. After successful schema migration it registers the permission name. This step is safe to repeat after a failure. It leaves existing grants and the numbered Fleet history intact. Startup validation remains read-only. The development manifest explicitly includes the grant. A [fresh trial](/reference/cli/#up) grants it to the operator when the selected image supports publishing.
+
+To authorize a human or service key, create a dedicated role once and assign it to the key's eight-character prefix from `fleet-admin keys list`.
+
+```bash
+fleet-admin roles create --name skill-publisher --perm trawl:skill_write
+fleet-admin keys assign-role -- PREFIX skill-publisher
+```
+
+To revoke access, run `fleet-admin keys unassign-role -- PREFIX skill-publisher` and confirm. Check for other roles granting the same permission. Each request checks the current grants, including a commit after an earlier preview. Revocation cannot recall instructions a client has already read.
+
 ### Keep a key in a curl config file
 
 Passing a bearer token on the `curl` command line exposes it in process listings and shell history. Store the header in an owner-only config file instead. The [health checks](/operate/health/) and [HTTP API reference](/reference/api/) reference this file through `TRAWL_CURL_CONFIG`.

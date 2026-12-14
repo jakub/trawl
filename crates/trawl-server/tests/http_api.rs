@@ -40,6 +40,8 @@ mod query_histogram;
 mod query_resources;
 #[path = "http_api_suite/run_parquet_types.rs"]
 mod run_parquet_types;
+#[path = "http_api_suite/skills.rs"]
+mod skills;
 #[path = "http_api_suite/stream_caps.rs"]
 mod stream_caps;
 #[path = "http_api_suite/stream_typed.rs"]

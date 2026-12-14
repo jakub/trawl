@@ -34,6 +34,10 @@ use trawl_api::investigations::{
 };
 use trawl_api::results::{CaptureRequest, CaptureResponse, CaptureWindow, ResultPage};
 
+use trawl_api::skills::{
+    SkillChange, SkillCommit, SkillDraft, SkillPreview, SkillPublication, SkillPublications,
+};
+
 use crate::evidence_queue::{Paced, retry_after_ms};
 use crate::fetch_plan::FetchPlan;
 use crate::investigation_live::{WriteFailure, write_refusal};
@@ -165,6 +169,28 @@ pub async fn logout() -> Result<(), ApiError> {
 pub async fn health() -> Result<HealthResponse, ApiError> {
     let Answer { status, body } = exchange(Request::get("/api/v1/health").build()?).await?;
     response_policy::health(status, body.as_deref())
+}
+
+const PUBLICATIONS: &str = "/api/v1/skill-publications";
+
+pub async fn skill_publications() -> Result<SkillPublications, ApiError> {
+    ordinary(Request::get(PUBLICATIONS).build()?, &[200]).await
+}
+
+pub async fn preview_skill(draft: &SkillDraft) -> Result<SkillPreview, ApiError> {
+    let request = with_json(Request::post(&format!("{PUBLICATIONS}/preview")), draft)?;
+    ordinary(request, &[200]).await
+}
+
+pub async fn commit_skill(commit: &SkillCommit) -> Result<SkillPublication, ApiError> {
+    let request = with_json(Request::post(&format!("{PUBLICATIONS}/commit")), commit)?;
+    ordinary(request, &[200]).await
+}
+
+pub async fn skill_change(name: &str, revision: u64) -> Result<SkillChange, ApiError> {
+    let name = crate::search_url::percent_encode(name);
+    let url = format!("{PUBLICATIONS}/{name}/{revision}");
+    ordinary(Request::get(&url).build()?, &[200]).await
 }
 
 pub async fn history(

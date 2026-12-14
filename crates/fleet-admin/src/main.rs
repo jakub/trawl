@@ -24,7 +24,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Apply embedded fleet-auth schema migrations to the fleet database.
+    /// Apply Fleet schema migrations and register permission names.
     Migrate,
     /// Generate a new XChaCha20-Poly1305 session key (base64url, stdout).
     GenerateSessionKey,

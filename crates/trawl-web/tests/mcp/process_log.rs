@@ -38,7 +38,8 @@ const ARG_QUERY: &str = "zqargquery5520";
 const ARG_TOOL: &str = "zqargtool3318";
 const ARG_METHOD: &str = "zqargmethod8846";
 const ARG_SKILL: &str = "zqskillname7362";
-const RESULT_SKILL: &str = "zqskillbody3581";
+const SKILL_DESCRIPTION: &str = "zqskilldescription7153";
+const SKILL_GUIDANCE: &str = "zqskillbody3581";
 const RESULT_TITLE: &str = "zqresulttitle6612";
 const RESULT_NOTE: &str = "zqresultnote2209";
 const RESULT_ERROR: &str = "zqresulterror4471";
@@ -55,9 +56,10 @@ const CRED_BASIC: &str = "zqbasicmark5158";
 /// Every planted marker with the kind of text it stands for. All are
 /// lowercase, and the search lowers each line, so a log that changes a
 /// host name's or a header's case still matches.
-const MARKERS: [(&str, &str); 18] = [
+const MARKERS: [(&str, &str); 19] = [
     ("argument", ARG_SKILL),
-    ("result", RESULT_SKILL),
+    ("skill description", SKILL_DESCRIPTION),
+    ("local guidance", SKILL_GUIDANCE),
     ("argument", ARG_NOTE),
     ("argument", ARG_QUERY),
     ("argument", ARG_TOOL),
@@ -106,16 +108,19 @@ fn caller() -> String {
 /// was sent.
 fn marked(seen: &Seen) -> Answer {
     let board = format!("/api/v1/investigations/{INVESTIGATION_ID}");
+    let file = format!(
+        "---\nname: {ARG_SKILL}\ndescription: {SKILL_DESCRIPTION}\n---\n\nBundled.\n\n## Local guidance\n\n{SKILL_GUIDANCE}\n"
+    );
     match (seen.method.as_str(), seen.path.as_str()) {
         ("GET", "/api/v1/skills") => Answer::Json(
             200,
             json!({"skills":[{
-                "name":ARG_SKILL,"description":RESULT_SKILL,"size":RESULT_SKILL.len(),
-                "digest":rmcp::model::sha256_digest(RESULT_SKILL.as_bytes())
+                "name":ARG_SKILL,"description":SKILL_DESCRIPTION,"size":file.len(),
+                "digest":rmcp::model::sha256_digest(file.as_bytes())
             }]}),
         ),
         ("GET", path) if path == format!("/api/v1/skills/{ARG_SKILL}") => {
-            Answer::Json(200, json!({"text":RESULT_SKILL}))
+            Answer::Json(200, json!({"text":file}))
         }
         ("GET", "/api/v1/investigations") => {
             let mut row = mcp_fixtures::investigation(3);
@@ -469,7 +474,13 @@ async fn the_process_logs_one_clean_summary_for_each_request(rust_log: Option<&s
     for (sent, case) in cases.iter().enumerate() {
         let response = send(addr, &dressed(case.request.clone())).await;
         if matches!(case.name, "skills/list" | "skills/get" | "resources/read") {
-            assert!(response.text().contains(RESULT_SKILL), "{}", case.name);
+            assert!(response.text().contains(SKILL_DESCRIPTION), "{}", case.name);
+            assert_eq!(
+                response.text().contains(SKILL_GUIDANCE),
+                case.name == "resources/read",
+                "{}",
+                case.name
+            );
         }
         match case.expect.class {
             Class::Success | Class::ToolFailure => {

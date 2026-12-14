@@ -73,6 +73,7 @@ pub fn validate_destination(raw: &str) -> Option<ReturnDestination> {
         "/jobs" | "/jobs/nets" => "/jobs/nets",
         "/jobs/runs" => "/jobs/runs",
         "/settings" | "/settings/health" => "/settings/health",
+        "/settings/agent-skills" => "/settings/agent-skills",
         "/investigations" => "/investigations",
         // One investigation by its id, and only an id's exact shape: the
         // id parser is the same closed check the route applies.
@@ -409,6 +410,7 @@ mod tests {
             ("/jobs/runs", "/jobs/runs"),
             ("/settings", "/settings/health"),
             ("/settings/health", "/settings/health"),
+            ("/settings/agent-skills", "/settings/agent-skills"),
             ("/investigations", "/investigations"),
             (
                 "/investigations/0123456789abcdef0123456789abcdef",

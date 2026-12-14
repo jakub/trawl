@@ -383,6 +383,9 @@ pub enum ServerError {
     #[error("{0}")]
     CorrelationInvalid(String),
 
+    #[error("this skill preview is stale or does not match the change. Reload and preview again")]
+    SkillConflict,
+
     /// An overwrite of an investigation carried an `expected_seq` that is
     /// no longer its sequence (409, code `sequence_conflict`, ADR-0059).
     /// The envelope's `conflict` member carries both numbers, and the
@@ -855,6 +858,7 @@ impl ServerError {
             Self::FocusAmbiguous(_) => "focus_ambiguous",
             Self::WindowsOverlap(_) => "windows_overlap",
             Self::CorrelationInvalid(_) => "correlation_invalid",
+            Self::SkillConflict => "skill_conflict",
             Self::SequenceConflict { .. } => "sequence_conflict",
             Self::InvestigationExists => "investigation_exists",
             Self::InvestigationClosed => "investigation_closed",
@@ -929,6 +933,7 @@ impl ServerError {
             | Self::FocusAmbiguous(_)
             | Self::WindowsOverlap(_)
             | Self::CorrelationInvalid(_)
+            | Self::SkillConflict
             | Self::SequenceConflict { .. }
             | Self::InvestigationExists
             | Self::InvestigationClosed
@@ -1430,6 +1435,10 @@ impl ServerError {
             Self::CorrelationInvalid(message) => (
                 StatusCode::BAD_REQUEST,
                 ErrorEnvelope::simple(ErrorCode::CorrelationInvalid, message),
+            ),
+            Self::SkillConflict => (
+                StatusCode::CONFLICT,
+                ErrorEnvelope::simple(ErrorCode::SkillConflict, self.to_string()),
             ),
             Self::SequenceConflict { expected, current } => (
                 StatusCode::CONFLICT,
@@ -3228,6 +3237,7 @@ mod tests {
                 expected: 4,
                 current: 6,
             },
+            ServerError::SkillConflict => ServerError::SkillConflict,
             ServerError::InvestigationExists => ServerError::InvestigationExists,
             ServerError::InvestigationClosed => ServerError::InvestigationClosed,
             ServerError::EvidenceBudgetExceeded { .. } => {
