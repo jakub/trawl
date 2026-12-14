@@ -39,6 +39,10 @@ pub struct TrialState {
     pub trial_id: String,
     pub project: String,
     pub cli_version: String,
+    /// Fixed before the first setup step. A resume uses its pinned image,
+    /// even if the current CLI would create a different role.
+    #[serde(default, skip_serializing_if = "OperatorRole::predates_skills")]
+    pub operator_role: OperatorRole,
     /// RFC 3339.
     pub created_at: String,
     /// The Docker engine's `docker info` ID. A resume on another engine
@@ -50,6 +54,25 @@ pub struct TrialState {
     pub tls: Option<TlsRecord>,
     pub keys: Keys,
     pub samples: Samples,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OperatorRole {
+    #[default]
+    Investigations,
+    SkillPublisher,
+}
+
+impl OperatorRole {
+    // Preserve the original state file shape when resuming a pre-skills trial.
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde passes a reference to skip_serializing_if"
+    )]
+    fn predates_skills(&self) -> bool {
+        matches!(self, Self::Investigations)
+    }
 }
 
 /// Loopback ports, fixed when the trial is created.
@@ -286,6 +309,7 @@ pub(crate) mod tests {
             trial_id: "0123456789abcdef0123456789abcdef".into(),
             project: crate::trial::PROJECT.into(),
             cli_version: "0.9.0".into(),
+            operator_role: OperatorRole::SkillPublisher,
             created_at: "2026-09-25T12:00:00Z".into(),
             engine_id: "ENGINE:ID".into(),
             ports: Ports {

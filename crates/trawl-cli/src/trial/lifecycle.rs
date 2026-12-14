@@ -30,7 +30,8 @@ use super::render::{self, Containers};
 use super::sample::{self, SampleAction};
 use super::secrets::{self, CookieKey, DbPasswords, HexSecret, Target, VolumeFile, put_file};
 use super::state::{
-    DownView, ImageRecord, Images, KeyRecord, Phases, Ports, SCHEMA, Samples, TlsRecord, TrialState,
+    DownView, ImageRecord, Images, KeyRecord, OperatorRole, Phases, Ports, SCHEMA, Samples,
+    TlsRecord, TrialState,
 };
 use super::{
     CLAIM_NAME, DEFAULT_API_PORT, DEFAULT_WEB_PORT, POSTGRES_IMAGE, PROJECT, TrialError, UpArgs,
@@ -725,6 +726,7 @@ async fn create(
         trial_id: secrets::random_hex(16).to_string(),
         project: PROJECT.to_owned(),
         cli_version: env!("CARGO_PKG_VERSION").to_owned(),
+        operator_role: OperatorRole::SkillPublisher,
         created_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         engine_id: engine.engine_id.clone(),
         ports,
@@ -1016,7 +1018,7 @@ async fn ensure_key(
     state: &mut TrialState,
     key: TrialKey,
 ) -> Result<(), TrialError> {
-    ensure_role(docker, key).await?;
+    ensure_role(docker, key, state.operator_role).await?;
     let path = token_file(paths, key);
     let file = read_private(&path, MAX_TOKEN_BYTES)?.map(Zeroizing::new);
     if token_matches(
@@ -1072,7 +1074,11 @@ async fn ensure_key(
     state.save(&paths.state_file())
 }
 
-async fn ensure_role(docker: &Docker, key: TrialKey) -> Result<(), TrialError> {
+async fn ensure_role(
+    docker: &Docker,
+    key: TrialKey,
+    operator_role: OperatorRole,
+) -> Result<(), TrialError> {
     let show = docker.compose(keys::role_show_args(key));
     let out = docker
         .output(&show, None, Sensitivity::Diagnose, RUN_TIMEOUT)
@@ -1089,7 +1095,7 @@ async fn ensure_role(docker: &Docker, key: TrialKey) -> Result<(), TrialError> {
     progress(format_args!("creating the {} role", key.name()));
     compose_capture(
         docker,
-        keys::role_create_args(key),
+        keys::role_create_args(key, operator_role),
         None,
         Sensitivity::Diagnose,
     )
@@ -1159,9 +1165,9 @@ async fn verify(paths: &TrialPaths, state: &TrialState) -> Result<Clients, Trial
             Err(e) => return Err(api(e)),
         }
     };
-    check_identity(TrialKey::Operator, &operator)?;
+    check_identity(TrialKey::Operator, state.operator_role, &operator)?;
     let ingest = clients.ingest.whoami().await.map_err(api)?;
-    check_identity(TrialKey::Ingest, &ingest)?;
+    check_identity(TrialKey::Ingest, state.operator_role, &ingest)?;
     clients
         .operator
         .query_paginated(PROOF_QUERY, Some(1), None)
@@ -1172,7 +1178,11 @@ async fn verify(paths: &TrialPaths, state: &TrialState) -> Result<Clients, Trial
 
 /// The key's kind and its exact permission set, as ADR-0045 fixes them.
 /// The message never quotes the key's prefix.
-pub fn check_identity(key: TrialKey, who: &trawl_api::WhoAmIResponse) -> Result<(), TrialError> {
+pub fn check_identity(
+    key: TrialKey,
+    operator_role: OperatorRole,
+    who: &trawl_api::WhoAmIResponse,
+) -> Result<(), TrialError> {
     let expected_kind = match key {
         TrialKey::Operator => trawl_api::PrincipalKind::Human,
         TrialKey::Ingest => trawl_api::PrincipalKind::Service,
@@ -1192,7 +1202,7 @@ pub fn check_identity(key: TrialKey, who: &trawl_api::WhoAmIResponse) -> Result<
         )));
     }
     let found: BTreeSet<&str> = who.permissions.iter().map(String::as_str).collect();
-    let expected: BTreeSet<&str> = key.permissions().iter().copied().collect();
+    let expected: BTreeSet<&str> = key.permissions(operator_role).iter().copied().collect();
     if found != expected {
         return Err(identity(format!(
             "its permissions are [{}], not [{}]",
@@ -2576,11 +2586,62 @@ fi"#,
     }
 
     #[test]
+    fn a_resumed_trial_requires_the_operator_permissions_it_started_with() {
+        use trawl_api::PrincipalKind::Human;
+
+        // A saved trial from before skill publishing, with the same image and role.
+        let mut old = serde_json::to_value(fixture(DEFAULT_API_PORT)).unwrap();
+        old.as_object_mut().unwrap().remove("operator_role");
+        let state: TrialState = serde_json::from_value(old).unwrap();
+        check_resume(&state, "ENGINE:ID", &args()).unwrap();
+        let previous = [
+            "query",
+            "schema_read",
+            "validate",
+            "saved_query",
+            "export",
+            "stream",
+            "query_cancel",
+            "server_manage",
+            "schema_write",
+            "investigation_read",
+            "investigation_write",
+        ];
+        // Setup may have stopped before creating the role.
+        let args = keys::role_create_args(TrialKey::Operator, state.operator_role).display();
+        assert_eq!(args.matches("--perm ").count(), previous.len());
+        assert!(!args.contains("skill_write"));
+        assert!(
+            serde_json::to_value(&state)
+                .unwrap()
+                .get("operator_role")
+                .is_none()
+        );
+        let verify = |permissions: &[&str]| {
+            let operator = who("trial-operator", Human, permissions);
+            check_identity(TrialKey::Operator, state.operator_role, &operator)
+        };
+        verify(&previous).unwrap();
+        verify(&keys::OPERATOR_PERMISSIONS).unwrap_err();
+        verify(&previous[1..]).unwrap_err();
+    }
+
+    #[test]
     fn identity_is_the_kind_and_the_exact_permission_set() {
         use trawl_api::PrincipalKind::{Human, Service};
         let operator = keys::OPERATOR_PERMISSIONS;
-        check_identity(TrialKey::Operator, &who("trial-operator", Human, &operator)).unwrap();
-        check_identity(TrialKey::Ingest, &who("trial-ingest", Service, &["ingest"])).unwrap();
+        check_identity(
+            TrialKey::Operator,
+            OperatorRole::SkillPublisher,
+            &who("trial-operator", Human, &operator),
+        )
+        .unwrap();
+        check_identity(
+            TrialKey::Ingest,
+            OperatorRole::SkillPublisher,
+            &who("trial-ingest", Service, &["ingest"]),
+        )
+        .unwrap();
 
         let wider: Vec<&str> = operator.iter().copied().chain(["ingest"]).collect();
         for (key, response) in [
@@ -2603,7 +2664,7 @@ fi"#,
             ),
             (TrialKey::Ingest, who("other", Service, &["ingest"])),
         ] {
-            let err = check_identity(key, &response).unwrap_err();
+            let err = check_identity(key, OperatorRole::SkillPublisher, &response).unwrap_err();
             assert!(!err.to_string().contains("pfxsecret"), "{err}");
         }
     }

@@ -13,6 +13,7 @@ use zeroize::Zeroizing;
 
 use super::compose::Service;
 use super::docker::Args;
+use super::state::OperatorRole;
 
 pub const APP: &str = "trawl";
 
@@ -56,9 +57,13 @@ impl TrialKey {
         }
     }
 
-    pub fn permissions(self) -> &'static [&'static str] {
+    pub fn permissions(self, operator_role: OperatorRole) -> &'static [&'static str] {
         match self {
-            Self::Operator => &OPERATOR_PERMISSIONS,
+            Self::Operator => match operator_role {
+                // The first eleven entries are the role before ADR-0073.
+                OperatorRole::Investigations => &OPERATOR_PERMISSIONS[..11],
+                OperatorRole::SkillPublisher => &OPERATOR_PERMISSIONS,
+            },
             Self::Ingest => &INGEST_PERMISSIONS,
         }
     }
@@ -81,9 +86,9 @@ pub fn role_show_args(key: TrialKey) -> Args {
     fleet_admin(Args::new().args(["roles", "show", key.name()]))
 }
 
-pub fn role_create_args(key: TrialKey) -> Args {
+pub fn role_create_args(key: TrialKey, operator_role: OperatorRole) -> Args {
     let mut args = Args::new().args(["roles", "create", "--name", key.name()]);
-    for permission in key.permissions() {
+    for permission in key.permissions(operator_role) {
         args = args.arg("--perm").arg(format!("{APP}:{permission}"));
     }
     fleet_admin(args)
@@ -551,7 +556,10 @@ mod tests {
             "docker run --rm --no-deps -T fleet-admin roles show trial-ingest"
         );
         assert_eq!(
-            shown(role_create_args(TrialKey::Operator)),
+            shown(role_create_args(
+                TrialKey::Operator,
+                OperatorRole::SkillPublisher
+            )),
             "docker run --rm --no-deps -T fleet-admin roles create --name trial-operator \
              --perm trawl:query --perm trawl:schema_read --perm trawl:validate \
              --perm trawl:saved_query --perm trawl:export --perm trawl:stream \
@@ -559,7 +567,10 @@ mod tests {
              --perm trawl:investigation_read --perm trawl:investigation_write --perm trawl:skill_write"
         );
         assert_eq!(
-            shown(role_create_args(TrialKey::Ingest)),
+            shown(role_create_args(
+                TrialKey::Ingest,
+                OperatorRole::SkillPublisher
+            )),
             "docker run --rm --no-deps -T fleet-admin roles create --name trial-ingest \
              --perm trawl:ingest"
         );
