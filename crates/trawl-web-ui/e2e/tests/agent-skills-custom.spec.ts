@@ -31,7 +31,7 @@ const status = (page: Page) => section(page).locator('.custom-feedback');
 const retiredList = (page: Page) => page.getByRole('list', { name: 'Retired custom skills' });
 
 function render(d: { name: string; description: string; body: string }) {
-  return `---\nname: ${d.name}\ndescription: ${JSON.stringify(d.description)}\n---\n\n${d.body}`;
+  return `---\nname: ${JSON.stringify(d.name)}\ndescription: ${JSON.stringify(d.description)}\n---\n\n${d.body}`;
 }
 
 function change(revision: number, operation: Operation, preview_id: string, actor = 'Night shift'): Change {
@@ -44,7 +44,7 @@ async function publisher(page: Page, seed: Skill[] = []) {
     skills: new Map(seed.map(s => [s.name, s])),
     receipts: new Map<string, Change>(),
     previews: [] as Draft[], commits: [] as Commit[], reads: [] as string[],
-    outcome: 'save' as 'save' | 'conflict' | 'lost' | 'revoked' | 'bad',
+    outcome: 'save' as 'save' | 'conflict' | 'lost' | 'revoked',
     onCommit: null as null | ((c: Commit) => void),
     capacity: 95,
   };
@@ -58,7 +58,7 @@ async function publisher(page: Page, seed: Skill[] = []) {
     if (d.operation === 'retire' && old!.retired) return 'conflict';
     if (d.operation === 'restore' && !old!.retired) return 'conflict';
     if ((d.operation === 'create' || d.operation === 'restore') && active().length >= state.capacity) {
-      return 'The catalog already holds 100 active skills. Retire one before adding another.';
+      return 'validation failed: The catalog is full (100 active skills including bundled skills). Retire a skill to make room.';
     }
     const revision = d.expected_revision + 1;
     const last = change(revision, d.operation, c.preview_id);
@@ -83,7 +83,7 @@ async function publisher(page: Page, seed: Skill[] = []) {
     const rest = url.pathname.slice(custom.length);
     state.reads.push(rest + url.search);
     const missing = () => r.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'not found' } } });
-    if (rest === '' ) {
+    if (rest === '') {
       const retired = url.searchParams.get('retired') === 'true';
       const after = url.searchParams.get('after');
       let names = [...state.skills.values()].filter(s => s.retired === retired).map(s => s.name).sort();
@@ -97,7 +97,11 @@ async function publisher(page: Page, seed: Skill[] = []) {
       const n = state.previews.push(d);
       const old = state.skills.get(d.name);
       const content = d.operation === 'create' || d.operation === 'edit' ? d : old ?? d;
-      return r.fulfill({ json: { text: render({ ...content, name: d.name }), digest: 'sha256:abc', proof: 'proof-' + n, preview_id: 'p' + n } });
+      const text = render({ ...content, name: d.name });
+      if (Buffer.byteLength(text) > 32768) {
+        return r.fulfill({ status: 400, json: { error: { code: 'bad_request', message: 'The complete SKILL.md exceeds 32768 UTF-8 bytes. Shorten the description or body.' } } });
+      }
+      return r.fulfill({ json: { text, digest: 'sha256:abc', proof: 'proof-' + n, preview_id: 'p' + n } });
     }
     if (rest === '/commit') {
       const c: Commit = r.request().postDataJSON();
@@ -108,8 +112,6 @@ async function publisher(page: Page, seed: Skill[] = []) {
           return r.fulfill({ status: 403, json: { error: { code: 'forbidden', message: 'forbidden' } } });
         case 'conflict':
           return r.fulfill({ status: 409, json: { error: { code: 'skill_conflict', message: 'stale' } } });
-        case 'bad':
-          return r.fulfill({ status: 400, json: { error: { code: 'bad_request', message: 'The file exceeds 32768 bytes.' } } });
         case 'lost':
           apply(c);
           return r.abort();
@@ -303,7 +305,7 @@ test('Agent skills · custom · a full catalog refuses visibly and a retirement 
   await fill(page, 'one-more');
   await button(page, 'Preview new skill').click();
   await button(page, 'Create').click();
-  await expect(status(page)).toHaveText(/Could not apply this change\. The catalog already holds 100 active skills/);
+  await expect(status(page)).toHaveText(/Could not apply this change\. validation failed: The catalog is full \(100 active skills/);
   await expect(nameBox(page)).toHaveValue('one-more');
   await capture(page, 'capacity-refused');
 
@@ -311,7 +313,7 @@ test('Agent skills · custom · a full catalog refuses visibly and a retirement 
   await expect(section(page)).toContainText('Retire another custom skill before restoring this one.');
   await button(page, 'Preview restore').click();
   await button(page, 'Restore').click();
-  await expect(status(page)).toHaveText(/The catalog already holds 100 active skills/);
+  await expect(status(page)).toHaveText(/validation failed: The catalog is full \(100 active skills/);
 
   await picker(page).selectOption('runbook-00');
   await button(page, 'Preview retirement').click();
@@ -438,14 +440,17 @@ test('Agent skills · custom · an unconfirmed outcome locks the draft until a r
 
 test('Agent skills · custom · a 400 shows the server reason and keeps the draft editable', async ({ page }) => {
   const state = await publisher(page);
-  state.outcome = 'bad';
   await page.goto(route);
-  await fill(page, name);
+  // The fields alone fit. Only the server can measure the generated file.
+  const long = 'x'.repeat(32768 - Buffer.byteLength(description));
+  await fill(page, name, description, long);
   await button(page, 'Preview new skill').click();
-  await button(page, 'Create').click();
-  await expect(status(page)).toHaveText('Could not apply this change. The file exceeds 32768 bytes.');
-  await expect(bodyBox(page)).not.toHaveAttribute('readonly', '');
-  await expect(button(page, 'Preview new skill')).toBeEnabled();
+  await expect(status(page)).toHaveText('Could not apply this change. The complete SKILL.md exceeds 32768 UTF-8 bytes. Shorten the description or body.');
+  await expect(bodyBox(page)).toHaveValue(long);
+  expect(state.commits).toHaveLength(0);
+  await bodyBox(page).fill(body);
+  await button(page, 'Preview new skill').click();
+  await expect(button(page, 'Create')).toBeEnabled();
 });
 
 test('Agent skills · custom · a live 403 removes the editor and leaves unsaved text to copy', async ({ page }) => {
