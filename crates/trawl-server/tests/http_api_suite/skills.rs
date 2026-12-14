@@ -214,6 +214,33 @@ async fn racing_publish_and_reset_keep_one_receipt_per_revision_even_after_lost_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_unused_preview_cannot_be_retargeted_to_the_current_revision() {
+    let api = Api::start().await;
+    let mut unused = api.prepare(&api.publisher, 0, "original draft").await;
+    let other = api.prepare(&api.publisher, 0, "another edit").await;
+    let published = success(api.commit(&other).await).await;
+    assert_eq!(published["revision"], 1);
+
+    // Storage would accept revision 1. Only the proof binds the draft to revision 0.
+    unused["draft"]["expected_revision"] = json!(1);
+    conflict(api.commit(&unused).await).await;
+    assert_eq!(api.current().await, published);
+    assert_eq!(
+        api.get(&format!("/{NAME}/2"), &api.publisher)
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+
+    let fresh = api.prepare(&api.publisher, 1, "original draft").await;
+    assert_eq!(fresh["draft"], unused["draft"]);
+    let saved = success(api.commit(&fresh).await).await;
+    assert_eq!(saved["revision"], 2);
+    assert_eq!(saved["guidance"], "original draft");
+    assert_eq!(saved["last_change"]["preview_id"], fresh["preview_id"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn invalid_guidance_or_changed_preview_and_failed_audit_never_write() {
     let api = Api::start().await;
     let before = api.current().await;
@@ -242,7 +269,6 @@ async fn invalid_guidance_or_changed_preview_and_failed_audit_never_write() {
         ("/draft", draft(0, "")),
         ("/draft/guidance", json!("changed")),
         ("/draft/name", json!("trawl-search")),
-        ("/draft/expected_revision", json!(2)),
         ("/proof", json!("00")),
         ("/preview_id", json!("different")),
     ] {
