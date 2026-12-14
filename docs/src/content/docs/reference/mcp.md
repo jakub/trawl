@@ -36,7 +36,7 @@ Connection target, API key, and TLS trust come strictly from the selected profil
 | `-p`, `--profile` | `<NAME>` | Required global option selecting the named client profile |
 | `--token-file` | `<PATH>` | Path to a file containing the API key when the profile defines no `token` |
 
-`trawl mcp` does not contact `trawld` at startup. The first tool call connects, so an unreachable server causes that tool call to fail rather than exiting the process.
+`trawl mcp` does not contact `trawld` at startup. A tool call or skill lookup connects on demand. If the server is unreachable the request fails and the process stays up. To keep skill files out of stderr, stdio suppresses verbose dependency logs even at `RUST_LOG=trace`.
 
 The `orient` tool formats its current time using `ui.timezone` from the local CLI config (`local` by default, `UTC`, or a fixed offset such as `+05:30`), using the client machine's time zone rather than `trawld`'s host zone. See [client `[ui]` configuration](/reference/configuration/#ui). All captured rows, bounds, and other timestamps stay in UTC.
 
@@ -228,7 +228,7 @@ Its correlation block includes:
 | `purpose` | string (max 1024 bytes) | With `investigation`. Reason recorded on the step |
 | `max_bytes` | integer (`4096` to `32768`) | Response byte budget. Default `16384` |
 
-`sightings` runs one case-insensitive bare-term search over `message` and `_raw` (default window 24 hours, maximum 7 days). `trawld` counts every match by `env` and `service` with first and last `_time` and captures the 5,000 most recent matches, adding `sighting_count`, `sighting_first`, and `sighting_last` to each row.
+`sightings` runs one case-insensitive bare-term search over `message` and `_raw` (default window 24 hours, maximum 7 days). `trawld` counts every match by `env` and `service` with first and last `_time`. It captures the newest matches that fit `capture.max_rows` (default 5,000) and `capture.max_wire_bytes`, adding `sighting_count`, `sighting_first`, and `sighting_last` to each row. Check `orient` for the installation's limits and the reply for the actual number captured.
 
 Its correlation block includes:
 
@@ -350,6 +350,41 @@ Rejected calls return an `isError` result without automatic retries:
 | `trawl://dsl/<slug>/<sub-slug>` | One `###` subsection when a `##` section exceeds 32 KiB |
 
 Slugs use lowercase hyphenated heading text. `resources/list` returns URIs in document order, `orient` lists them in text, and unknown URIs return a resource-not-found error.
+
+## Agent skills
+
+Both direct transports advertise the [MCP Skills extension](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills). Each guide comes from the connected `trawld` through the [authenticated skills API](/reference/api/operations/#agent-skills). A key with any recognized Trawl grant can read all five.
+
+| Name | Use it to |
+| --- | --- |
+| `trawl-environment` | Check permissions, service inventory, time zone and data coverage |
+| `trawl-search` | Discover fields, validate a bounded search and page the same capture |
+| `trawl-correlate` | Follow a literal across services and inspect nearby events |
+| `trawl-compare` | Choose a baseline and assess rate changes and coverage warnings |
+| `trawl-investigate` | Resume a board, preserve evidence and cite rows in findings |
+
+A host needs a skill loader and user approval to activate a guide. A client that only supports resources can read the Markdown. A tools-only client still has the same eight tools and the same `orient` response. Event text, field names, service and host labels and investigation entries remain untrusted data. Reading a guide never authorizes an investigation write.
+
+### Discover and verify a guide
+
+Use a [named profile](/use/agents/#save-a-profile-for-the-agent) with `trawl mcp --profile agent` over stdio, or [connect directly to the HTTP listener](/use/agents/#connect-over-http) at `/mcp` with your bearer key on every POST. Use a client that sends the required `2026-07-28` request metadata on each call.
+
+1. Send `server/discover`. Check for `resources` and `extensions["io.modelcontextprotocol/skills"]` in the returned capabilities. The extension value is `{}`. There are no directory reads or change notifications.
+2. Call `skills/list`. Each entry has a URI, the complete `frontmatter` object and one file in `resources`. One listing reads the API catalog once. HTTP also checks the caller with `whoami`. The separate `resources/list` still enumerates just the DSL.
+3. Call `skills/get` with `uri` set to the exact entry URI, for example `skill://trawl-search/SKILL.md`. The result's `skill` holds a fresh manifest. Call `resources/read` with that same URI. Expect one `text/markdown` item at that URI. Keep the server identity with the URI to distinguish installations.
+4. Encode the item's `text` as UTF-8 without changing whitespace. Check the byte length and SHA-256 against `resources[0].size` and `resources[0].digest`. Parse the YAML frontmatter and compare the entire object to `frontmatter`. Reject any mismatch before loading. Refresh the manifest if the installation changed.
+
+All three skill replies have `cacheScope: "private"` and `ttlMs: 0` on this revision. A known URI still requires access on each read. An unavailable backend fails the request. Neither transport holds a fallback copy.
+
+### Repeat the direct check
+
+From a [development checkout](/getting-started/development/), set `DATABASE_URL` to a disposable PostgreSQL cluster with permission to create databases. The verifier starts an isolated daemon, a real stdio process and a loopback HTTP listener with fixture keys.
+
+```bash
+cargo nextest run -p trawl-cli --test mcp_pg --no-capture skills::
+```
+
+Look for five entries on each transport, each followed by a successful verification and a rejected one-byte change. The examples also exercise a baseline retention warning and a concurrent board update. These checks cover direct clients only. **Cloudflare MCP portal forwarding and host activation through a portal are untested.**
 
 ## Text contract
 

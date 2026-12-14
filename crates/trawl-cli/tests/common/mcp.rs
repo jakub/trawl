@@ -107,11 +107,16 @@ pub fn loader_path() -> impl Iterator<Item = (&'static str, std::ffi::OsString)>
 
 impl Mcp {
     pub fn spawn(home: &Path, era: Era) -> Self {
+        Self::spawn_with_log(home, era, "warn")
+    }
+
+    pub fn spawn_with_log(home: &Path, era: Era, level: &str) -> Self {
         let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_trawl"))
             .env_clear()
             .envs(loader_path())
             .env("HOME", home)
             .env("XDG_STATE_HOME", home.join(".state"))
+            .env("RUST_LOG", level)
             .args(["mcp", "--profile", PROFILE])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -441,6 +446,10 @@ pub fn home(server: &Server) -> tempfile::TempDir {
 }
 
 pub fn home_as(server: &Server, token: &str) -> tempfile::TempDir {
+    home_at(&server.url, &server.cert_path, token)
+}
+
+pub fn home_at(url: &str, cert_path: &Path, token: &str) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("tempdir");
     let dir = home.path().join(".config/trawl");
     std::fs::create_dir_all(&dir).expect("config dir");
@@ -448,8 +457,8 @@ pub fn home_as(server: &Server, token: &str) -> tempfile::TempDir {
         dir.join("config.toml"),
         format!(
             "[ui]\ntimezone = \"UTC\"\n\n[profiles.{PROFILE}]\nurl = {:?}\nca_cert = {:?}\ntoken = {:?}\n",
-            server.url,
-            server.cert_path.to_str().expect("utf-8 cert path"),
+            url,
+            cert_path.to_str().expect("utf-8 cert path"),
             token,
         ),
     )

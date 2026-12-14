@@ -99,6 +99,8 @@ impl Summary {
         self.method = [
             "initialize",
             "server/discover",
+            "skills/list",
+            "skills/get",
             "tools/list",
             "tools/call",
             "resources/list",

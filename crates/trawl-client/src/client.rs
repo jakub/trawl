@@ -6,6 +6,7 @@ use std::pin::Pin;
 
 use futures::Stream;
 use reqwest::Client;
+use trawl_api::skills::{SKILL_MAX_BYTES, SkillCatalog, SkillFile, valid_name};
 use zeroize::Zeroizing;
 
 use crate::error::{ClientError, NetworkError, NetworkKind};
@@ -331,6 +332,28 @@ impl HttpClient {
         let req = self.client.get(&url);
         self.send_capped(req, CAPABILITIES_BODY_CAP, "capabilities")
             .await
+    }
+
+    pub async fn skill_catalog(&self) -> Result<SkillCatalog, ClientError> {
+        let req = self.client.get(self.endpoint("/api/v1/skills"));
+        self.send_capped(req, 64 * 1024, "the skill catalog").await
+    }
+
+    pub async fn skill_file(&self, name: &str) -> Result<SkillFile, ClientError> {
+        if !valid_name(name) {
+            return Err(ClientError::parse("invalid skill name"));
+        }
+        let req = self
+            .client
+            .get(self.endpoint(&format!("/api/v1/skills/{name}")));
+        // One byte can take six on the wire (e.g. a JSON Unicode escape).
+        let file: SkillFile = self
+            .send_capped(req, 6 * SKILL_MAX_BYTES + 64, "a skill file")
+            .await?;
+        if file.text.len() > SKILL_MAX_BYTES {
+            return Err(ClientError::parse("skill file exceeds 32 KiB"));
+        }
+        Ok(file)
     }
 
     /// Fetch active and recent queries from the daemon (needs `query`).
@@ -2069,7 +2092,7 @@ mod tests {
     #[tokio::test]
     async fn body_stall_after_headers_is_a_timeout() {
         init();
-        for keyed in [false, true] {
+        for endpoint in ["health", "whoami", "skill_catalog", "skill_file"] {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let address = listener.local_addr().unwrap();
             let client = HttpClient::with_trust_timeout(
@@ -2080,10 +2103,11 @@ mod tests {
             )
             .unwrap();
             let request = async {
-                if keyed {
-                    client.whoami().await.map(|_| ())
-                } else {
-                    client.health().await.map(|_| ())
+                match endpoint {
+                    "skill_catalog" => client.skill_catalog().await.map(|_| ()),
+                    "skill_file" => client.skill_file("trawl-search").await.map(|_| ()),
+                    "whoami" => client.whoami().await.map(|_| ()),
+                    _ => client.health().await.map(|_| ()),
                 }
             };
             let (result, _socket) = tokio::join!(request, stall_after_headers(listener));
@@ -2091,12 +2115,12 @@ mod tests {
             assert_eq!(
                 error.network_kind(),
                 Some(NetworkKind::BodyTimeout),
-                "keyed={keyed}: {error:?}"
+                "{endpoint}: {error:?}"
             );
             assert_eq!(
                 error.to_string(),
                 format!("network error: request timed out for API http://{address}"),
-                "keyed={keyed}"
+                "{endpoint}"
             );
         }
     }
@@ -2657,6 +2681,49 @@ mod tests {
             matches!(err, ClientError::TooLarge { cap, .. } if cap == HEALTH_BODY_CAP),
             "{err:?}"
         );
+    }
+
+    async fn skill_answer(body: &[u8], file: bool) -> Result<String, ClientError> {
+        init();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client =
+            HttpClient::new(format!("http://{}", listener.local_addr().unwrap()), "tok").unwrap();
+        let response = http_response("200 OK", "application/json", body);
+        let read = async {
+            if file {
+                client.skill_file("trawl-search").await.map(|f| f.text)
+            } else {
+                client.skill_catalog().await.map(|_| String::new())
+            }
+        };
+        let (result, _) = tokio::join!(read, serve_once(listener, response));
+        result
+    }
+
+    #[tokio::test]
+    async fn skill_limits_cover_the_encoded_body_and_the_decoded_file() {
+        let escaped = format!(r#"{{"text":"{}"}}"#, r"\u0061".repeat(SKILL_MAX_BYTES));
+        assert_eq!(
+            skill_answer(escaped.as_bytes(), true).await.unwrap(),
+            "a".repeat(SKILL_MAX_BYTES)
+        );
+        let oversized = format!(r#"{{"text":"{}!"}}"#, "é".repeat(SKILL_MAX_BYTES / 2));
+        assert!(matches!(
+            skill_answer(oversized.as_bytes(), true).await,
+            Err(ClientError::Parse { .. })
+        ));
+        let mut padded = escaped.into_bytes();
+        padded.resize(6 * SKILL_MAX_BYTES + 65, b' ');
+        assert!(matches!(
+            skill_answer(&padded, true).await,
+            Err(ClientError::TooLarge { .. })
+        ));
+        let mut catalog = br#"{"skills":[]}"#.to_vec();
+        catalog.resize(64 * 1024 + 1, b' ');
+        assert!(matches!(
+            skill_answer(&catalog, false).await,
+            Err(ClientError::TooLarge { .. })
+        ));
     }
 
     async fn whoami_answered_with(response: Vec<u8>) -> Result<WhoAmIResponse, ClientError> {

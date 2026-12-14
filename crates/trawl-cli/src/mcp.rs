@@ -218,14 +218,26 @@ fn display_zone(cfg: &Config, path: &str) -> Result<DisplayZone, Refusal> {
 /// protocol. rmcp logs client-controlled fields such as a request id raw,
 /// so every line passes through [`SanitizedLines`].
 fn init_tracing() {
-    tracing_subscriber::fmt()
-        .with_writer(|| SanitizedLines(io::stderr()))
-        .with_env_filter(
+    use tracing_subscriber::prelude::*;
+
+    // rmcp includes complete resource replies in debug and trace events.
+    // Keep transport warnings and errors, even when verbose logging is on.
+    let safe = tracing_subscriber::filter::filter_fn(|meta| {
+        *meta.level() <= tracing::Level::WARN || meta.target().starts_with("trawl")
+    });
+    tracing_subscriber::registry()
+        .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
         )
-        .with_ansi(false)
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(|| SanitizedLines(io::stderr()))
+                .with_ansi(false)
+                .with_filter(safe),
+        )
         .init();
+    tracing::debug!("starting MCP stdio transport");
 }
 
 /// A writer that takes each `write` as one formatted event: tracing's fmt

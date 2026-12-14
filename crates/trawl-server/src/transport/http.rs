@@ -57,6 +57,7 @@ use crate::policy::{normalize_auth_errors, require_trawl_grant};
 use crate::rate_limit::{RateLimitState, rate_limit_middleware};
 use crate::results::routes;
 use crate::shutdown::{ACCEPT_ERROR_BACKOFF, ShutdownRx, shutdown_observed, shutdown_signal};
+use crate::skills;
 use crate::state::{AppState, HttpConfig};
 use crate::tls;
 
@@ -97,6 +98,8 @@ pub fn router(state: AppState, http: &HttpConfig) -> Router {
         .route("/dashboard", get(handlers::dashboard))
         .route("/dashboard/stream", get(handlers::dashboard_stream))
         .route("/whoami", get(handlers::whoami))
+        .route("/skills", get(skills::list))
+        .route("/skills/{name}", get(skills::read))
         .route("/capabilities", get(handlers::capabilities))
         .route("/history", get(handlers::history).delete(handlers::clear_history))
         .route(

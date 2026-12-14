@@ -23,6 +23,7 @@ pub mod doctor;
 pub mod ingest_preview;
 pub mod investigations;
 pub mod results;
+pub mod skills;
 pub mod stream;
 pub mod value;
 pub mod zone;

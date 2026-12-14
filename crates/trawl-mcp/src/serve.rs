@@ -11,14 +11,19 @@
 //! session that ended after one is a transport failure; EOF on stdin is
 //! not an error and ends the session cleanly.
 
+use std::borrow::Cow;
 use std::io;
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll};
 
-use rmcp::ServiceExt;
-use rmcp::service::ServerInitializeError;
+use rmcp::model::{
+    ClientNotification, ClientRequest, ProtocolVersion, ServerConfig, ServerResult,
+    skill_name_from_uri,
+};
+use rmcp::service::{NotificationContext, RequestContext, ServerInitializeError};
 use rmcp::transport::io::stdio_pipes;
+use rmcp::{ErrorData, RoleServer, Service, ServiceExt};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 use crate::backend::Backend;
@@ -27,8 +32,7 @@ use crate::server::TrawlServer;
 #[derive(Debug, thiserror::Error)]
 pub enum ServeError {
     /// The text names the class of failure, never a byte of the stream:
-    /// rmcp's own error quotes the whole first message, so it is only
-    /// logged, at debug level.
+    /// rmcp's own error can quote the whole first message.
     #[error("the MCP session did not start: {0}")]
     Start(StartFailure),
     #[error("the MCP session task failed: {0}")]
@@ -90,7 +94,7 @@ pub async fn serve_stdio<B: Backend + 'static>(server: TrawlServer<B>) -> Result
             direction: Direction::Write,
         },
     );
-    let running = server
+    let running = StdioService(server)
         .serve(transport)
         .await
         .map_err(|error| start_error(&error))?;
@@ -103,8 +107,46 @@ pub async fn serve_stdio<B: Backend + 'static>(server: TrawlServer<B>) -> Result
 }
 
 fn start_error(error: &ServerInitializeError) -> ServeError {
-    tracing::debug!(%error, "MCP handshake failed");
-    ServeError::Start(StartFailure::from(error))
+    let failure = StartFailure::from(error);
+    tracing::debug!(%failure, "MCP handshake failed");
+    ServeError::Start(failure)
+}
+
+/// rmcp rejects malformed skills/get URIs before calling our handler. It
+/// quotes the input in the error and logs that error at WARN. Replace only
+/// values its own parser rejects, leaving the URI invalid so rmcp still
+/// performs its normal protocol checks and returns invalid params.
+struct StdioService<S>(S);
+
+impl<S: Service<RoleServer>> Service<RoleServer> for StdioService<S> {
+    fn handle_request(
+        &self,
+        mut request: ClientRequest,
+        context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = Result<ServerResult, ErrorData>> + Send + '_ {
+        if let ClientRequest::GetSkillRequest(get) = &mut request
+            && skill_name_from_uri(&get.params.uri).is_none()
+        {
+            "[redacted]".clone_into(&mut get.params.uri);
+        }
+        self.0.handle_request(request, context)
+    }
+
+    fn handle_notification(
+        &self,
+        notification: ClientNotification,
+        context: NotificationContext<RoleServer>,
+    ) -> impl Future<Output = Result<(), ErrorData>> + Send + '_ {
+        self.0.handle_notification(notification, context)
+    }
+
+    fn get_info(&self) -> ServerConfig {
+        self.0.get_info()
+    }
+
+    fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
+        self.0.supported_protocol_versions()
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

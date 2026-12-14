@@ -9,6 +9,7 @@
 use std::future::Future;
 
 use trawl_api::CapabilitiesResponse;
+use trawl_api::skills::{SkillCatalog, SkillFile};
 use trawl_client::types::ServiceSchemaResponse;
 use trawl_client::{
     AppendEntry, AppendResponse, CaptureRequest, CaptureResponse, CatalogFieldResponse,
@@ -20,6 +21,11 @@ use trawl_client::{
 };
 
 pub trait Backend: Send + Sync {
+    fn skill_catalog(&self) -> impl Future<Output = Result<SkillCatalog, ClientError>> + Send;
+
+    fn skill_file(&self, name: &str)
+    -> impl Future<Output = Result<SkillFile, ClientError>> + Send;
+
     fn whoami(&self) -> impl Future<Output = Result<WhoAmIResponse, ClientError>> + Send;
 
     /// Daemon health with the HTTP status it came with, always 200 or 503.
@@ -163,6 +169,14 @@ pub trait Backend: Send + Sync {
 }
 
 impl Backend for HttpClient {
+    async fn skill_catalog(&self) -> Result<SkillCatalog, ClientError> {
+        HttpClient::skill_catalog(self).await
+    }
+
+    async fn skill_file(&self, name: &str) -> Result<SkillFile, ClientError> {
+        HttpClient::skill_file(self, name).await
+    }
+
     async fn whoami(&self) -> Result<WhoAmIResponse, ClientError> {
         HttpClient::whoami(self).await
     }

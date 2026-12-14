@@ -184,3 +184,80 @@ async fn a_timed_out_create_names_the_id_it_sent_and_the_same_id_recovery() {
         );
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stalled_skills_release_all_places_and_failed_reads_never_fall_back() {
+    let options = Options {
+        tool_timeout_secs: TOOL_TIMEOUT.as_secs(),
+        ..Options::default()
+    };
+    let mcp = Mcp::start_with(options, |seen| match seen.path.as_str() {
+        "/api/v1/skills" | "/api/v1/skills/trawl-search" => Answer::Stall,
+        "/api/v1/skills/trawl-environment" => Answer::Html(503, "private diagnostic"),
+        _ => trawld(seen),
+    })
+    .await;
+    let uri = json!({"uri":"skill://trawl-environment/SKILL.md"});
+    for (round, era) in Era::ALL.into_iter().enumerate() {
+        let calls: Vec<_> = (0..PLACES)
+            .map(|n| {
+                let request = match n % 3 {
+                    0 => era.rpc("skills/list", json!({})),
+                    1 => era.rpc("skills/get", uri.clone()),
+                    _ => era.rpc(
+                        "resources/read",
+                        json!({"uri":"skill://trawl-search/SKILL.md"}),
+                    ),
+                };
+                send_detached(mcp.addr, &request.bearer(&key(ALICE)))
+            })
+            .collect();
+        for call in calls {
+            let response = tokio::time::timeout(TOOL_TIMEOUT + SLACK, call)
+                .await
+                .expect("skill request deadline")
+                .unwrap();
+            assert!(response.status == 503 || response.json()["error"].is_object());
+        }
+        mcp.upstream.wait_for_abandoned((round + 1) * PLACES).await;
+        let request = era.rpc("resources/read", uri.clone()).bearer(&key(ALICE));
+        let response = send(mcp.addr, &request).await;
+        assert!(response.json()["error"].is_object());
+        assert!(!response.text().contains("private diagnostic"));
+        assert!(
+            mcp.upstream
+                .seen()
+                .iter()
+                .all(|req| req.prefix() == Some(ALICE))
+        );
+        let dsl = era
+            .rpc("resources/read", json!({"uri":"trawl://dsl/overview"}))
+            .bearer(&key(ALICE));
+        assert!(send(mcp.addr, &dsl).await.json()["result"]["contents"].is_array());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_catalog_route_is_a_backend_failure_in_both_eras() {
+    // The default upstream has no skills routes. Each returns a typed 404.
+    let mcp = Mcp::start(trawld).await;
+    let uri = json!({"uri":"skill://trawl-search/SKILL.md"});
+    for era in Era::ALL {
+        for (method, params) in [("skills/list", json!({})), ("skills/get", uri.clone())] {
+            let request = era.rpc(method, params).bearer(&key(ALICE));
+            let reply = send(mcp.addr, &request).await.json();
+            assert_eq!(reply["error"]["code"], -32603, "{era:?} {method}: {reply}");
+            assert_eq!(
+                reply["error"]["message"],
+                "could not read skills from trawld"
+            );
+        }
+        let request = era.rpc("resources/read", uri.clone()).bearer(&key(ALICE));
+        let reply = send(mcp.addr, &request).await.json();
+        let missing = match era {
+            Era::Initialize => -32002,
+            Era::Discover => -32602,
+        };
+        assert_eq!(reply["error"]["code"], missing, "{era:?}: {reply}");
+    }
+}
