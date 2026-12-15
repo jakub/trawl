@@ -864,9 +864,12 @@ for (const [operation, preview, commit] of [
         await section(page).locator('#custom-heading').evaluate(el => el.scrollIntoView({ block: 'start' }));
         await capture(page, `${operation}-failed-${list}`);
       }
+      // Only a successful reload can reveal another publisher's retirement.
+      const other = seeded('retired-elsewhere', true, 2);
+      state.skills.set(other.name, other);
       await button(page, 'Reload lists').click();
+      await expect(button(page, 'Open retired ' + other.name)).toBeVisible();
       await expect(button(page, 'Reload lists')).toHaveCount(0);
-      await expect(section(page).getByText('Loading retired skills…')).toHaveCount(0);
       await check();
     });
   }
