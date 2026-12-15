@@ -69,16 +69,16 @@ pub struct SkillPreview {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SkillCommit {
-    pub draft: SkillDraft,
+pub struct SkillCommit<D = SkillDraft> {
+    pub draft: D,
     pub preview_id: String,
     pub proof: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SkillChange {
+pub struct SkillChange<O = SkillOperation> {
     pub revision: u64,
-    pub operation: SkillOperation,
+    pub operation: O,
     pub actor: crate::investigations::Actor,
     pub at: String,
     /// The exact file at publication time, even after a bundle upgrade.
@@ -98,4 +98,50 @@ pub struct SkillPublication {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillPublications {
     pub skills: Vec<SkillPublication>,
+}
+
+pub const SKILL_DESCRIPTION_MAX_CHARS: usize = 1024;
+pub const SKILL_CATALOG_LIMIT: usize = 100;
+
+pub fn valid_custom_name(name: &str) -> bool {
+    valid_name(name) && !name.starts_with("trawl-")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CustomOperation {
+    Create,
+    Edit,
+    Retire,
+    Restore,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomDraft {
+    pub name: String,
+    pub expected_revision: u64,
+    pub operation: CustomOperation,
+    /// Both fields must be empty for retire and restore. Those operations
+    /// always use the retained content at the specified revision.
+    pub description: String,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomSkill {
+    pub name: String,
+    pub description: String,
+    pub body: String,
+    pub retired: bool,
+    pub revision: u64,
+    pub last_change: SkillChange<CustomOperation>,
+}
+
+/// The publisher loads one full record on demand. Only the retired list
+/// needs a cursor, since active names already have a fixed upper bound.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomSkills {
+    pub names: Vec<String>,
+    pub next_after: Option<String>,
 }

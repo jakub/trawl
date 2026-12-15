@@ -104,6 +104,12 @@ pub fn router(state: AppState, http: &HttpConfig) -> Router {
         .route("/skill-publications/preview", post(skills::preview))
         .route("/skill-publications/commit", post(skills::commit))
         .route("/skill-publications/{name}/{revision}", get(skills::receipt))
+        .route("/skill-publications/custom", get(skills::custom::names))
+        .route("/skill-publications/custom/{name}", get(skills::custom::record))
+        .route("/skill-publications/custom/{name}/{revision}", get(skills::custom::receipt))
+        // "preview" and "commit" are also legal names for GET.
+        .route("/skill-publications/custom/preview", get(skills::custom::record).post(skills::custom::preview))
+        .route("/skill-publications/custom/commit", get(skills::custom::record).post(skills::custom::commit))
         .route("/capabilities", get(handlers::capabilities))
         .route("/history", get(handlers::history).delete(handlers::clear_history))
         .route(

@@ -23,11 +23,11 @@ Call \`orient\` first. Check the time zone and capture span limit. Choose a base
 `;
 const read = (page: Page) => page.getByRole('textbox', { name: 'Local guidance' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const file = (page: Page) => page.getByLabel('SKILL.md preview');
+const file = (page: Page) => page.getByLabel('SKILL.md preview', { exact: true });
 const link = (page: Page) => page.locator(`nav.rail a[href="${route}"]`);
 const choose = async (page: Page) => {
   await page.goto(route);
-  await page.getByRole('combobox', { name: 'Skill' }).selectOption(skill);
+  await page.getByRole('combobox', { name: 'Skill', exact: true }).selectOption(skill);
 };
 
 type Draft = { name: string; operation: 'publish' | 'reset'; guidance: string; expected_revision: number };
@@ -61,6 +61,10 @@ async function publisher(page: Page, initial = '') {
       publication(),
     ] } });
   });
+  // The custom section loads beside the bundled editor. Its own spec covers it.
+  await page.route(url => url.pathname.startsWith(`${api}/custom`), r => r.fulfill({
+    json: { names: [], next_after: null },
+  }));
   await page.route(`**${api}/preview`, r => {
     const draft: Draft = r.request().postDataJSON();
     const n = state.previews.push(draft);
@@ -108,7 +112,7 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     if (device === 'phone') await page.locator(SEL.navToggle).press('Enter');
     await link(page).press('Enter');
     await expect(page).toHaveURL(route);
-    const picker = page.getByRole('combobox', { name: 'Skill' });
+    const picker = page.getByRole('combobox', { name: 'Skill', exact: true });
     await picker.press('End');
     await expect(picker).toHaveValue(skill);
     await expect(page.getByLabel('Bundled definition')).toHaveJSProperty('textContent', bundle);
@@ -132,7 +136,7 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await capture(page, device + '-publish');
     await page.keyboard.press('Enter');
     await expect(page.getByText('Guidance published.')).toBeVisible();
-    await expect(page.locator('.skill-picker')).toContainText('Published by Night shift (a1b2c3d4) · 2026-11-01 11:35 UTC · Revision 1');
+    await expect(page.locator('.bundled-skills .skill-picker')).toContainText('Published by Night shift (a1b2c3d4) · 2026-11-01 11:35 UTC · Revision 1');
     await expectFocusRing(read(page));
     await expect(read(page)).toBeInViewport();
     await page.keyboard.press('Tab');
@@ -194,7 +198,9 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await page.setViewportSize({ width, height });
     await resetScenario(request, 'health-admin');
     const seen: string[] = [];
-    page.on('request', req => { if (req.url().includes(api)) seen.push(req.url()); });
+    page.on('request', req => { if (req.url().includes(api) && !req.url().includes(`${api}/custom`)) seen.push(req.url()); });
+    const custom: string[] = [];
+    page.on('request', req => { if (req.url().includes(`${api}/custom`)) custom.push(req.url()); });
     await page.goto(route);
     await expect(page.getByRole('alert')).toContainText('skill_write');
     await expect(read(page)).toHaveCount(0);
@@ -208,11 +214,13 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['phone', 390, 84
     await expect(page.locator(SEL.paletteDialog)).toBeVisible();
     await expect(page.locator(SEL.paletteLabel).filter({ hasText: 'Agent skills' })).toHaveCount(0);
     expect(seen).toEqual([]);
+    expect(custom).toEqual([]);
 
     await publisher(page);
     await choose(page);
     await expect(read(page)).toBeVisible();
     expect(seen).toEqual([new URL(api, page.url()).href]);
+    await expect.poll(() => custom.map(u => new URL(u).search)).toEqual(['?retired=false', '?retired=true']);
   });
 
   test(`Agent skills · ${device} failed save keeps the draft and requires a fresh preview after conflict`, async ({ page }) => {
@@ -301,7 +309,7 @@ test('Agent skills · literal markup stays inert, edits invalidate preview and d
   await read(page).fill(text + 'edit');
   await expect(file(page)).toHaveCount(0);
   await expect(button(page, 'Publish')).toHaveCount(0);
-  const picker = page.getByRole('combobox', { name: 'Skill' });
+  const picker = page.getByRole('combobox', { name: 'Skill', exact: true });
   await picker.selectOption('trawl-search');
   await expect(read(page)).toHaveValue('');
   await picker.selectOption(skill);
@@ -352,7 +360,7 @@ for (const source of ['preview', 'commit', 'receipt', 'footer'] as const) {
       await r.fulfill({ status: 401, json: { error: { code: 'auth_error', message: 'expired' } } });
     }, { times: 1 });
     await page.goto(route, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('combobox', { name: 'Skill' }).selectOption(skill);
+    await page.getByRole('combobox', { name: 'Skill', exact: true }).selectOption(skill);
     await read(page).fill(reminder);
     await expect(read(page)).toHaveValue(reminder);
     expire();
@@ -366,7 +374,7 @@ for (const source of ['preview', 'commit', 'receipt', 'footer'] as const) {
     await page.getByLabel('API key', { exact: true }).fill('disposable-test-key');
     await button(page, 'Sign in').click();
     await expect(page).toHaveURL(route);
-    await page.getByRole('combobox', { name: 'Skill' }).selectOption(skill);
+    await page.getByRole('combobox', { name: 'Skill', exact: true }).selectOption(skill);
     await expect(read(page)).toHaveValue('');
     await expect(file(page)).toHaveCount(0);
     expect(state.previews).toHaveLength(source === 'commit' || source === 'receipt' ? 1 : 0);

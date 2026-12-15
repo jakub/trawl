@@ -81,6 +81,7 @@ nix = { workspace = true }
 test-support = ["trawl-engine/test-support"]
 
 [dev-dependencies]
+yaml-rust2 = { version = "0.13.2", default-features = false }
 trawl-server = { path = ".", default-features = false, features = ["test-support"] }
 trawl-core = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }

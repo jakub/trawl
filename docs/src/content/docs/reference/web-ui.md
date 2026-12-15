@@ -20,7 +20,7 @@ The sidebar groups application pages into three sections plus a bottom documenta
 | Scheduled work | **Nets** | `/jobs/nets` | Manage saved queries and their schedules |
 | Scheduled work | **Runs** | `/jobs/runs` | Inspect scheduled and manual run outcomes |
 | Operations | **Health** | `/settings/health` | View server health, capacity, ingestion, storage, and queries |
-| Operations | **Agent skills** | `/settings/agent-skills` | Preview, publish, or reset local guidance for bundled skills |
+| Operations | **Agent skills** | `/settings/agent-skills` | Publish guidance for bundled skills and manage custom procedures |
 | Utility | **Help** | [Documentation](https://trawl.sh/) | Open the documentation site in a new tab |
 
 **Investigations** appears only for API keys with both `query` and `investigation_read`. **Agent skills** appears only for keys with `skill_write`.
@@ -324,6 +324,18 @@ Pasted text can contain characters that disappear or change the reading order on
 Every key with `query` can read the result. Clients may keep it, send it to a model provider, or follow it using other tools. Keep secrets out. For example, add a reminder to compare nightly backup traffic with the same window yesterday.
 
 If someone else publishes first, compare your draft with **Current published guidance** and preview again. If the reply is lost, the page checks the recorded change before you retry. **Preview reset** shows what clients will read without the addition. **Reset** removes it for future reads. Neither reset nor revocation can recall copies. An upgrade keeps the local addition and supplies the new bundled text.
+
+### Custom skills
+
+In **Custom skills**, choose **New custom skill**. Enter a permanent **Name** such as `investigate-failed-backups`. Use 1–64 lowercase ASCII letters and digits with single hyphens between groups. Names starting with `trawl-` belong to the bundled guides.
+
+1. Write a **Description** that tells the client when to load the procedure. For example, “Use when the nightly backup job reports a failure.” You have up to 1,024 characters.
+2. Write the Markdown in **Instructions**. Select **Preview new skill** and read the complete file, including its generated frontmatter. The whole file must fit in 32 KiB. The preview displays text without loading remote images or running markup.
+3. Choose **Create** to publish for every query key. To edit the skill, select it by name, change either field, then choose **Preview changes** and **Publish changes**.
+
+Choose **Preview retirement** and **Retire** to stop discovery and direct reads. This frees one of the 95 custom slots. Publishers can still find the procedure under **Retired custom skills**. Open it there and choose **Preview restore**, then **Restore**, to publish the same file at the same URI. Retirement reserves the name permanently. Neither retirement nor revocation can remove copies clients already hold.
+
+For unattended publishing, use the [custom skills API](/reference/api/operations/#publish-custom-skills) with a dedicated service key.
 
 ## Health
 

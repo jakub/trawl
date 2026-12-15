@@ -128,7 +128,7 @@ Deleting an investigation or extending its kept evidence past the 30-day ceiling
 
 ### Grant publishing access for agent skills
 
-A publisher can change instructions for **every key with query access**. Agents may act on those instructions using other systems, send them to model providers or keep a copy after reset. Grant `trawl:skill_write` only to trusted publishers. Keep it off the normal agent and portal roles. A publisher can use the [editor](/reference/web-ui/#agent-skills) or [publication API](/reference/api/operations/#publish-local-guidance) without log access. Neither `query` nor `server_manage` grants permission to publish.
+A publisher can change instructions for **every key with query access**. Agents may act on those instructions using other systems, send them to model providers or keep a copy after reset or retirement. Grant `trawl:skill_write` only to trusted publishers. Keep it off the normal agent and portal roles. A human publisher can use the [editor](/reference/web-ui/#agent-skills). A human or service key with the same grant can [publish guidance](/reference/api/operations/#publish-local-guidance) or [manage custom skills](/reference/api/operations/#publish-custom-skills) without log access. Neither `query` nor `server_manage` grants permission to publish.
 
 **Before upgrading**, check the Fleet keystore for roles that already contain the string. Fleet accepts unknown permissions with a warning. An old assignment takes effect as soon as the new `trawld` recognizes it, even before you run `migrate`.
 

@@ -145,6 +145,28 @@ CREATE TABLE skill_guidance (
     CONSTRAINT skill_guidance_receipt FOREIGN KEY (name, revision)
         REFERENCES skill_changes (name, revision) DEFERRABLE INITIALLY DEFERRED
 );
+CREATE TABLE custom_skill_changes (
+    name TEXT COLLATE \"C\" NOT NULL, revision BIGINT NOT NULL, operation TEXT NOT NULL,
+    actor_key_id BIGINT NOT NULL, actor_prefix TEXT NOT NULL, actor_name TEXT NOT NULL,
+    changed_at TIMESTAMPTZ NOT NULL, preview_id TEXT NOT NULL, file_digest TEXT NOT NULL,
+    CONSTRAINT custom_skill_changes_pk PRIMARY KEY (name, revision),
+    CONSTRAINT custom_skill_changes_revision CHECK (revision > 0),
+    CONSTRAINT custom_skill_changes_operation CHECK (operation IN ('create', 'edit', 'retire', 'restore'))
+);
+CREATE TABLE custom_skills (
+    name TEXT COLLATE \"C\" NOT NULL, revision BIGINT NOT NULL,
+    description TEXT NOT NULL, body TEXT NOT NULL, retired BOOLEAN NOT NULL,
+    CONSTRAINT custom_skills_pk PRIMARY KEY (name),
+    CONSTRAINT custom_skills_name CHECK (
+        octet_length(name) BETWEEN 1 AND 64 AND name ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+        AND name NOT LIKE 'trawl-%'
+    ),
+    CONSTRAINT custom_skills_description CHECK (char_length(description) BETWEEN 1 AND 1024),
+    CONSTRAINT custom_skills_body CHECK (octet_length(body) BETWEEN 1 AND 32768),
+    CONSTRAINT custom_skills_receipt FOREIGN KEY (name, revision)
+        REFERENCES custom_skill_changes (name, revision) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX custom_skills_listing ON custom_skills (retired, name);
 ";
 const RUNS_CLAIMED_MIGRATION: &str = "20261106000001_schedule_runs_claimed.sql";
 async fn seed_old(pool: &PgPool) {
@@ -154,8 +176,7 @@ async fn seed_old(pool: &PgPool) {
 #[path = "../../../../scripts/schema-baseline/cases.rs"]
 mod cases;
 
-#[sqlx::test(migrations = false)]
-async fn runs_claimed_backfill_counts_retained_runs(pool: PgPool) {
+async fn migrate_before(pool: &PgPool, cutoff: &str) {
     let previous = tempfile::tempdir().unwrap();
     let mut found = false;
     for entry in std::fs::read_dir(NEW_DIR).unwrap() {
@@ -163,7 +184,7 @@ async fn runs_claimed_backfill_counts_retained_runs(pool: PgPool) {
         let name = path.file_name().unwrap();
         // Fixed-width version prefixes: name order is version order. A later
         // migration may read the column this one adds, so it stays out too.
-        match name.cmp(RUNS_CLAIMED_MIGRATION.as_ref()) {
+        match name.cmp(cutoff.as_ref()) {
             std::cmp::Ordering::Less => {
                 std::fs::copy(&path, previous.path().join(name)).unwrap();
             }
@@ -171,16 +192,52 @@ async fn runs_claimed_backfill_counts_retained_runs(pool: PgPool) {
             std::cmp::Ordering::Greater => {}
         }
     }
-    assert!(
-        found,
-        "{RUNS_CLAIMED_MIGRATION} is one of the embedded migrations"
-    );
+    assert!(found, "{cutoff} is one of the embedded migrations");
     sqlx::migrate::Migrator::new(previous.path())
         .await
         .unwrap()
-        .run(&pool)
+        .run(pool)
         .await
         .unwrap();
+}
+
+#[sqlx::test(migrations = false)]
+async fn custom_skills_preserve_guidance_and_receipts(pool: PgPool) {
+    migrate_before(&pool, "20261214000002_custom_skills.sql").await;
+    let previous: i64 = sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(previous, 20_261_214_000_001);
+    sqlx::raw_sql(
+        "INSERT INTO skill_changes VALUES ('trawl-search', 1, 'publish', 42, 'key', 'operator',
+             now(), 'the-preview', 'bundle', 'addition', 'file');
+         INSERT INTO skill_guidance VALUES ('trawl-search', 1, 'Keep this guidance.');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let published = || {
+        sqlx::query_scalar::<_, String>(
+            "SELECT row_to_json(p)::text FROM
+           (SELECT * FROM skill_guidance JOIN skill_changes USING (name, revision)) p",
+        )
+        .fetch_one(&pool)
+    };
+    let before = published().await.unwrap();
+    migrate(&pool).await.unwrap();
+    migrate(&pool).await.unwrap();
+    assert_eq!(published().await.unwrap(), before);
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM custom_skills")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+}
+
+#[sqlx::test(migrations = false)]
+async fn runs_claimed_backfill_counts_retained_runs(pool: PgPool) {
+    migrate_before(&pool, RUNS_CLAIMED_MIGRATION).await;
     let mut schedules = Vec::new();
     for (name, kept) in [("none kept", 0), ("two kept", 2), ("five kept", 5)] {
         let saved_query: i64 = sqlx::query_scalar(

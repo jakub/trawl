@@ -60,6 +60,7 @@ const SOURCES: &[&str] = &[
     "src/investigations/routes.rs",
     "src/results/routes.rs",
     "src/skills.rs",
+    "src/skills/custom.rs",
     "src/ingest/preview.rs",
     "src/ingest/handler.rs",
 ];

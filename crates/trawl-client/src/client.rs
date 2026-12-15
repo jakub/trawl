@@ -6,7 +6,10 @@ use std::pin::Pin;
 
 use futures::Stream;
 use reqwest::Client;
-use trawl_api::skills::{SKILL_MAX_BYTES, SkillCatalog, SkillFile, valid_name};
+use trawl_api::skills::{
+    SKILL_CATALOG_LIMIT, SKILL_DESCRIPTION_MAX_CHARS, SKILL_MAX_BYTES, SkillCatalog, SkillFile,
+    valid_name,
+};
 use zeroize::Zeroizing;
 
 use crate::error::{ClientError, NetworkError, NetworkKind};
@@ -336,7 +339,8 @@ impl HttpClient {
 
     pub async fn skill_catalog(&self) -> Result<SkillCatalog, ClientError> {
         let req = self.client.get(self.endpoint("/api/v1/skills"));
-        self.send_capped(req, 64 * 1024, "the skill catalog").await
+        self.send_capped(req, SKILL_CATALOG_BODY_CAP, "the skill catalog")
+            .await
     }
 
     pub async fn skill_file(&self, name: &str) -> Result<SkillFile, ClientError> {
@@ -1501,6 +1505,11 @@ const HEALTH_BODY_CAP: usize = 64 * 1024;
 /// string, two short name lists, a handful of numbers, an optional origin
 /// and the health report: a few kilobytes.
 const CAPABILITIES_BODY_CAP: usize = 64 * 1024;
+
+// trawld writes UTF-8 JSON. A control character costs up to six bytes.
+// Allow 256 bytes per entry for its name, digest, size and JSON framing.
+const SKILL_CATALOG_BODY_CAP: usize =
+    SKILL_CATALOG_LIMIT * (6 * SKILL_DESCRIPTION_MAX_CHARS + 256) + 16;
 
 /// The most a whoami body may hold. The daemon's names one key, its roles
 /// and its permissions, well under a kilobyte.
@@ -2719,7 +2728,7 @@ mod tests {
             Err(ClientError::TooLarge { .. })
         ));
         let mut catalog = br#"{"skills":[]}"#.to_vec();
-        catalog.resize(64 * 1024 + 1, b' ');
+        catalog.resize(SKILL_CATALOG_BODY_CAP + 1, b' ');
         assert!(matches!(
             skill_answer(&catalog, false).await,
             Err(ClientError::TooLarge { .. })
