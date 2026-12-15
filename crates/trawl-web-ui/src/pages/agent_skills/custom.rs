@@ -75,7 +75,8 @@ enum Check {
 #[derive(Clone, Copy)]
 struct Catalog {
     me: Identity,
-    active: RwSignal<Option<Vec<String>>>,
+    active: RwSignal<Vec<String>>,
+    count_known: RwSignal<bool>,
     retired: RwSignal<Vec<String>>,
     retired_next: RwSignal<Option<String>>,
     lists: RwSignal<Lists>,
@@ -205,11 +206,7 @@ impl Editor {
                 Ok(skill) => {
                     let changed = draft.is_some_and(|e| e.revision != skill.revision);
                     let catalog = self.catalog();
-                    if catalog.active.with_untracked(|active| {
-                        active
-                            .as_ref()
-                            .is_some_and(|names| names.contains(&name) == skill.retired)
-                    }) {
+                    if catalog.observe(&skill) {
                         catalog.refresh();
                     }
                     self.update_record(skill);
@@ -314,6 +311,7 @@ impl Editor {
             CustomOperation::Retire => "Custom skill retired. Clients may keep earlier copies.",
             CustomOperation::Restore => "Custom skill restored.",
         };
+        catalog.observe(&skill);
         let target = if untrack(|| self.creating()) {
             // The form starts over. The new record gets its own editor.
             let created = catalog.adopt(Load::Ready(skill.clone()));
@@ -350,8 +348,11 @@ impl Editor {
                     let creating = untrack(|| self.creating());
                     let revision = skill.as_ref().map(|s| s.revision);
                     let retired = skill.as_ref().is_some_and(|s| s.retired);
-                    if let (false, Some(skill)) = (creating, skill) {
-                        self.update_record(skill);
+                    if let Some(skill) = skill {
+                        self.catalog().observe(&skill);
+                        if !creating {
+                            self.update_record(skill);
+                        }
                     }
                     let message = match (&check, confirmed) {
                         (_, Some(change)) => format!(
@@ -472,15 +473,42 @@ impl Catalog {
     }
 
     fn taken(self, name: &str) -> bool {
-        self.active
-            .with(|a| a.as_ref().is_some_and(|a| a.iter().any(|n| n == name)))
+        self.active.with(|a| a.iter().any(|n| n == name))
             || self.retired.with(|r| r.iter().any(|n| n == name))
             || self.editors.with_value(|map| map.contains_key(name))
     }
 
     fn full(self) -> bool {
-        self.active
-            .with(|a| a.as_ref().is_some_and(|a| a.len() >= self.capacity))
+        self.count() == Some(self.capacity)
+    }
+
+    fn count(self) -> Option<usize> {
+        self.count_known.get().then(|| self.active.with(Vec::len))
+    }
+
+    // A confirmed record takes precedence over the last list snapshot, even
+    // if the refresh stalls or fails. Never infer the total from one record.
+    fn observe(self, skill: &CustomSkill) -> bool {
+        let (from, to) = if skill.retired {
+            (self.active, self.retired)
+        } else {
+            (self.retired, self.active)
+        };
+        let contains = |names: &Vec<String>| names.binary_search(&skill.name).is_ok();
+        if !from.with_untracked(contains) && to.with_untracked(contains) {
+            return false;
+        }
+        from.update(|names| names.retain(|n| n != &skill.name));
+        to.update(|names| {
+            if let Err(index) = names.binary_search(&skill.name) {
+                names.insert(index, skill.name.clone());
+            }
+        });
+        // Another publisher freed a slot outside this snapshot.
+        if self.active.with_untracked(Vec::len) > self.capacity {
+            self.count_known.set(false);
+        }
+        true
     }
 
     fn refresh(self) {
@@ -504,7 +532,8 @@ impl Catalog {
             }
             match (active, retired) {
                 (Ok(active), Ok(retired)) => {
-                    self.active.set(Some(active.names));
+                    self.active.set(active.names);
+                    self.count_known.set(true);
                     self.retired.set(retired.names);
                     self.retired_next.set(retired.next_after);
                     self.lists.set(Lists::Ready);
@@ -547,7 +576,8 @@ pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
     let creator = Editor::new(Load::Failed(None), true);
     let catalog = Catalog {
         me,
-        active: RwSignal::new(None),
+        active: RwSignal::new(Vec::new()),
+        count_known: RwSignal::new(false),
         retired: RwSignal::new(Vec::new()),
         retired_next: RwSignal::new(None),
         lists: RwSignal::new(Lists::Loading),
@@ -598,9 +628,9 @@ pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
         <Show when=allowed fallback=drafts>
             <div class="skill-label">
                 <h2 id="custom-heading">"Custom skills"</h2>
-                <span id="custom-capacity">{move || catalog.active.with(|a| a.as_ref().map(|a| format!(
-                    "{} of {} custom slots in use", a.len(), catalog.capacity
-                )))}</span>
+                <span id="custom-capacity">{move || catalog.count().map(|count| format!(
+                    "{count} of {} custom slots in use", catalog.capacity
+                ))}</span>
             </div>
             <p class="custom-intro">"Publish a procedure for this installation. Names are permanent. Retiring a skill hides it from clients and keeps its name for a later restore."</p>
             <Show when=move || catalog.lists.get() == Lists::Failed>
@@ -618,7 +648,7 @@ pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
                     // Each option carries its own selection, so replacing the
                     // list after a change cannot leave the wrong one shown.
                     <option value="" prop:selected=move || catalog.selected.with(Option::is_none)>"New custom skill"</option>
-                    {move || catalog.active.get().unwrap_or_default().into_iter().map(|name| {
+                    {move || catalog.active.get().into_iter().map(|name| {
                         let mine = name.clone();
                         view! {
                             <option value=name.clone()
@@ -628,7 +658,7 @@ pub(super) fn CustomSkills(bundled: usize) -> impl IntoView {
                         }
                     }).collect_view()}
                     {move || catalog.selected.get()
-                        .filter(|name| !catalog.active.with(|a| a.as_ref().is_some_and(|a| a.contains(name))))
+                        .filter(|name| !catalog.active.with(|a| a.contains(name)))
                         .map(|name| view! { <option value=name.clone() prop:selected=true>{name.clone()}" (retired)"</option> })}
                 </select>
             </div>

@@ -817,3 +817,92 @@ test('Agent skills · custom · retired list reports empty only after a successf
   await expect(empty).toBeVisible();
   await expect(button(page, 'Reload lists')).toHaveCount(0);
 });
+
+for (const [operation, preview, commit] of [
+  ['create', 'Preview new skill', 'Create'],
+  ['retire', 'Preview retirement', 'Retire'],
+  ['restore', 'Preview restore', 'Restore'],
+] as const) {
+  for (const list of ['active', 'retired']) {
+    test(`Agent skills · custom · ${operation} stays visible through a delayed and failed ${list} list refresh`, async ({ page }) => {
+      const seed = operation === 'create' ? [] : [seeded(name, operation === 'restore', operation === 'restore' ? 2 : 1)];
+      const state = await publisher(page, seed);
+      await page.goto(route);
+      const capacity = section(page).locator('#custom-capacity');
+      await expect(capacity).toContainText('custom slots in use');
+      if (operation === 'create') await fill(page, name);
+      else if (operation === 'restore') await button(page, 'Open retired ' + name).click();
+      else await picker(page).selectOption(name);
+      await button(page, preview).click();
+      await expect(file(page)).toBeVisible();
+
+      const matches = (url: URL) => url.pathname === custom && url.searchParams.get('retired') === String(list === 'retired');
+      let release!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      await page.route(matches, async r => {
+        await held;
+        await r.fulfill({ status: 503 });
+      }, { times: 1 });
+      const retired = operation === 'retire';
+      const check = async () => {
+        await expect(section(page)).toContainText(retired ? 'Retired ·' : 'Active ·');
+        await expect(picker(page).locator('option:checked')).toHaveText(retired ? name + ' (retired)' : name);
+        await expect(capacity).toHaveText(`${retired ? 0 : 1} of 95 custom slots in use`);
+        await expect(button(page, 'Open retired ' + name)).toHaveCount(retired ? 1 : 0);
+        expect(state.commits).toHaveLength(1);
+      };
+      try {
+        await Promise.all([page.waitForRequest(req => matches(new URL(req.url()))), button(page, commit).click()]);
+        await expect(section(page)).toContainText('Loading retired skills…');
+        await check();
+      } finally {
+        release();
+      }
+      await expect(button(page, 'Reload lists')).toBeVisible();
+      await check();
+      if (process.env.SKILL_CAPTURES) {
+        await section(page).locator('#custom-heading').evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await capture(page, `${operation}-failed-${list}`);
+      }
+      await button(page, 'Reload lists').click();
+      await expect(button(page, 'Reload lists')).toHaveCount(0);
+      await expect(section(page).getByText('Loading retired skills…')).toHaveCount(0);
+      await check();
+    });
+  }
+}
+
+for (const initial of ['unavailable', 'full']) {
+  test(`Agent skills · custom · creation keeps the new name without guessing a count when the list was ${initial}`, async ({ page }) => {
+    const full = initial === 'full';
+    const others = Array.from({ length: full ? 95 : 1 }, (_, i) => seeded('other-' + i));
+    const state = await publisher(page, others);
+    const capacity = section(page).locator('#custom-capacity');
+    const failList = (times: number) => page.route(
+      url => url.pathname === custom && url.searchParams.get('retired') === 'false',
+      r => r.fulfill({ status: 503 }), { times },
+    );
+    if (!full) await failList(2);
+    await page.goto(route);
+    if (full) {
+      await expect(capacity).toHaveText('95 of 95 custom slots in use');
+      state.skills.set('other-0', seeded('other-0', true, 2));
+      await failList(1);
+    } else {
+      await expect(button(page, 'Reload lists')).toBeVisible();
+    }
+    await fill(page, name);
+    await button(page, 'Preview new skill').click();
+    await button(page, 'Create').click();
+    await expect(status(page)).toHaveText('Custom skill created.');
+    await expect(button(page, 'Reload lists')).toBeVisible();
+    await expect(picker(page).locator('option:checked')).toHaveText(name);
+    await expect(capacity).toBeEmpty();
+    await picker(page).selectOption('');
+    await picker(page).selectOption(name);
+    await expect(bodyBox(page)).toHaveValue(body);
+    await button(page, 'Reload lists').click();
+    await expect(capacity).toHaveText(`${full ? 95 : 2} of 95 custom slots in use`);
+    expect(state.commits).toHaveLength(1);
+  });
+}
