@@ -48,7 +48,7 @@ The Docs CI workflow builds and checks every pull request that modifies `docs/` 
 
 ## Documentation and release scope
 
-The release workflow builds the stable manual from the same resolved product commit as the release binaries, container image, Helm chart, and examples. Its release-tag banner links directly to that release, and `/release.json` records the product commit, workflow commit, release tag, and channel. The site deploys only after release publication succeeds so the APT repository and crash symbols stay intact.
+The release workflow builds the stable manual from the same resolved product commit as the release binaries, container image, Helm chart, and examples. Its release-tag banner links directly to that release, and `/release.json` records the product commit, workflow commit, release tag, and channel. The site deploys to Cloudflare Workers (`trawl-sh`), and the APT repository and crash symbols publish into the private Cloudflare R2 bucket only after release publication succeeds so both channels stay consistent.
 
 Main-branch and pull-request builds set `TRAWL_DOCS_DEVELOPMENT=1` to mark the development manual. Their `documentation-site` workflow artifacts can describe features absent from the latest stable release and are never deployed to the stable site. Local previews use `TRAWL_DOCS_PREVIEW=1` for an unpublished-preview banner, while release builds set `TRAWL_DOCS_RELEASE_TAG` and leave `TRAWL_DOCS_DEVELOPMENT` unset.
 
