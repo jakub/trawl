@@ -76,6 +76,12 @@ def assert_publication_order(jobs):
     assert all(value == 'success' for value in simulate(jobs).values())
 
 
+def assert_docs_deploy_step(step):
+    run = step['run'].strip()
+    assert run == 'npx wrangler deploy', f'unexpected deploy command: {run!r}'
+    assert '--dry-run' not in run, f'deploy step must not be a dry-run: {run!r}'
+
+
 class PublicationOrder(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -318,7 +324,7 @@ class PublicationOrder(unittest.TestCase):
         for marker in ('.assetsignore', '_headers', 'gpg.key', 'Ignoring asset: CNAME', 'Ignoring asset: .nojekyll'):
             self.assertIn(marker, check_run)
         self.assertIn('rm -f dist/CNAME dist/.nojekyll', docs_steps[strip_idx]['run'])
-        self.assertIn('npx wrangler deploy', docs_steps[deploy_idx]['run'])
+        assert_docs_deploy_step(docs_steps[deploy_idx])
         verify_run = docs_steps[verify_idx]['run']
         self.assertIn('workers/scripts/$WORKER/subdomain', verify_run)
         self.assertIn('workers/domains?service=$WORKER', verify_run)
@@ -340,6 +346,15 @@ class PublicationOrder(unittest.TestCase):
         for apt_secret in ('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'GPG_PRIVATE_KEY', 'TRAWL_S3_ENDPOINT'):
             self.assertNotIn(apt_secret, docs_serialized)
         self.assertNotIn('CLOUDFLARE_API_TOKEN', apt_serialized)
+
+    def test_dry_run_docs_deploy_is_rejected(self):
+        deploy_step = copy.deepcopy(next(
+            s for s in self.workflow['jobs']['publish-docs']['steps']
+            if s.get('name') == 'Deploy trawl.sh Worker'
+        ))
+        deploy_step['run'] = 'npx wrangler deploy --dry-run'
+        with self.assertRaisesRegex(AssertionError, 'unexpected deploy command|dry-run'):
+            assert_docs_deploy_step(deploy_step)
 
 
 if __name__ == '__main__':
