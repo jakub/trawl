@@ -52,6 +52,7 @@ class ReleaseSourceTests(unittest.TestCase):
         self.git(self.remote, "add", ".")
         self.git(self.remote, "commit", "-m", "workflow source")
         self.workflow_sha = self.git(self.remote, "rev-parse", "HEAD")
+        self.git(self.remote, "tag", "v1.0.3")
         # Ambiguous short name must never select this branch.
         self.git(self.remote, "branch", "v1.0.0")
         self.git(self.remote, "branch", "v2.0.0")
@@ -62,7 +63,7 @@ class ReleaseSourceTests(unittest.TestCase):
             ["git", *args], cwd=cwd, env=self.env, text=True, stderr=subprocess.PIPE
         ).strip()
 
-    def run_resolver(self, tag, event="workflow_dispatch", ref="refs/heads/main"):
+    def run_resolver(self, tag, event="workflow_dispatch", ref="refs/tags/v1.0.3"):
         return subprocess.run(
             [sys.executable, str(RESOLVER), event, ref, tag],
             cwd=self.checkout, env=self.env, text=True, capture_output=True,
@@ -190,9 +191,17 @@ class ReleaseSourceTests(unittest.TestCase):
 
     def test_non_tag_push_and_unsupported_event_fail(self):
         for event in ["push", "pull_request"]:
-            result = self.run_resolver("v1.0.0", event=event)
+            result = self.run_resolver("v1.0.0", event=event, ref="refs/heads/main")
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(result.stdout, "")
+
+    def test_manual_dispatch_from_branch_or_non_release_tag_fails_fast(self):
+        for ref in ["refs/heads/main", "refs/heads/v1.0.0", "refs/tags/not-a-release", "refs/tags/flow-claim-issue-465"]:
+            with self.subTest(ref=ref):
+                result = self.run_resolver("v1.0.0", event="workflow_dispatch", ref=ref)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse((self.checkout / ".git/FETCH_HEAD").exists())
 
     def test_stale_local_tag_does_not_override_remote(self):
         self.git(self.checkout, "tag", "v1.0.0", self.workflow_sha)
