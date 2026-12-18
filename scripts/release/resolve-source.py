@@ -14,6 +14,12 @@ from release_version import references
 
 def resolve(event, ref, requested_tag):
     if event == "workflow_dispatch":
+        if not ref.startswith("refs/tags/"):
+            raise ValueError(
+                "workflow_dispatch must run on a v* tag ref (pass --ref <tag>) because "
+                "cloudflare-site and cloudflare-apt environments allow only v* tags"
+            )
+        references(ref.removeprefix("refs/tags/"))
         tag = requested_tag
     elif event == "push" and ref.startswith("refs/tags/"):
         tag = ref.removeprefix("refs/tags/")

@@ -14,6 +14,7 @@ Captured from read-only Cloudflare and GitHub API queries on `2026-12-16` and re
 - **Zone:** `trawl.sh`, ID `4c1a30ef5582e8a27d4cd1c350e1e873`, plan `Free Website`, status `active`
 - **Workers before cutover:** only `jakubdotme` (custom domains `jakub.me`, `next.jakub.me`). No `trawl-sh` Worker, no Worker routes on zone `trawl.sh`.
 - **R2 buckets before cutover:** only `cloudflare-managed-eacc7315`.
+- **Zone Logpush jobs before cutover:** `GET /zones/4c1a30ef5582e8a27d4cd1c350e1e873/logpush/jobs` returned `[]`.
 - **GitHub state before cutover:** environments `copilot` and `github-pages` only; repository secret `GPG_PRIVATE_KEY`; `.github/workflows/release.yml` published docs and APT/symbols to `gh-pages`.
 - **Live origin before cutover:** `https://trawl.sh/` answered `200` from GitHub Pages behind Cloudflare (`x-github-request-id`, `via: 1.1 varnish`, `x-fastly-request-id`), last-modified `Sun, 13 Dec 2026 04:50:16 GMT` (`v0.9.7`).
 
@@ -145,8 +146,8 @@ python3 scripts/release/r2_publish.py \
 Result (`2026-12-18T19:49:11Z`–`19:50:12Z`): **37 objects** uploaded and verified byte-for-byte on re-download:
 - 7 `apt/dists/stable/` files (`InRelease`, `Release`, `Release.gpg`, `amd64`/`arm64` `Packages` and `Packages.gz`)
 - 6 `v0.9.7-1` `.deb` packages (`trawl-cli`, `trawl-runtime`, `trawl-server` × `amd64`/`arm64`)
-- 4 `symbols/libduckdb.so/` `.sym` files (26–41 MiB each)
-- 20 `symbols/trawld/` `.sym` files (19–59 MiB each)
+- 4 `symbols/libduckdb.so/` `.sym` files (24.9–39.2 MiB each)
+- 20 `symbols/trawld/` `.sym` files (18.2–56.2 MiB each)
 
 ### Step 4. `[gate]` Staging on `next.trawl.sh`
 
@@ -261,6 +262,8 @@ Variables: `zoneTag = "4c1a30ef5582e8a27d4cd1c350e1e873"`, `since = "2026-12-18"
 > Releases published to R2 are not in `gh-pages`. Once `v1.0.0` (or any release) publishes through Cloudflare, rollback means rolling forward.
 
 The `www.trawl.sh` redirect rule (`0f87fdb1dc704919994c9f2a7aabbb56`) stays in place; it works with either origin.
+
+Authenticate the commands below with a Cloudflare operator credential (dashboard/MCP session or an operator API token with Zone SSL Edit, Zone DNS Edit, and Account Workers Custom Domains Edit permissions). Do **not** use `Cloudflare - trawl-sh-deploy`, which holds Workers Scripts permissions only.
 
 0. **`[gate]` Set zone SSL mode back to `full` and confirm it took effect before moving DNS.** (GitHub Pages has no certificate for `trawl.sh`; detaching the Worker while SSL is `strict` causes `526` errors.)
 
