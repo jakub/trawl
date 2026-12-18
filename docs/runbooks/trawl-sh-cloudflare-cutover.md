@@ -1,6 +1,6 @@
 # Cut over `trawl.sh` to Cloudflare Workers and R2
 
-> **Release freeze.** No release tag may be cut between Step 6 (apex cutover, `2026-12-18T20:11:02Z`) and the merge of the `#465` pull request. Keep at least several days between Step 8b (`r2_publish.py bootstrap`, `2026-12-18T20:13:15Z`) and the first index-changing release (`v1.0.0`) so APT clients refresh the by-hash `InRelease` before canonical indexes change (ADR-0070).
+> **Release freeze.** No release tag may be cut from Step 6 (apex cutover, `2026-12-18T20:11:02Z`) until **both** the `#465` pull request has merged **and** the 7-day soak has ended (`>= 2026-12-25T20:32Z`). Holding `v1.0.0` until the soak finishes keeps `gh-pages` and GitHub Pages a valid rollback target throughout the soak, and also leaves 7 days after Step 8b (`r2_publish.py bootstrap`, `2026-12-18T20:13:15Z`) for APT clients to refresh the by-hash `InRelease` before canonical indexes change (ADR-0070).
 
 This runbook records the cutover of `trawl.sh` from GitHub Pages (`gh-pages`) to the `trawl-sh` Cloudflare Worker and private `trawl-sh` R2 bucket (ADR-0070, `#464`, `#465`), along with rollback during the 7-day soak and post-`v1.0.0` teardown.
 
@@ -233,11 +233,10 @@ query SoakReport($zoneTag: string!, $since: Date!, $until: Date!, $sinceTs: Time
         count
         dimensions {
           edgeResponseStatus
-          clientRequestPath
         }
       }
       rateLimited: httpRequestsAdaptiveGroups(
-        limit: 50
+        limit: 10
         filter: {
           datetime_geq: $sinceTs
           datetime_leq: $untilTs
@@ -245,10 +244,6 @@ query SoakReport($zoneTag: string!, $since: Date!, $until: Date!, $sinceTs: Time
         }
       ) {
         count
-        dimensions {
-          datetimeHour
-          clientRequestPath
-        }
       }
     }
   }
@@ -333,7 +328,7 @@ git bundle verify trawl-gh-pages-backup.bundle
 sha256sum trawl-gh-pages-backup.bundle
 ```
 
-   *(To restore after teardown: push the bundle back to `gh-pages`, re-enable GitHub Pages with custom domain `trawl.sh`, then run Rollback above.)*
+   *(Historical archive only: once `v1.0.0` publishes to R2, do **not** restore this pre-`v1.0.0` `gh-pages` bundle as a production rollback target — doing so would downgrade users to `v0.9.7` and break §Rollback's roll-forward-only contract. Post-`v1.0.0` recovery rolls forward on Cloudflare using the R2 bucket and GitHub release artifacts.)*
 
 2. **`[gate]` Disable GitHub Pages** on `jakub/trawl`:
 
