@@ -196,72 +196,102 @@ jobs:
 
   publish-docs:
     needs: [resolve-source, build-docs, release]
-    runs-on: k8s-small
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: cloudflare-site
     permissions:
-      contents: write
+      contents: read
     concurrency:
-      group: gh-pages-deploy
+      group: cloudflare-site-deploy
       cancel-in-progress: false
     steps:
-      # Self-hosted runner image is minimal; the Pages deploy action shells
-      # out to rsync, which it does not ship.
-      - name: Install deploy tooling
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rsync
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Install deploy tooling
+        working-directory: docs
+        run: npm ci
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: documentation-site
           path: docs/dist
-      - name: Deploy selected release documentation
-        uses: JamesIves/github-pages-deploy-action@d92aa235d04922e8f08b40ce78cc5442fcfbfa2f # v4
-        with:
-          branch: gh-pages
-          folder: docs/dist
-          clean: true
-          clean-exclude: |
-            apt/
-            gpg.key
-            symbols/
+      - name: Check downloaded documentation artifact
+        working-directory: docs
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          for file in .assetsignore _headers gpg.key 404.html; do
+            if [ ! -f "dist/$file" ]; then
+              echo "docs/dist is missing $file" >&2
+              exit 1
+            fi
+          done
+          log="$RUNNER_TEMP/wrangler-dry-run.log"
+          if ! WRANGLER_LOG=debug npx wrangler deploy --dry-run > "$log" 2>&1; then
+            cat "$log"
+            exit 1
+          fi
+          grep -E 'Read [0-9]+ files|^Ignoring asset: |^Total Upload' "$log"
+          grep -Fx 'Ignoring asset: CNAME' "$log" > /dev/null
+          grep -Fx 'Ignoring asset: .nojekyll' "$log" > /dev/null
+      - name: Remove GitHub Pages marker files from upload
+        working-directory: docs
+        run: rm -f dist/CNAME dist/.nojekyll
+      - name: Deploy trawl.sh Worker
+        working-directory: docs
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+      - name: Verify Worker domains and exposure
+        working-directory: docs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          WORKER=$(jq -er '.name | select(. != "")' wrangler.jsonc)
+          api() {
+            curl -fsS -m 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/$1"
+          }
+          api "workers/scripts/$WORKER/subdomain" \
+            | jq -e '.success and .result.enabled == false and .result.previews_enabled == false'
+          api "workers/domains?service=$WORKER" \
+            | jq -e '.success and (.result | all(.enabled == true and .previews_enabled == false)) and ([.result[].hostname] | sort == ["trawl.sh"])'
 
   publish-apt:
     name: publish APT repository
     needs: [resolve-source, build-linux, release]
     env:
       RELEASE_TAG: ${{ needs.resolve-source.outputs.tag }}
-    runs-on: k8s-small
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: cloudflare-apt
     concurrency:
-      group: gh-pages-deploy
+      group: cloudflare-apt-publish
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
     steps:
-      # Self-hosted runner image is minimal; apt-ftparchive lives in apt-utils,
-      # dpkg-scanpackages in dpkg-dev, and gpg may not be preinstalled.
-      - name: Install APT tooling
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg
+      - name: Install APT and GPG tooling
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev gnupg gpgv
 
-      - name: Configure git identity
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      # Publisher tooling and the pinned public key belong to the workflow revision,
+      # like the resolver; older product tags may predate them.
+      - name: Check out publisher tooling at the workflow source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          ref: gh-pages
-          fetch-depth: 1
-        continue-on-error: true
-        id: checkout-pages
-
-      - name: Initialize gh-pages branch
-        if: steps.checkout-pages.outcome == 'failure'
-        run: |
-          git init
-          git checkout --orphan gh-pages
-          git commit --allow-empty -m "init: gh-pages branch"
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Download .deb artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -276,77 +306,29 @@ jobs:
       - name: Download breakpad symbols
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          # merge amd64 + arm64 stores into one tree; DEBUG_IDs differ per arch
-          # so there are no path collisions.
+          # Merge amd64 + arm64 stores into one tree; DEBUG_IDs differ per arch
+          # so there are no path collisions. Published into R2 so the Worker
+          # serves https://trawl.sh/symbols/<module>/<DEBUG_ID>/<module>.sym —
+          # the URL `minidump-stackwalk --symbols-url https://trawl.sh/symbols/`
+          # resolves against.
           pattern: symbols-*
           path: symbols-incoming
           merge-multiple: true
 
-      - name: Import GPG key
-        run: |
-          echo "$GPG_PRIVATE_KEY" | gpg --batch --import || true
-          gpg --list-secret-keys --keyid-format long | grep -q '^sec' \
-            || { echo "::error::GPG secret key not found after import"; exit 1; }
+      - name: Publish APT repository and crash symbols to R2
         env:
+          TRAWL_S3_ENDPOINT: ${{ secrets.TRAWL_S3_ENDPOINT }}
+          TRAWL_S3_BUCKET: ${{ secrets.TRAWL_S3_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-
-      # Publisher tooling belongs to the workflow revision, like the resolver.
-      # Older product tags may predate it; product builds use the resolved tag commit.
-      - name: Load APT index builder from workflow source
-        env:
-          WORKFLOW_SHA: ${{ github.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
-          git show "${WORKFLOW_SHA}:scripts/release/build-apt-index.py" > "$RUNNER_TEMP/build-apt-index.py"
-
-      - name: Build APT repository
-        shell: bash
         run: |
           set -euo pipefail
-
-          python3 "$RUNNER_TEMP/build-apt-index.py" incoming apt
-          cd apt
-
-          cd dists/stable
-          cat > Release <<'RELEASE'
-          Origin: Trawl
-          Label: Trawl
-          Suite: stable
-          Codename: stable
-          Architectures: amd64 arm64
-          Components: main
-          RELEASE
-          echo "Date: $(date -Ru)" >> Release
-          sed -i 's/^[[:space:]]*//' Release
-          apt-ftparchive release . >> Release
-
-          gpg_key="$(gpg --list-secret-keys --keyid-format long 2>/dev/null \
-            | grep '^sec' | head -1 | awk '{print $2}' | cut -d/ -f2)"
-          gpg --batch --yes --default-key "${gpg_key}" --detach-sign --armor -o Release.gpg Release
-          gpg --batch --yes --default-key "${gpg_key}" --clearsign -o InRelease Release
-          cd "$GITHUB_WORKSPACE"
-
-          gpg --batch --yes --armor --export "${gpg_key}" > gpg.key
-
-      # Publish the breakpad symbol store at the gh-pages root so it serves at
-      # https://trawl.sh/symbols/<module>/<DEBUG_ID>/<module>.sym — the URL
-      # `minidump-stackwalk --symbols-url https://trawl.sh/symbols/` resolves
-      # against.
-      - name: Publish breakpad symbols
-        run: |
-          set -euo pipefail
-          mkdir -p symbols
-          cp -a symbols-incoming/. symbols/
-          find symbols -type f -name '*.sym' | sort
-
-      - name: Clean up incoming artifacts
-        run: rm -rf incoming symbols-incoming
-
-      - name: Commit and push
-        run: |
-          git add -A
-          git commit -m "apt: update repository for ${RELEASE_TAG}"
-          git push origin gh-pages
+          python3 scripts/release/r2_publish.py \
+            --public-key docs/public/gpg.key \
+            publish \
+            --incoming incoming \
+            --symbols symbols-incoming
 
   docker:
     name: container image
