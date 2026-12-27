@@ -11,6 +11,7 @@
 # Usage:
 #   crates/trawl-server/mutations/mutation-check.sh               # every patch
 #   crates/trawl-server/mutations/mutation-check.sh 02-nets-no-preclaim.patch
+#   crates/trawl-server/mutations/mutation-check.sh --shard 2/4   # every 4th patch, from the 2nd
 #
 # The nets filter boots real servers, so DATABASE_URL must name a
 # Postgres role that can create databases, as for the test suite.
@@ -126,12 +127,35 @@ run_filter() {
 }
 
 PATCHES=()
+SHARD=1
+SHARDS=1
+if [[ ${1:-} == --shard ]]; then
+  if [[ $# -ne 2 || ! $2 =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] ||
+    ((BASH_REMATCH[1] > BASH_REMATCH[2])); then
+    echo "mutation-check: --shard takes N/M with 1 <= N <= M <= 99, and no patch names" >&2
+    exit 1
+  fi
+  SHARD=${BASH_REMATCH[1]}
+  SHARDS=${BASH_REMATCH[2]}
+  shift 2
+fi
 if [[ $# -gt 0 ]]; then
   PATCHES=("$@")
 else
+  # Neighbouring patches tend to break the same code and cost about the
+  # same to rebuild, so deal them out in turn instead of cutting blocks.
+  index=0
   for path in "$MUTATIONS_DIR"/*.patch; do
-    PATCHES+=("$(basename "$path")")
+    if ((index % SHARDS == SHARD - 1)); then
+      PATCHES+=("$(basename "$path")")
+    fi
+    index=$((index + 1))
   done
+fi
+
+if [[ ${#PATCHES[@]} -eq 0 ]]; then
+  echo "mutation-check: shard $SHARD/$SHARDS holds no patch, so it would prove nothing" >&2
+  exit 1
 fi
 
 for name in "${PATCHES[@]}"; do
