@@ -436,10 +436,16 @@ jobs:
     # The nets patch boots real servers, hence the same postgres service and
     # DATABASE_URL as the test job. The workflow-level RUSTFLAGS makes every
     # mutant compile under -D warnings.
-    name: Server guard mutations
+    name: Server guard mutations (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
     needs: changes
     if: needs.changes.outputs.server_mutations == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # job-total supplies the shard count, so adding or removing an entry
+        # here cannot leave a patch that no shard runs.
+        shard: [1, 2, 3, 4]
     timeout-minutes: 45
     permissions:
       contents: read
@@ -471,13 +477,14 @@ jobs:
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
           shared-key: server-mutations
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # The shards build the same dependencies, so one of them saves.
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
       # Same pinned nextest as the test job, for the same filterset reason.
       - uses: taiki-e/install-action@ad7375e0bba1919d6e57488597dede2841199079
         with:
           tool: nextest@0.9.143
       - name: Kill the server guard mutations
-        run: crates/trawl-server/mutations/mutation-check.sh
+        run: crates/trawl-server/mutations/mutation-check.sh --shard ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
