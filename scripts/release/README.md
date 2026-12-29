@@ -146,10 +146,17 @@ Release publication prepares and validates the chart before any registry write.
 The image push consumes the same normalized Docker metadata as that chart.
 Helm then publishes the exact prebuilt, checksum-checked chart artifact; only
 successful image and chart publication, followed by an anonymous pull of
-both, permit GitHub release creation. Docs
-and APT publication follow the GitHub release. This ordering prevents an
-announcement before its registry channels exist. It is not a transaction
-across services: a later GitHub or Pages failure still requires a rerun.
+both, permit GitHub release creation. Docs and APT publication follow the GitHub release: `publish-docs` deploys the
+static manual to the `trawl-sh` Cloudflare Worker (`cloudflare-site`
+environment) and `publish-apt` publishes the signed APT repository and Breakpad
+symbols into the private Cloudflare R2 bucket (`cloudflare-apt` environment).
+Both environments admit only `v*` tag refs, so any manual `workflow_dispatch`
+run of `release.yml` must pass `--ref <v-tag>` (for example
+`gh workflow run release.yml --ref v1.0.0 -f tag=v1.0.0`); `resolve-source`
+refuses branch refs up front before any build or registry write starts. This
+ordering prevents an announcement before its registry channels exist. It is not
+a transaction across services: a later GitHub or Cloudflare failure still
+requires a rerun.
 
 `linux-distribution.yml` and `macos-cli.yml` accept non-publishing manual runs
 as well as reusable workflow calls. Both require full `source-sha` and

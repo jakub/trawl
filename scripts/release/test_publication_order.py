@@ -76,6 +76,12 @@ def assert_publication_order(jobs):
     assert all(value == 'success' for value in simulate(jobs).values())
 
 
+def assert_docs_deploy_step(step):
+    run = step['run'].strip()
+    assert run == 'npx wrangler deploy', f'unexpected deploy command: {run!r}'
+    assert '--dry-run' not in run, f'deploy step must not be a dry-run: {run!r}'
+
+
 class PublicationOrder(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -279,6 +285,76 @@ class PublicationOrder(unittest.TestCase):
         docker_build = next(s for s in jobs['docker']['steps'] if s.get('uses', '').startswith('docker/build-push-action@'))
         self.assertEqual(docker_build['with']['tags'], '${{ needs.build-chart.outputs.image-tags }}')
         self.assertEqual(docker_build['with']['labels'], '${{ needs.build-chart.outputs.image-labels }}')
+
+    def test_cloudflare_publication_jobs_are_scoped_and_free_of_gh_pages(self):
+        jobs = self.workflow['jobs']
+        serialized = json.dumps(self.workflow)
+        self.assertNotIn('gh-pages', serialized)
+        self.assertNotIn('JamesIves/github-pages-deploy-action', serialized)
+        raw_text = WORKFLOW.read_text()
+        self.assertNotIn('gh-pages', raw_text)
+        self.assertNotIn('JamesIves/github-pages-deploy-action', raw_text)
+
+        docs_job = jobs['publish-docs']
+        apt_job = jobs['publish-apt']
+
+        self.assertEqual(docs_job['environment'], 'cloudflare-site')
+        self.assertEqual(apt_job['environment'], 'cloudflare-apt')
+        self.assertEqual(docs_job['permissions'], {'contents': 'read'})
+        self.assertEqual(apt_job['permissions'], {'contents': 'read'})
+        self.assertEqual(docs_job['runs-on'], 'ubuntu-latest')
+        self.assertEqual(apt_job['runs-on'], 'ubuntu-latest')
+        self.assertFalse(docs_job['concurrency']['cancel-in-progress'])
+        self.assertFalse(apt_job['concurrency']['cancel-in-progress'])
+        self.assertNotEqual(docs_job['concurrency']['group'], apt_job['concurrency']['group'])
+        self.assertIn('release', dependencies(docs_job))
+        self.assertIn('release', dependencies(apt_job))
+
+        # Check docs deploy sequence: artifact check -> strip CNAME/.nojekyll -> deploy -> verify
+        docs_steps = docs_job['steps']
+        check_idx = next(i for i, s in enumerate(docs_steps) if s.get('name') == 'Check downloaded documentation artifact')
+        strip_idx = next(i for i, s in enumerate(docs_steps) if s.get('name') == 'Remove GitHub Pages marker files from upload')
+        deploy_idx = next(i for i, s in enumerate(docs_steps) if s.get('name') == 'Deploy trawl.sh Worker')
+        verify_idx = next(i for i, s in enumerate(docs_steps) if s.get('name') == 'Verify Worker domains and exposure')
+        self.assertLess(check_idx, strip_idx)
+        self.assertLess(strip_idx, deploy_idx)
+        self.assertLess(deploy_idx, verify_idx)
+
+        check_run = docs_steps[check_idx]['run']
+        for marker in ('.assetsignore', '_headers', 'gpg.key', 'Ignoring asset: CNAME', 'Ignoring asset: .nojekyll'):
+            self.assertIn(marker, check_run)
+        self.assertIn('rm -f dist/CNAME dist/.nojekyll', docs_steps[strip_idx]['run'])
+        assert_docs_deploy_step(docs_steps[deploy_idx])
+        verify_run = docs_steps[verify_idx]['run']
+        self.assertIn('workers/scripts/$WORKER/subdomain', verify_run)
+        self.assertIn('workers/domains?service=$WORKER', verify_run)
+        self.assertIn('["trawl.sh"]', verify_run)
+
+        # Check apt publish job uses #464's R2 publisher from the workflow SHA
+        apt_checkout = next(s for s in apt_job['steps'] if s.get('uses', '').startswith('actions/checkout@'))
+        self.assertEqual(apt_checkout['with'], {'ref': '${{ github.sha }}', 'persist-credentials': False})
+        publish_step = next(s for s in apt_job['steps'] if s.get('name') == 'Publish APT repository and crash symbols to R2')
+        self.assertIn('scripts/release/r2_publish.py', publish_step['run'])
+        self.assertIn('--public-key docs/public/gpg.key', publish_step['run'])
+        self.assertEqual(set(publish_step['env']), {
+            'TRAWL_S3_ENDPOINT', 'TRAWL_S3_BUCKET', 'AWS_ACCESS_KEY_ID',
+            'AWS_SECRET_ACCESS_KEY', 'GPG_PRIVATE_KEY',
+        })
+        # Docs deploy must never see APT/R2/GPG secrets, and APT must never see Cloudflare API token
+        docs_serialized = json.dumps(docs_job)
+        apt_serialized = json.dumps(apt_job)
+        for apt_secret in ('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'GPG_PRIVATE_KEY', 'TRAWL_S3_ENDPOINT'):
+            self.assertNotIn(apt_secret, docs_serialized)
+        self.assertNotIn('CLOUDFLARE_API_TOKEN', apt_serialized)
+
+    def test_dry_run_docs_deploy_is_rejected(self):
+        deploy_step = copy.deepcopy(next(
+            s for s in self.workflow['jobs']['publish-docs']['steps']
+            if s.get('name') == 'Deploy trawl.sh Worker'
+        ))
+        deploy_step['run'] = 'npx wrangler deploy --dry-run'
+        with self.assertRaisesRegex(AssertionError, 'unexpected deploy command|dry-run'):
+            assert_docs_deploy_step(deploy_step)
 
 
 if __name__ == '__main__':

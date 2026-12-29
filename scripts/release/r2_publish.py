@@ -89,9 +89,14 @@ class Bucket:
             connection.close()
 
     @staticmethod
-    def _failure(method, key, status, data):
-        code = re.search(rb"<Code>([A-Za-z0-9]+)</Code>", data)
-        detail = f" {code.group(1).decode()}" if code else ""
+    def _error_code(data):
+        match = re.search(rb"<Code>([A-Za-z0-9]+)</Code>", data)
+        return match.group(1).decode() if match else None
+
+    @classmethod
+    def _failure(cls, method, key, status, data):
+        code = cls._error_code(data)
+        detail = f" {code}" if code else ""
         return S3Error(f"{method} {key or 'bucket'}: HTTP {status}{detail}")
 
     def get(self, key):
@@ -108,7 +113,13 @@ class Bucket:
         if create_only:
             headers["If-None-Match"] = "*"
         status, body = self._request("PUT", key, body=data, headers=headers)
-        if status == 412 and create_only:
+        # R2 evaluates bucket locks before If-None-Match: *, so retrying an
+        # already-created locked object returns 409 ObjectLockedByBucketPolicy
+        # rather than 412. Return False so Writer.create() compares bytes.
+        if create_only and (
+            status == 412
+            or (status == 409 and self._error_code(body) == "ObjectLockedByBucketPolicy")
+        ):
             return False
         if status != 200:
             raise self._failure("PUT", key, status, body)

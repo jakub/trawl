@@ -40,15 +40,19 @@ class ReleaseSourceTests(unittest.TestCase):
         for path in ["Cargo.toml", "Dockerfile", "chart/trawl/Chart.yaml"]:
             (self.remote / path).write_text("workflow branch source\n")
         (notes / "v1.0.0.md").write_text("Workflow development journal\n")
-        helper = self.remote / "scripts/release/build-apt-index.py"
+        helper = self.remote / "scripts/release/r2_publish.py"
         helper.parent.mkdir(parents=True)
         helper.write_text("print('publisher tooling from workflow')\n")
         (helper.parent / "package-chart.sh").write_text(
             RESOLVER.with_name("package-chart.sh").read_text()
         )
+        gpg_key = self.remote / "docs/public/gpg.key"
+        gpg_key.parent.mkdir(parents=True, exist_ok=True)
+        gpg_key.write_text("pinned public key from workflow\n")
         self.git(self.remote, "add", ".")
         self.git(self.remote, "commit", "-m", "workflow source")
         self.workflow_sha = self.git(self.remote, "rev-parse", "HEAD")
+        self.git(self.remote, "tag", "v1.0.3")
         # Ambiguous short name must never select this branch.
         self.git(self.remote, "branch", "v1.0.0")
         self.git(self.remote, "branch", "v2.0.0")
@@ -59,7 +63,7 @@ class ReleaseSourceTests(unittest.TestCase):
             ["git", *args], cwd=cwd, env=self.env, text=True, stderr=subprocess.PIPE
         ).strip()
 
-    def run_resolver(self, tag, event="workflow_dispatch", ref="refs/heads/main"):
+    def run_resolver(self, tag, event="workflow_dispatch", ref="refs/tags/v1.0.3"):
         return subprocess.run(
             [sys.executable, str(RESOLVER), event, ref, tag],
             cwd=self.checkout, env=self.env, text=True, capture_output=True,
@@ -87,32 +91,25 @@ class ReleaseSourceTests(unittest.TestCase):
 
     def test_older_release_uses_publisher_from_workflow_revision(self):
         self.assert_resolves("v1.0.0")
-        helper = "scripts/release/build-apt-index.py"
-        absent = subprocess.run(
-            ["git", "cat-file", "-e", f"{self.release_sha}:{helper}"],
-            cwd=self.checkout, env=self.env, capture_output=True,
-        )
-        self.assertNotEqual(absent.returncode, 0)
-        pages = Path(self.temp.name) / "pages"
-        pages.mkdir()
-        self.git(pages, "init")
-        self.git(pages, "remote", "add", "origin", str(self.remote))
+        for helper in ("scripts/release/r2_publish.py", "docs/public/gpg.key"):
+            absent = subprocess.run(
+                ["git", "cat-file", "-e", f"{self.release_sha}:{helper}"],
+                cwd=self.checkout, env=self.env, capture_output=True,
+            )
+            self.assertNotEqual(absent.returncode, 0)
         workflow = RESOLVER.parents[2] / ".github/workflows/release.yml"
         text = workflow.read_text()
-        step = text.split("      - name: Load APT index builder from workflow source\n", 1)[1]
+        step = text.split("      - name: Check out publisher tooling at the workflow source\n", 1)[1]
         step = step.split("\n      - name:", 1)[0]
-        self.assertIn("WORKFLOW_SHA: ${{ github.sha }}", step)
-        commands = step.split("        run: |\n", 1)[1]
-        commands = "\n".join(line.removeprefix("          ") for line in commands.splitlines())
-        result = subprocess.run(
-            ["bash", "-e", "-c", commands], cwd=pages,
-            env=dict(self.env, WORKFLOW_SHA=self.workflow_sha, RUNNER_TEMP=str(pages)),
-            text=True, capture_output=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((pages / "build-apt-index.py").read_text(),
+        self.assertIn("ref: ${{ github.sha }}", step)
+        self.assertIn("persist-credentials: false", step)
+        tooling = Path(self.temp.name) / "publisher-tooling"
+        self.git(self.checkout, "clone", "--no-tags", str(self.remote), str(tooling))
+        self.git(tooling, "checkout", "--detach", self.workflow_sha)
+        self.assertEqual((tooling / "scripts/release/r2_publish.py").read_text(),
                          "print('publisher tooling from workflow')\n")
-        self.assertFalse((pages / "Cargo.toml").exists())
+        self.assertEqual((tooling / "docs/public/gpg.key").read_text(),
+                         "pinned public key from workflow\n")
 
     def test_older_release_uses_chart_packager_from_workflow_revision(self):
         self.assert_resolves("v1.0.0")
@@ -194,9 +191,17 @@ class ReleaseSourceTests(unittest.TestCase):
 
     def test_non_tag_push_and_unsupported_event_fail(self):
         for event in ["push", "pull_request"]:
-            result = self.run_resolver("v1.0.0", event=event)
+            result = self.run_resolver("v1.0.0", event=event, ref="refs/heads/main")
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(result.stdout, "")
+
+    def test_manual_dispatch_from_branch_or_non_release_tag_fails_fast(self):
+        for ref in ["refs/heads/main", "refs/heads/v1.0.0", "refs/tags/not-a-release", "refs/tags/flow-claim-issue-465"]:
+            with self.subTest(ref=ref):
+                result = self.run_resolver("v1.0.0", event="workflow_dispatch", ref=ref)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse((self.checkout / ".git/FETCH_HEAD").exists())
 
     def test_stale_local_tag_does_not_override_remote(self):
         self.git(self.checkout, "tag", "v1.0.0", self.workflow_sha)

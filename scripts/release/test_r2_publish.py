@@ -628,6 +628,63 @@ class TransportTests(unittest.TestCase):
                 self.assertEqual(str(raised.exception), f"GET apt/pool/x.deb: {name}")
                 self.assertIsNone(raised.exception.__cause__)
 
+    def test_locked_create_only_409_routes_to_byte_comparison_while_other_409_fails(self):
+        locked_xml = (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b"<Error><Code>ObjectLockedByBucketPolicy</Code>"
+            b"<Message>The object is locked by the bucket policy.</Message></Error>"
+        )
+        other_xml = b"<Error><Code>OperationAborted</Code></Error>"
+        stored = b"same-deb-bytes"
+
+        class LockedHandler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_PUT(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(length)
+                body = self.server.put_body
+                self.send_response(409)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(stored)))
+                self.end_headers()
+                self.wfile.write(stored)
+
+            def log_message(self, *arguments):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), LockedHandler)
+        server.put_body = locked_xml
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        endpoint = f"http://127.0.0.1:{server.server_address[1]}"
+        bucket = r2_publish.Bucket(endpoint, "bucket", "access", self.SECRET)
+
+        # Matching bytes under a locked prefix count as an idempotent retry.
+        writer = r2_publish.Writer(bucket, None)
+        writer.create("apt/pool/trawl-cli_1.0.0-1_amd64.deb", stored)
+        self.assertEqual(writer.present, ["apt/pool/trawl-cli_1.0.0-1_amd64.deb"])
+        self.assertEqual(writer.created, [])
+
+        # Differing bytes under a locked prefix remain fatal.
+        with self.assertRaisesRegex(RepoError, "refusing to replace .* different bytes"):
+            r2_publish.Writer(bucket, None).create("apt/pool/trawl-cli_1.0.0-1_amd64.deb", b"other-bytes")
+
+        # Non-create-only replace still fails with S3Error on 409 ObjectLockedByBucketPolicy.
+        with self.assertRaisesRegex(r2_publish.S3Error, "HTTP 409 ObjectLockedByBucketPolicy"):
+            bucket.put("apt/pool/trawl-cli_1.0.0-1_amd64.deb", stored, create_only=False)
+
+        # Unrelated 409 error codes still fail even on create_only.
+        server.put_body = other_xml
+        with self.assertRaisesRegex(r2_publish.S3Error, "HTTP 409 OperationAborted"):
+            bucket.put("apt/pool/trawl-cli_1.0.0-1_amd64.deb", stored, create_only=True)
+
 
 class BucketHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
