@@ -414,7 +414,7 @@ dependencies = [
 
 [[package]]
 name = "trawl-core"
-version = "0.9.7"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "chumsky",

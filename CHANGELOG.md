@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0
+
+The [1.0 release notes](docs/releases/v1.0.0.md) introduce Trawl, shared
+investigations and the MCP server. Since 0.9.7, agents can discover five
+built-in guides, local guidance and custom skills over stdio or HTTP.
+
+Before starting 1.0 on a 0.9.7 installation, [check existing grants and
+back up the installation](docs/launch/1.0-release-notes.md#upgrading-from-097).
+The first start applies two database migrations.
+
 ## 0.9.7
 
 See the [0.9.7 release notes](docs/releases/v0.9.7.md) for the optional HTTP
