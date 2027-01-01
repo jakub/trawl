@@ -1,0 +1,108 @@
+{
+  "status": "passed",
+  "commit": "6ee190d1d1831465f092241f2b7b2deba41c6369",
+  "ingest": {
+    "sent": 1000,
+    "accepted": 1000,
+    "rejected": 0,
+    "ambiguousBatches": 0,
+    "durationMs": 4882.702777999999,
+    "pacedEvents": 950
+  },
+  "phases": [
+    {
+      "name": "initial",
+      "verifiedEvents": 50,
+      "resultHash": "ffc2f24fb0a4dea20781636c503f97ac323b45623c50b15fae3480dfd391c347",
+      "process": {
+        "VmHWM": "226668 kB",
+        "VmRSS": "106136 kB",
+        "Threads": "23"
+      }
+    },
+    {
+      "name": "browser-login-search",
+      "verifiedEvents": 50
+    },
+    {
+      "name": "browser-live-tail",
+      "verifiedEvents": 950
+    },
+    {
+      "name": "browser-live-tail-closed"
+    },
+    {
+      "name": "ingested",
+      "verifiedEvents": 1000,
+      "resultHash": "f71e62edc7e0ae0414f12b964c8498256724fbf5af53702ff823cf72385a4a9e",
+      "process": {
+        "VmHWM": "226668 kB",
+        "VmRSS": "124096 kB",
+        "Threads": "25"
+      }
+    },
+    {
+      "name": "compacted",
+      "verifiedEvents": 1000,
+      "resultHash": "f71e62edc7e0ae0414f12b964c8498256724fbf5af53702ff823cf72385a4a9e",
+      "process": {
+        "VmHWM": "226668 kB",
+        "VmRSS": "123252 kB",
+        "Threads": "25"
+      }
+    },
+    {
+      "name": "publisher-commit-and-reader-denied",
+      "readerStatus": 403
+    },
+    {
+      "name": "mcp-delivered-local-guidance",
+      "skill": "trawl-search",
+      "verifiedBytes": 2268
+    },
+    {
+      "name": "mcp-search-keep-finding",
+      "rows": 1,
+      "marker": "synthetic-event-13 status=503",
+      "activityCursor": 0
+    },
+    {
+      "name": "phone-before-restart",
+      "verified": "synthetic-event-13 status=503",
+      "width": 390
+    },
+    {
+      "name": "restarted",
+      "verifiedEvents": 1000,
+      "resultHash": "f71e62edc7e0ae0414f12b964c8498256724fbf5af53702ff823cf72385a4a9e",
+      "process": {
+        "VmHWM": "224244 kB",
+        "VmRSS": "103484 kB",
+        "Threads": "23"
+      }
+    },
+    {
+      "name": "phone-after-restart",
+      "verified": "synthetic-event-13 status=503",
+      "width": 390
+    },
+    {
+      "name": "mcp-read-after-restart",
+      "verified": true
+    },
+    {
+      "name": "browser-session-after-restart",
+      "verifiedEvents": 50
+    }
+  ],
+  "cleanup": {
+    "processes": true,
+    "container": true,
+    "secrets": true
+  },
+  "identityVerified": {
+    "runningExecutables": true,
+    "processStarts": true,
+    "ownedAndServedSpa": true
+  }
+}
